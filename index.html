@@ -1,0 +1,929 @@
+<title>Ribossomo 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root{
+    --bg:#0a0e1a; --bg2:#111726; --panel:rgba(17,23,38,.86); --line:rgba(255,255,255,.10);
+    --tx:#e8edf7; --tx2:#98a4bd; --acc:#5ee0c8; --acc2:#f4b942; --err:#ff6b7a; --ok:#7ed957;
+    --r:14px; --fs:15px;
+    --f:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    --fm:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:radial-gradient(120% 90% at 50% 0%,#16203a 0%,var(--bg) 60%);
+    color:var(--tx);font-family:var(--f);font-size:var(--fs);overflow:hidden;
+    -webkit-font-smoothing:antialiased;overscroll-behavior:none;
+  }
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+  /* ---------- overlay ---------- */
+  #overlay{position:fixed;inset:0;pointer-events:none}
+  .lbl{
+    position:absolute;transform:translate(-50%,-50%);font-family:var(--fm);font-size:11px;
+    letter-spacing:.04em;color:var(--tx);text-shadow:0 1px 6px #000,0 0 14px #000;white-space:nowrap;
+    pointer-events:none;opacity:0;transition:opacity .25s
+  }
+  .lbl.site{font-size:12px;font-weight:700;color:#fff;background:rgba(10,14,26,.6);
+    border:1px solid var(--line);border-radius:8px;padding:2px 7px;backdrop-filter:blur(6px)}
+  .lbl.dim{color:var(--tx2)}
+
+  /* ---------- sidebar ---------- */
+  #side{
+    position:fixed;top:14px;left:14px;width:322px;max-height:calc(100dvh - 28px);
+    background:var(--panel);backdrop-filter:blur(18px);border:1px solid var(--line);
+    border-radius:var(--r);padding:14px;pointer-events:auto;display:flex;flex-direction:column;gap:12px;
+    box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden
+  }
+  #side h1{margin:0;font-size:15px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+  #side h1 b{font-weight:700}
+  .tag{font-family:var(--fm);font-size:10px;color:var(--acc);border:1px solid rgba(94,224,200,.35);
+    border-radius:999px;padding:2px 7px;background:rgba(94,224,200,.08)}
+  .brief{font-size:13px;line-height:1.5;color:var(--tx2)}
+  .brief b{color:var(--tx);font-weight:600}
+  .stepbox{border:1px solid var(--line);border-radius:11px;padding:11px;background:rgba(255,255,255,.03)}
+  .stepbox .t{font-size:14px;font-weight:650;margin-bottom:5px;display:flex;gap:7px;align-items:baseline}
+  .stepbox .n{font-family:var(--fm);font-size:11px;color:var(--acc2)}
+  .flow{overflow:auto;display:flex;flex-direction:column;gap:3px;margin:-2px -4px;padding:2px 4px}
+  .flow::-webkit-scrollbar{width:5px}.flow::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px}
+  .ph{font-family:var(--fm);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--tx2);
+    margin:9px 0 3px}
+  .it{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--tx2);padding:3px 6px;border-radius:8px}
+  .it .d{width:15px;height:15px;flex:0 0 15px;border-radius:50%;border:1.5px solid var(--line);
+    display:grid;place-items:center;font-size:9px;color:var(--bg)}
+  .it.done{color:var(--tx)} .it.done .d{background:var(--ok);border-color:var(--ok)}
+  .it.now{color:#fff;background:rgba(94,224,200,.10);box-shadow:inset 0 0 0 1px rgba(94,224,200,.28)}
+  .it.now .d{border-color:var(--acc);box-shadow:0 0 0 3px rgba(94,224,200,.14)}
+  .row{display:flex;gap:8px}
+  .btn{flex:1;pointer-events:auto;font:inherit;font-size:12.5px;color:var(--tx);background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:9px;padding:7px 9px;cursor:pointer;transition:.15s}
+  .btn:hover{background:rgba(255,255,255,.11)}
+  .btn.p{background:rgba(94,224,200,.14);border-color:rgba(94,224,200,.4);color:#bff6ec}
+  .stats{display:flex;gap:12px;font-family:var(--fm);font-size:11px;color:var(--tx2)}
+  .stats b{color:var(--tx)}
+
+  /* ---------- hotspot ---------- */
+  #hot{
+    position:fixed;width:96px;height:96px;transform:translate(-50%,-50%);border-radius:50%;
+    pointer-events:auto;cursor:pointer;display:none;place-items:center
+  }
+  #hot .ring{position:absolute;inset:14px;border-radius:50%;border:2px dashed rgba(94,224,200,.85);
+    animation:spin 9s linear infinite}
+  #hot .pulse{position:absolute;inset:4px;border-radius:50%;background:radial-gradient(circle,rgba(94,224,200,.28),transparent 70%);
+    animation:pulse 1.9s ease-out infinite}
+  #hot.armed .ring{border-color:var(--acc2);border-style:solid}
+  #hot .cap{position:absolute;top:100%;margin-top:2px;font-size:11px;font-family:var(--fm);color:var(--acc);
+    white-space:nowrap;text-shadow:0 1px 6px #000}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{0%{transform:scale(.7);opacity:.9}100%{transform:scale(1.35);opacity:0}}
+
+  /* ---------- tray ---------- */
+  #tray{
+    position:fixed;left:50%;bottom:16px;transform:translateX(-50%) translateY(130%);
+    width:min(760px,calc(100vw - 28px));background:var(--panel);backdrop-filter:blur(18px);
+    border:1px solid var(--line);border-radius:var(--r);padding:13px;pointer-events:auto;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);transition:transform .32s cubic-bezier(.2,.9,.3,1)
+  }
+  #tray.on{transform:translateX(-50%) translateY(0)}
+  #tray .h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+  #tray .q{font-size:13.5px;font-weight:600}
+  #tray .hint{font-size:11.5px;color:var(--tx2)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px}
+  .card{
+    pointer-events:auto;cursor:grab;user-select:none;touch-action:none;
+    border:1px solid var(--line);border-radius:11px;padding:10px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
+    transition:.15s;position:relative;overflow:hidden
+  }
+  .card:hover{border-color:rgba(94,224,200,.5);transform:translateY(-2px)}
+  .card .cl{font-family:var(--fm);font-size:14px;font-weight:600;letter-spacing:.02em}
+  .card .cs{font-size:11.5px;color:var(--tx2);margin-top:3px;line-height:1.35}
+  .card .sw{position:absolute;left:0;top:0;bottom:0;width:3px;background:rgba(255,255,255,.18)}
+  .card:hover .sw{background:var(--acc)}
+  .card.bad{animation:shake .4s;border-color:var(--err)}
+  .card.gone{opacity:.25;pointer-events:none;filter:grayscale(1)}
+  @keyframes shake{25%{transform:translateX(-7px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
+  #ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-50%) scale(.95);
+    opacity:.96;width:190px;box-shadow:0 18px 40px rgba(0,0,0,.6);cursor:grabbing}
+
+  /* ---------- toast / modal ---------- */
+  #toast{position:fixed;top:16px;left:50%;transform:translate(-50%,-24px);opacity:0;transition:.28s;
+    background:var(--panel);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:11px;
+    padding:10px 14px;max-width:min(560px,calc(100vw - 380px));font-size:13px;line-height:1.45;
+    box-shadow:0 18px 44px rgba(0,0,0,.5);pointer-events:none;z-index:50}
+  #toast.on{transform:translate(-50%,0);opacity:1}
+  #toast.err{border-color:rgba(255,107,122,.55)} #toast.ok{border-color:rgba(126,217,87,.5)}
+  #toast b{color:var(--acc2)}
+  #modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(5,8,15,.72);
+    backdrop-filter:blur(6px);pointer-events:auto;z-index:70;padding:18px}
+  #modal.on{display:grid}
+  #modal .box{width:min(560px,100%);max-height:82dvh;overflow:auto;background:var(--bg2);
+    border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 30px 80px #000}
+  #modal h2{margin:0 0 10px;font-size:18px}
+  #modal p,#modal li{font-size:13.5px;line-height:1.6;color:var(--tx2)}
+  #modal b{color:var(--tx)} #modal code{font-family:var(--fm);color:var(--acc)}
+  .chain{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .chain span{font-family:var(--fm);font-size:12px;padding:4px 9px;border-radius:8px;
+    background:rgba(255,255,255,.07);border:1px solid var(--line)}
+
+  #cam{position:fixed;right:14px;bottom:14px;font-family:var(--fm);font-size:10.5px;color:var(--tx2);
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px;pointer-events:none}
+  @media (max-width:880px){
+    #side{width:calc(100vw - 28px);max-height:44dvh}
+    #toast{max-width:calc(100vw - 28px)}
+    #cam{display:none}
+  }
+</style>
+
+<canvas id="gl"></canvas>
+<div id="overlay"></div>
+
+<div id="side">
+  <h1><b>Ribossomo 3D</b><span class="tag">tradução do mRNA</span></h1>
+  <div class="stepbox">
+    <div class="t"><span class="n" id="sn">01</span><span id="st">—</span></div>
+    <div class="brief" id="sb">—</div>
+  </div>
+  <div class="flow" id="flow"></div>
+  <div class="stats"><span>acertos <b id="okc">0</b></span><span>erros <b id="erc">0</b></span><span id="pep">peptídeo <b>0</b> aa</span></div>
+  <div class="row">
+    <button class="btn" id="bhelp">Como jogar</button>
+    <button class="btn" id="bhint">Dica</button>
+    <button class="btn" id="breset">Reiniciar</button>
+  </div>
+</div>
+
+<div id="hot"><div class="pulse"></div><div class="ring"></div><div class="cap"></div></div>
+
+<div id="tray">
+  <div class="h"><div class="q" id="tq">—</div><div class="hint">arraste o bloco correto até o alvo ✦ (ou clique nele)</div></div>
+  <div class="cards" id="cards"></div>
+</div>
+
+<div id="toast"></div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div id="cam">arrastar = girar · scroll = zoom · shift+arrastar = mover</div>
+
+<script>
+/* ==========================================================================
+   1. MATEMÁTICA (mat4/mat3 mínimos)
+   ========================================================================== */
+const M4={
+  id:()=>new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]),
+  mul(a,b){const o=new Float32Array(16);
+    for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}
+    return o;},
+  persp(fov,asp,n,f){const t=1/Math.tan(fov/2),o=new Float32Array(16);
+    o[0]=t/asp;o[5]=t;o[10]=(f+n)/(n-f);o[11]=-1;o[14]=2*f*n/(n-f);return o;},
+  look(e,c,u){
+    let z=V.norm(V.sub(e,c)), x=V.norm(V.cross(u,z)), y=V.cross(z,x);
+    return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+      -V.dot(x,e),-V.dot(y,e),-V.dot(z,e),1]);},
+  trs(p,q,s){ // p=pos, q=matriz de rotação 3x3 em array de 9, s=escala
+    return new Float32Array([
+      q[0]*s[0],q[1]*s[0],q[2]*s[0],0,
+      q[3]*s[1],q[4]*s[1],q[5]*s[1],0,
+      q[6]*s[2],q[7]*s[2],q[8]*s[2],0,
+      p[0],p[1],p[2],1]);},
+  normal(m){ // inversa-transposta 3x3
+    const a=m[0],b=m[1],c=m[2],d=m[4],e=m[5],f=m[6],g=m[8],h=m[9],i=m[10];
+    const A=e*i-f*h,B=f*g-d*i,C=d*h-e*g;let det=a*A+b*B+c*C; det=det?1/det:0;
+    return new Float32Array([A*det,B*det,C*det,
+      (c*h-b*i)*det,(a*i-c*g)*det,(b*g-a*h)*det,
+      (b*f-c*e)*det,(c*d-a*f)*det,(a*e-b*d)*det]);}
+};
+const V={
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],
+  scale:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+  len:a=>Math.hypot(a[0],a[1],a[2]),
+  norm(a){const l=V.len(a)||1;return [a[0]/l,a[1]/l,a[2]/l];},
+  lerp:(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
+};
+const IDR=[1,0,0,0,1,0,0,0,1];
+// base ortonormal que leva +Y até a direção d (para desenhar segmentos)
+function basisY(d){
+  const y=V.norm(d); let up=Math.abs(y[1])>.98?[1,0,0]:[0,1,0];
+  const x=V.norm(V.cross(up,y)), z=V.cross(x,y);
+  return [x[0],x[1],x[2], y[0],y[1],y[2], z[0],z[1],z[2]];
+}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+
+/* ==========================================================================
+   2. RENDERIZADOR WEBGL (sem dependências externas)
+   ========================================================================== */
+const cv=document.getElementById('gl');
+const gl=cv.getContext('webgl',{antialias:true,alpha:false,premultipliedAlpha:false});
+if(!gl){document.body.innerHTML='<p style="padding:30px;font-family:sans-serif">Seu navegador não suporta WebGL.</p>';}
+
+const VS=`
+attribute vec3 aPos; attribute vec3 aNor;
+uniform mat4 uProj,uView,uModel; uniform mat3 uNrm;
+varying vec3 vN,vW;
+void main(){ vec4 w=uModel*vec4(aPos,1.0); vW=w.xyz; vN=normalize(uNrm*aNor); gl_Position=uProj*uView*w; }`;
+const FS=`
+precision highp float;
+varying vec3 vN,vW; uniform vec3 uCol,uCam; uniform float uAlpha,uEmis;
+void main(){
+  vec3 N=normalize(vN), Vw=normalize(uCam-vW);
+  if(!gl_FrontFacing) N=-N;
+  vec3 L1=normalize(vec3(.55,1.0,.6)), L2=normalize(vec3(-.8,.15,-.5));
+  float d=max(dot(N,L1),0.)*.85+max(dot(N,L2),0.)*.28;
+  vec3 H=normalize(L1+Vw); float s=pow(max(dot(N,H),0.),46.)*.45;
+  float rim=pow(1.-max(dot(N,Vw),0.),2.6);
+  vec3 c=uCol*(.28+d)+vec3(s)+uCol*rim*.55+uCol*uEmis;
+  float a=uAlpha; if(uAlpha<1.) a=clamp(uAlpha+rim*.45,0.,1.);
+  gl_FragColor=vec4(c,a);
+}`;
+function sh(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));return s;}
+const prog=gl.createProgram();
+gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));
+gl.linkProgram(prog);gl.useProgram(prog);
+const A={pos:gl.getAttribLocation(prog,'aPos'),nor:gl.getAttribLocation(prog,'aNor')};
+const U={};['uProj','uView','uModel','uNrm','uCol','uCam','uAlpha','uEmis'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+gl.enableVertexAttribArray(A.pos);gl.enableVertexAttribArray(A.nor);
+gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+
+function mkGeom(p,n,i){
+  const g={n:i.length};
+  g.p=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,g.p);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(p),gl.STATIC_DRAW);
+  g.nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,g.nb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(n),gl.STATIC_DRAW);
+  g.i=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(i),gl.STATIC_DRAW);
+  return g;
+}
+function sphereGeom(sg=26,rg=18){
+  const p=[],n=[],idx=[];
+  for(let y=0;y<=rg;y++){const v=y/rg,ph=v*Math.PI;
+    for(let x=0;x<=sg;x++){const u=x/sg,th=u*Math.PI*2;
+      const nx=Math.sin(ph)*Math.cos(th),ny=Math.cos(ph),nz=Math.sin(ph)*Math.sin(th);
+      p.push(nx*.5,ny*.5,nz*.5);n.push(nx,ny,nz);}}
+  for(let y=0;y<rg;y++)for(let x=0;x<sg;x++){const a=y*(sg+1)+x,b=a+sg+1;idx.push(a,b,a+1,b,b+1,a+1);}
+  return mkGeom(p,n,idx);
+}
+function cylGeom(sg=22){ // eixo Y, de -0.5 a 0.5, diâmetro 1
+  const p=[],n=[],idx=[];
+  for(let x=0;x<=sg;x++){const th=x/sg*Math.PI*2,cx=Math.cos(th),cz=Math.sin(th);
+    p.push(cx*.5,-.5,cz*.5);n.push(cx,0,cz); p.push(cx*.5,.5,cz*.5);n.push(cx,0,cz);}
+  for(let x=0;x<sg;x++){const a=x*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+  const base=p.length/3;
+  for(const sgn of [-1,1]){const c=p.length/3;p.push(0,sgn*.5,0);n.push(0,sgn,0);
+    for(let x=0;x<=sg;x++){const th=x/sg*Math.PI*2;p.push(Math.cos(th)*.5,sgn*.5,Math.sin(th)*.5);n.push(0,sgn,0);}
+    for(let x=0;x<sg;x++) sgn<0?idx.push(c,c+1+x+1,c+1+x):idx.push(c,c+1+x,c+1+x+1);}
+  return mkGeom(p,n,idx);
+}
+function boxGeom(){
+  const p=[],n=[],idx=[];
+  const f=[[[0,0,1],[[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]]],
+           [[0,0,-1],[[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]]],
+           [[1,0,0],[[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]]],
+           [[-1,0,0],[[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]]],
+           [[0,1,0],[[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]]],
+           [[0,-1,0],[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]]]];
+  f.forEach(([nr,vs],k)=>{vs.forEach(v=>{p.push(...v);n.push(...nr);});
+    const b=k*4;idx.push(b,b+1,b+2,b,b+2,b+3);});
+  return mkGeom(p,n,idx);
+}
+let G;
+function initGeom(){G={sphere:sphereGeom(),cyl:cylGeom(),box:boxGeom(),lo:sphereGeom(14,10)};}
+if(gl) initGeom();
+
+/* fila de desenho: opacos primeiro, transparentes ordenados de trás pra frente */
+let solid=[],trans=[];
+function push(geom,model,col,alpha=1,emis=0,depth=0){
+  const it={geom,model,col,alpha,emis,depth};
+  (alpha>=.999?solid:trans).push(it);
+}
+const HEX=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
+function mesh(geom,pos,scale,col,alpha=1,emis=0,rot=IDR){
+  push(geom,M4.trs(pos,rot,Array.isArray(scale)?scale:[scale,scale,scale]),col,alpha,emis,pos[2]);
+}
+function seg(a,b,r,col,alpha=1,emis=0){
+  const d=V.sub(b,a),l=V.len(d)||1e-4,mid=V.scale(V.add(a,b),.5);
+  push(G.cyl,M4.trs(mid,basisY(d),[r*2,l,r*2]),col,alpha,emis,mid[2]);
+}
+function drawAll(proj,view,cam){
+  gl.uniformMatrix4fv(U.uProj,false,proj);gl.uniformMatrix4fv(U.uView,false,view);
+  gl.uniform3fv(U.uCam,new Float32Array(cam));
+  const bind=g=>{gl.bindBuffer(gl.ARRAY_BUFFER,g.p);gl.vertexAttribPointer(A.pos,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,g.nb);gl.vertexAttribPointer(A.nor,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);};
+  const run=list=>{let cur=null;for(const it of list){
+      if(cur!==it.geom){bind(it.geom);cur=it.geom;}
+      gl.uniformMatrix4fv(U.uModel,false,it.model);
+      gl.uniformMatrix3fv(U.uNrm,false,M4.normal(it.model));
+      gl.uniform3fv(U.uCol,new Float32Array(it.col));
+      gl.uniform1f(U.uAlpha,it.alpha);gl.uniform1f(U.uEmis,it.emis);
+      gl.drawElements(gl.TRIANGLES,it.geom.n,gl.UNSIGNED_SHORT,0);}};
+  gl.depthMask(true);run(solid);
+  // ordena por profundidade em espaço de câmera
+  trans.forEach(it=>{const m=it.model;
+    it.z=view[2]*m[12]+view[6]*m[13]+view[10]*m[14]+view[14];});
+  trans.sort((a,b)=>a.z-b.z);
+  gl.depthMask(false);run(trans);gl.depthMask(true);
+  solid=[];trans=[];
+}
+
+/* ==========================================================================
+   3. CÂMERA ORBITAL
+   ========================================================================== */
+const cam={th:-0.42,ph:1.12,r:17,rT:17,tgt:[0,1.2,0],tgtX:0};
+let proj=M4.id(),view=M4.id(),camPos=[0,0,0];
+function camUpdate(){
+  cam.tgt[0]+=(cam.tgtX-cam.tgt[0])*.06;
+  cam.r+=(cam.rT-cam.r)*.05;
+  const s=Math.sin(cam.ph),y=Math.cos(cam.ph);
+  camPos=[cam.tgt[0]+cam.r*s*Math.sin(cam.th),cam.tgt[1]+cam.r*y,cam.tgt[2]+cam.r*s*Math.cos(cam.th)];
+  view=M4.look(camPos,cam.tgt,[0,1,0]);
+  proj=M4.persp(50*Math.PI/180,cv.width/cv.height,.1,300);
+}
+(function orbit(){
+  let dn=false,px=0,py=0,shift=false;
+  cv.addEventListener('pointerdown',e=>{dn=true;px=e.clientX;py=e.clientY;shift=e.shiftKey;cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointermove',e=>{
+    if(!dn)return;const dx=e.clientX-px,dy=e.clientY-py;px=e.clientX;py=e.clientY;
+    if(shift){cam.tgtX-=dx*.02;cam.tgt[1]=clamp(cam.tgt[1]+dy*.02,-2,8);}
+    else{cam.th-=dx*.006;cam.ph=clamp(cam.ph-dy*.006,.22,Math.PI-.22);}});
+  addEventListener('pointerup',()=>dn=false);
+  cv.addEventListener('wheel',e=>{e.preventDefault();cam.rT=clamp(cam.rT*(1+Math.sign(e.deltaY)*.09),6,44);},{passive:false});
+  let pinch=0;
+  cv.addEventListener('touchmove',e=>{if(e.touches.length===2){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    if(pinch)cam.rT=clamp(cam.rT*(pinch/d),6,44);pinch=d;}},{passive:true});
+  cv.addEventListener('touchend',()=>pinch=0);
+})();
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2);
+  cv.width=innerWidth*d;cv.height=innerHeight*d;gl.viewport(0,0,cv.width,cv.height);
+}
+addEventListener('resize',resize);resize();
+function project(p){ // mundo -> pixels de tela
+  const v=[view[0]*p[0]+view[4]*p[1]+view[8]*p[2]+view[12],
+           view[1]*p[0]+view[5]*p[1]+view[9]*p[2]+view[13],
+           view[2]*p[0]+view[6]*p[1]+view[10]*p[2]+view[14]];
+  const c=[proj[0]*v[0],proj[5]*v[1],proj[10]*v[2]+proj[14],-v[2]];
+  if(c[3]<=.01)return null;
+  return {x:(c[0]/c[3]*.5+.5)*innerWidth,y:(-c[1]/c[3]*.5+.5)*innerHeight,z:c[3]};
+}
+
+/* ==========================================================================
+   4. BIOLOGIA — sequência, código genético, cores
+   ========================================================================== */
+const BASE={A:'#ff6b6b',U:'#4ecdc4',G:'#ffd93d',C:'#6c8dff'};
+const COMP={A:'U',U:'A',G:'C',C:'G'};
+const CODE={AUG:['Met','Metionina','#f4b942'],GCU:['Ala','Alanina','#7ed957'],
+  UUC:['Phe','Fenilalanina','#ff6b9d'],AAG:['Lys','Lisina','#4ea1ff'],
+  GGU:['Gly','Glicina','#b28dff'],UAA:['STOP','códon de parada','#ff6b7a']};
+const LEADER='GGCAAC', TRAILER='CUAGG';
+const ORF=['AUG','GCU','UUC','AAG','GGU','UAA'];
+const SEQ=(LEADER+ORF.join('')+TRAILER).split('');
+const NT0=LEADER.length;                 // índice do 1º nucleotídeo do AUG
+const SP=.62;                            // espaçamento entre nucleotídeos
+const nx=i=>(i-(SEQ.length-1)/2)*SP;     // posição X do nucleotídeo i
+const codonX=c=>nx(NT0+c*3+1);           // centro do códon c (0 = AUG)
+const anticodon=c=>c.split('').map(b=>COMP[b]).join('');   // lido 3'->5'
+
+/* ==========================================================================
+   5. ESTADO
+   ========================================================================== */
+let S;
+function freshState(){
+  return {
+    dir:null,              // sentido de leitura escolhido
+    small:false, large:false, eif:false,
+    startFound:false,
+    ribo:0,                // códon no sítio P (índice em ORF)
+    riboX:codonX(0),       // X interpolado do ribossomo
+    tRNAs:[],              // {ac, aa, col, site, pos, tgt, alpha, chain}
+    chain:[],              // aminoácidos ligados (siglas)
+    released:null,         // proteína liberada {pos,tgt,alpha}
+    ptLearned:false,
+    okc:0, erc:0,
+    done:false, t0:performance.now()
+  };
+}
+function tRNA(ac,aa,col,site){
+  const x=siteX(site);
+  return {ac,aa,col,site,pos:[x,7.5,site==='A'?4.5:-4.5],alpha:0,chain:0,born:performance.now()};
+}
+function siteX(site){return S.riboX+(site==='A'?1.86:site==='E'?-1.86:0);}
+
+/* ==========================================================================
+   6. FLUXO DE PASSOS
+   ========================================================================== */
+const AC=c=>`3'-${anticodon(c)}-5'`;
+function scramble(s){const a=s.split('');const i=Math.floor(Math.random()*3);
+  let j;do{j=Math.floor(Math.random()*3);}while(j===i);[a[i],a[j]]=[a[j],a[i]];return a.join('');}
+function wrongAC(c,n){
+  const good=anticodon(c),out=new Set();let guard=0;
+  const bases=['A','U','G','C'];
+  while(out.size<n&&guard++<200){
+    const a=good.split('');const p=Math.floor(Math.random()*3);
+    a[p]=bases[Math.floor(Math.random()*4)];
+    const w=a.join('');
+    if(w!==good) out.add(w);
+    if(out.size<n&&guard>40) out.add(scramble(good));
+  }
+  return [...out].slice(0,n);
+}
+
+function buildFlow(){
+  const F=[];
+
+  /* ---------- INICIAÇÃO ---------- */
+  F.push({phase:'Iniciação',title:'Sentido de leitura',
+    brief:'O ribossomo percorre o mRNA em um único sentido. Escolha o sentido correto para começar.',
+    hint:'A extremidade com o cap (a "cabeça" do mRNA) é a 5′. A leitura sempre começa por ela.',
+    q:'Em que sentido o ribossomo lê o mRNA?',
+    slot:()=>[nx(0)-1.5,1.1,0],cap:'sentido',
+    opts:()=>[
+      {l:"5′ → 3′",s:'do cap em direção à cauda poli-A',ok:true,
+       why:'O ribossomo lê o mRNA de 5′ para 3′, e a proteína cresce de N-terminal para C-terminal.'},
+      {l:"3′ → 5′",s:'da cauda em direção ao cap',ok:false,
+       why:'Esse é o sentido em que a fita-molde do DNA é lida pela RNA polimerase — não o do ribossomo no mRNA.'},
+      {l:'sentido livre',s:'começa em qualquer ponto',ok:false,
+       why:'A leitura é estritamente direcional; sem direção fixa a fase de leitura (reading frame) seria perdida.'}],
+    apply:()=>{S.dir='5-3';}});
+
+  F.push({phase:'Iniciação',title:'Reconhecimento do cap 5′',
+    brief:'Uma das subunidades do ribossomo se liga primeiro ao mRNA e faz a varredura em busca do códon de início.',
+    hint:'É a subunidade menor que se acopla primeiro — a maior só entra depois que o tRNA iniciador está posicionado.',
+    q:'Que estrutura se liga primeiro ao cap 5′?',
+    slot:()=>[nx(1),-1.0,0],cap:'cap 5′',
+    opts:()=>[
+      {l:'Subunidade menor 40S',s:'carrega o sítio de decodificação',ok:true,
+       why:'A subunidade menor (40S em eucariotos) reconhece o cap e faz a varredura do mRNA.'},
+      {l:'Subunidade maior 60S',s:'contém o centro peptidil transferase',ok:false,
+       why:'A 60S só se junta depois, no passo de formação do ribossomo 80S.'},
+      {l:'RNA polimerase II',s:'sintetiza o mRNA',ok:false,
+       why:'A RNA polimerase atua na transcrição, dentro do núcleo — não participa da tradução.'}],
+    apply:()=>{S.small=true;}});
+
+  F.push({phase:'Iniciação',title:'Complexo de pré-iniciação',
+    brief:'A varredura do mRNA precisa de fatores proteicos que gastam GTP e trazem o tRNA iniciador.',
+    hint:'Fatores de INIciação começam com "eIF". EF é de alongamento e eRF é de liberação.',
+    q:'Qual fator monta o complexo de pré-iniciação?',
+    slot:()=>[nx(2),2.2,0],cap:'fator',
+    opts:()=>[
+      {l:'eIF2 · GTP · Met-tRNAi',s:'fator de iniciação + tRNA iniciador',ok:true,
+       why:'O complexo ternário eIF2-GTP-Met-tRNAi entrega o tRNA iniciador ao sítio P durante a varredura.'},
+      {l:'eEF2 · GTP',s:'fator de alongamento',ok:false,
+       why:'eEF2 (EF-G em bactérias) é o motor da translocação, usado só depois, no alongamento.'},
+      {l:'eRF1',s:'fator de liberação',ok:false,
+       why:'eRF1 só entra quando um códon de parada chega ao sítio A.'},
+      {l:'Aminoacil-tRNA sintetase',s:'carrega o aminoácido no tRNA',ok:false,
+       why:'Ela atua antes, no citoplasma, "carregando" o tRNA — não faz parte do complexo de pré-iniciação.'}],
+    apply:()=>{S.eif=true;}});
+
+  F.push({phase:'Iniciação',title:'Códon de início',
+    brief:'A varredura para quando um trinca específica aparece no sítio P. Encaixe o códon de início correto sobre o mRNA.',
+    hint:'Ele codifica metionina e define a fase de leitura de toda a proteína.',
+    q:'Qual trinca é o códon de início?',
+    slot:()=>[codonX(0),1.3,0],cap:'start codon',
+    opts:()=>[
+      {l:'AUG',s:'metionina',ok:true,
+       why:'AUG é o códon de início: posiciona a fase de leitura e coloca Met como primeiro aminoácido.'},
+      {l:'UAG',s:'—',ok:false,why:'UAG é um códon de parada (âmbar), não de início.'},
+      {l:'GUA',s:'valina',ok:false,why:'GUA codifica valina; é o AUG "fora de fase" — cuidado com a leitura da trinca.'},
+      {l:'AGU',s:'serina',ok:false,why:'AGU codifica serina. A ordem das bases importa: A-U-G.'}],
+    apply:()=>{S.startFound=true;S.ribo=0;}});
+
+  F.push({phase:'Iniciação',title:'tRNA iniciador no sítio P',
+    brief:'O tRNA pareia com o códon por complementaridade antiparalela. Escolha o anticódon que encaixa em AUG.',
+    hint:`Pareamento: A↔U e G↔C. Para o códon 5'-AUG-3' o anticódon é lido 3'→5'.`,
+    q:`Qual anticódon pareia com 5'-AUG-3'?`,
+    slot:()=>[codonX(0),1.6,0],cap:'sítio P',
+    opts:()=>shuffle([{l:AC('AUG'),s:'tRNA iniciador',ok:true,
+        why:`O anticódon 3'-UAC-5' pareia base a base com 5'-AUG-3'. O tRNA iniciador entra direto no sítio P.`},
+      ...wrongAC('AUG',3).map(w=>({l:`3'-${w}-5'`,s:'tRNA iniciador',ok:false,
+        why:`3'-${w}-5' não pareia com AUG — pelo menos uma base não é complementar (A↔U, G↔C).`}))]),
+    apply:()=>{S.tRNAs.push(tRNA(anticodon('AUG'),'Met',CODE.AUG[2],'P'));S.chain=['Met'];}});
+
+  F.push({phase:'Iniciação',title:'Montagem do ribossomo 80S',
+    brief:'Com o tRNA iniciador no lugar, a outra subunidade se acopla e forma os três sítios: A, P e E.',
+    hint:'Falta a metade que contém o centro peptidil transferase (rRNA 28S).',
+    q:'O que completa o ribossomo funcional?',
+    slot:()=>[codonX(0),4.4,0],cap:'60S',
+    opts:()=>[
+      {l:'Subunidade maior 60S',s:'centro peptidil transferase',ok:true,
+       why:'40S + 60S formam o ribossomo 80S, criando os sítios A (entrada), P (peptidil) e E (saída).'},
+      {l:'Outra subunidade 40S',s:'menor',ok:false,why:'Duas subunidades menores não formam sítios catalíticos.'},
+      {l:'Subunidade 50S',s:'procariótica',ok:false,
+       why:'50S é a subunidade maior de bactérias (ribossomo 70S). Aqui a montagem é eucariótica: 40S + 60S = 80S.'}],
+    apply:()=>{S.large=true;}});
+
+  /* ---------- ALONGAMENTO ---------- */
+  for(let c=1;c<ORF.length-1;c++){
+    const cod=ORF[c],[sig,nome,col]=CODE[cod];
+    F.push({phase:'Alongamento',title:`Sítio A · códon ${c+1} (${cod})`,
+      brief:`Um aminoacil-tRNA entregue por eEF1A·GTP entra no sítio A. Escolha o anticódon complementar a 5'-${cod}-3'.`,
+      hint:'Complemente base a base: A↔U, G↔C. Só o pareamento correto é estabilizado pelo ribossomo.',
+      q:`Qual tRNA entra no sítio A para 5'-${cod}-3'?`,
+      slot:()=>[siteX('A'),1.6,0],cap:'sítio A',
+      opts:()=>shuffle([{l:AC(cod),s:'aminoacil-tRNA',ok:true,
+          why:`3'-${anticodon(cod)}-5' pareia com ${cod} → entra ${nome} (${sig}).`},
+        ...wrongAC(cod,3).map(w=>({l:`3'-${w}-5'`,s:'aminoacil-tRNA',ok:false,
+          why:`3'-${w}-5' não é complementar de ${cod}; o ribossomo rejeita o pareamento errado e o tRNA se solta.`}))]),
+      apply:()=>{S.tRNAs.push(tRNA(anticodon(cod),sig,col,'A'));}});
+
+    if(c===1){
+      F.push({phase:'Alongamento',title:'Ligação peptídica',
+        brief:'O peptídeo do sítio P é transferido para o aminoácido do sítio A. Quem catalisa essa ligação?',
+        hint:'É uma ribozima: RNA ribossômico da subunidade maior, não uma proteína.',
+        q:'Quem forma a ligação peptídica?',
+        slot:()=>[siteX('P')+.9,3.2,0],cap:'catálise',
+        opts:()=>[
+          {l:'Peptidil transferase',s:'rRNA 28S da 60S (ribozima)',ok:true,
+           why:'O centro peptidil transferase é feito de rRNA: o ribossomo é uma ribozima.'},
+          {l:'DNA ligase',s:'une fragmentos de DNA',ok:false,why:'Atua na replicação do DNA, não na tradução.'},
+          {l:'Helicase',s:'abre a dupla-hélice',ok:false,why:'Desenrola ácidos nucleicos; não faz ligação peptídica.'},
+          {l:'Aminoacil-tRNA sintetase',s:'carrega o tRNA',ok:false,
+           why:'Liga o aminoácido ao seu tRNA antes da tradução — ligação éster, não peptídica.'}],
+        apply:()=>{bondStep();}});
+
+      F.push({phase:'Alongamento',title:'Translocação',
+        brief:'O ribossomo precisa avançar exatamente um códon: o tRNA do A vai para P e o do P vai para E.',
+        hint:'É um motor que hidrolisa GTP. Em eucariotos chama-se eEF2; em bactérias, EF-G.',
+        q:'O que move o ribossomo um códon adiante?',
+        slot:()=>[S.riboX+3.4,3.4,0],cap:'translocação',
+        opts:()=>[
+          {l:'eEF2 · GTP',s:'EF-G em bactérias',ok:true,
+           why:'A hidrólise de GTP por eEF2/EF-G empurra o ribossomo exatamente 3 nucleotídeos adiante.'},
+          {l:'eIF2 · GTP',s:'fator de iniciação',ok:false,why:'eIF2 age na iniciação, entregando o Met-tRNAi.'},
+          {l:'ATP sintase',s:'produz ATP',ok:false,why:'Enzima mitocondrial de fosforilação oxidativa; sem papel aqui.'},
+          {l:'eRF1',s:'fator de liberação',ok:false,why:'eRF1 só reconhece códon de parada, no fim da tradução.'}],
+        apply:()=>{translocate();S.ptLearned=true;}});
+    }else{
+      // ciclos seguintes: catálise + translocação em automático, com narração
+      F.push({auto:true,phase:'Alongamento',title:'Ligação peptídica + translocação',
+        brief:'Peptidil transferase forma a ligação e eEF2·GTP translocada o ribossomo. O tRNA vazio sai pelo sítio E.',
+        run:()=>{bondStep();setTimeout(()=>translocate(),900);}});
+    }
+  }
+
+  /* ---------- TERMINAÇÃO ---------- */
+  F.push({phase:'Terminação',title:'Códon de parada no sítio A',
+    brief:'Chegou UAA ao sítio A. Nenhum tRNA reconhece esse códon — o que entra em seu lugar?',
+    hint:'Existem tRNAs para todos os códons, menos para os três de parada (UAA, UAG, UGA).',
+    q:`O que entra no sítio A diante de 5'-UAA-3'?`,
+    slot:()=>[siteX('A'),1.6,0],cap:'sítio A',
+    opts:()=>shuffle([
+      {l:'eRF1 · eRF3·GTP',s:'fator de liberação',ok:true,
+       why:'eRF1 mimetiza um tRNA e ocupa o sítio A nos códons de parada, ativando a hidrólise do peptídeo.'},
+      {l:AC('UAA'),s:'aminoacil-tRNA',ok:false,
+       why:'Não existe tRNA normal para UAA — é justamente por isso que a tradução termina aqui.'},
+      {l:'eEF2 · GTP',s:'translocase',ok:false,why:'Sem um novo aminoacil-tRNA no sítio A não há o que translocar.'},
+      {l:'Subunidade 60S extra',s:'—',ok:false,why:'O ribossomo já está montado; uma segunda 60S não tem função.'}]),
+    apply:()=>{S.rf=true;}});
+
+  F.push({phase:'Terminação',title:'Corte e ejeção da proteína',
+    brief:'A cadeia ainda está presa por uma ligação éster ao último tRNA. É preciso cortá-la para liberar a proteína.',
+    hint:'A mesma atividade catalítica que fazia ligações peptídicas passa a usar água como aceptor.',
+    q:'O que libera o polipeptídeo do tRNA?',
+    slot:()=>[siteX('P'),3.4,0],cap:'hidrólise',
+    opts:()=>[
+      {l:'Hidrólise (H₂O)',s:'peptidil transferase + eRF1',ok:true,
+       why:'Com eRF1 no sítio A, a peptidil transferase transfere o peptídeo para uma molécula de água: a proteína é liberada.'},
+      {l:'Protease',s:'quebra ligações peptídicas',ok:false,
+       why:'Uma protease destruiria a proteína recém-feita; a ligação a ser rompida é a éster peptidil-tRNA.'},
+      {l:'Nova ligação peptídica',s:'—',ok:false,why:'Não há aminoacil-tRNA no sítio A: só eRF1.'}],
+    apply:()=>{releaseProtein();}});
+
+  F.push({phase:'Terminação',title:'Reciclagem do ribossomo',
+    brief:'Por fim, o complexo se desfaz e as subunidades voltam ao citoplasma para uma nova rodada.',
+    hint:'O complexo se separa nas mesmas duas peças que o formaram.',
+    q:'O que acontece com o ribossomo?',
+    slot:()=>[S.riboX,4.6,0],cap:'reciclagem',
+    opts:()=>[
+      {l:'Dissocia 40S + 60S',s:'ABCE1 recicla o complexo',ok:true,
+       why:'As subunidades se separam do mRNA e ficam disponíveis para iniciar outra tradução.'},
+      {l:'É degradado',s:'—',ok:false,why:'O ribossomo é reutilizado muitas vezes; não é descartado a cada proteína.'},
+      {l:'Continua lendo o trailer',s:'—',ok:false,why:'Após a parada não há mais leitura em fase; a região 3′ UTR não é traduzida.'}],
+    apply:()=>{dissociate();}});
+
+  return F;
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+/* ---- ações de cena ---- */
+function bondStep(){
+  const P=S.tRNAs.find(t=>t.site==='P'),Aa=S.tRNAs.find(t=>t.site==='A');
+  if(!Aa)return;
+  if(P)P.chain=0;
+  Aa.chain=1;
+  S.chain.push(Aa.aa);
+  toast(`Ligação peptídica formada — cadeia com <b>${S.chain.length} aminoácidos</b> (${S.chain.join('-')}).`,'ok');
+}
+function translocate(){
+  const E=S.tRNAs.find(t=>t.site==='E');
+  if(E){E.site='out';E.tgt=[E.pos[0]-3,-4,-5];}
+  S.tRNAs.forEach(t=>{if(t.site==='P')t.site='E';else if(t.site==='A')t.site='P';});
+  S.ribo++;
+  const old=S.tRNAs.find(t=>t.site==='E');
+  if(old&&!old.chain){setTimeout(()=>{old.site='out';},1200);}
+}
+function releaseProtein(){
+  const P=S.tRNAs.find(t=>t.chain);
+  S.released={pos:P?[P.pos[0],P.pos[1]+2.2,P.pos[2]]:[S.riboX,5,0],alpha:1};
+  if(P)P.chain=0;
+  S.tRNAs.forEach(t=>t.site='out');
+}
+function dissociate(){S.split=true;S.done=true;cam.rT=27;setTimeout(showEnd,1800);}
+
+/* ==========================================================================
+   7. INTERFACE
+   ========================================================================== */
+const el=id=>document.getElementById(id);
+const flowEl=el('flow'),tray=el('tray'),cardsEl=el('cards'),hot=el('hot');
+let FLOW=[],idx=0,armed=false,locked=false;
+
+function renderFlow(){
+  flowEl.innerHTML='';let ph='';
+  FLOW.forEach((s,i)=>{
+    if(s.phase!==ph){ph=s.phase;const d=document.createElement('div');d.className='ph';d.textContent=ph;flowEl.appendChild(d);}
+    const d=document.createElement('div');
+    d.className='it'+(i<idx?' done':'')+(i===idx?' now':'');
+    d.innerHTML=`<div class="d">${i<idx?'✓':''}</div><div>${s.title}</div>`;
+    flowEl.appendChild(d);
+    if(i===idx)setTimeout(()=>d.scrollIntoView({block:'nearest'}),0);
+  });
+}
+function syncPanel(){
+  const s=FLOW[idx];
+  el('sn').textContent=String(Math.min(idx+1,FLOW.length)).padStart(2,'0');
+  el('st').textContent=s?s.title:'Concluído';
+  el('sb').innerHTML=s?s.brief:'Tradução finalizada. Veja o resumo.';
+  el('okc').textContent=S.okc;el('erc').textContent=S.erc;
+  el('pep').innerHTML=`peptídeo <b>${S.chain.length}</b> aa`;
+  renderFlow();
+}
+function openTray(){
+  const s=FLOW[idx];if(!s||s.auto)return;
+  el('tq').textContent=s.q;
+  cardsEl.innerHTML='';
+  (s.opts()).forEach(o=>{
+    const c=document.createElement('div');c.className='card';
+    c.innerHTML=`<div class="sw"></div><div class="cl">${o.l}</div><div class="cs">${o.s}</div>`;
+    c.dataset.ok=o.ok?'1':'';c._why=o.why;c._label=o.l;
+    dragify(c);cardsEl.appendChild(c);
+  });
+  tray.classList.add('on');armed=true;hot.classList.add('armed');
+}
+function closeTray(){tray.classList.remove('on');armed=false;hot.classList.remove('armed');}
+
+/* --- arrastar e soltar --- */
+let ghost=null,dragCard=null;
+function dragify(c){
+  c.addEventListener('pointerdown',e=>{
+    if(locked)return;
+    e.preventDefault();dragCard=c;dragMoved=false;
+    try{c.setPointerCapture(e.pointerId);}catch(_){}
+    ghost=c.cloneNode(true);ghost.id='ghost';ghost.className='card';
+    document.body.appendChild(ghost);moveGhost(e.clientX,e.clientY);
+    c.style.opacity='.35';
+  });
+  c.addEventListener('pointermove',e=>{if(ghost){dragMoved=true;moveGhost(e.clientX,e.clientY);}});
+  c.addEventListener('pointerup',e=>{
+    if(!ghost)return;
+    const r=hot.getBoundingClientRect();
+    const over=hot.style.display!=='none'&&e.clientX>r.left-20&&e.clientX<r.right+20&&e.clientY>r.top-20&&e.clientY<r.bottom+20;
+    ghost.remove();ghost=null;c.style.opacity='';hot.style.filter='';
+    if(over||!dragMoved) submit(c);   // soltar no alvo ou clique simples
+    else toast('Solte o bloco sobre o alvo destacado ✦ na cena — ou clique nele.','');
+    dragCard=null;dragMoved=false;
+  });
+  c.addEventListener('pointercancel',()=>{if(ghost){ghost.remove();ghost=null;}c.style.opacity='';});
+}
+let dragMoved=false;
+function moveGhost(x,y){
+  if(!ghost)return;
+  ghost.style.left=x+'px';ghost.style.top=y+'px';
+  const r=hot.getBoundingClientRect();
+  const near=hot.style.display!=='none'&&x>r.left-30&&x<r.right+30&&y>r.top-30&&y<r.bottom+30;
+  ghost.style.borderColor=near?'var(--acc)':'';
+  hot.style.filter=near?'drop-shadow(0 0 14px rgba(94,224,200,.8)) brightness(1.3)':'';
+}
+function submit(card){
+  if(locked)return;
+  const s=FLOW[idx];if(!s)return;
+  if(card.dataset.ok){
+    S.okc++;locked=true;
+    card.style.borderColor='var(--acc)';
+    toast(`<b>Correto — ${card._label}.</b> ${card._why}`,'ok',5200);
+    closeTray();
+    s.apply&&s.apply();
+    setTimeout(()=>{locked=false;advance();},1150);
+  }else{
+    S.erc++;
+    card.classList.add('bad');setTimeout(()=>card.classList.remove('bad'),420);
+    setTimeout(()=>card.classList.add('gone'),420);
+    toast(`<b>Não é esse.</b> ${card._why}`,'err',6000);
+    syncPanel();
+  }
+}
+function advance(){
+  idx++;syncPanel();
+  const s=FLOW[idx];
+  if(!s){hot.style.display='none';return;}
+  if(s.auto){
+    hot.style.display='none';toast(s.brief,'ok',3400);
+    locked=true;s.run();setTimeout(()=>{locked=false;advance();},2400);
+    return;
+  }
+  setTimeout(openTray,650);
+}
+function toast(html,kind='',ms=4200){
+  const t=el('toast');t.innerHTML=html;t.className='on '+kind;
+  clearTimeout(toast._t);toast._t=setTimeout(()=>t.className='',ms);
+}
+el('bhint').onclick=()=>{const s=FLOW[idx];if(s&&s.hint)toast('💡 '+s.hint,'',6000);};
+el('breset').onclick=()=>start();
+el('bhelp').onclick=()=>showModal(`
+  <h2>Como jogar</h2>
+  <p>Você monta, passo a passo, a <b>tradução de um mRNA</b> em um ribossomo eucariótico.</p>
+  <p>1. O alvo <b style="color:var(--acc)">✦ pulsante</b> na cena 3D mostra onde falta algo. Clique nele para abrir as opções.<br>
+     2. <b>Arraste o bloco correto</b> até o alvo (clicar no bloco também funciona).<br>
+     3. Escolhas erradas trazem a explicação do porquê e contam como erro — mas você pode tentar de novo.</p>
+  <p><b>Câmera:</b> arrastar gira · scroll dá zoom · shift+arrastar move.</p>
+  <p><b>mRNA desta partida:</b> <code>5'-${LEADER} ${ORF.join(' ')} ${TRAILER}-3'</code></p>
+  <p style="margin-top:14px"><button class="btn p" onclick="closeModal()">Entendi</button></p>`);
+function showModal(html){el('mbox').innerHTML=html;el('modal').classList.add('on');}
+function closeModal(){el('modal').classList.remove('on');}
+el('modal').onclick=e=>{if(e.target.id==='modal')closeModal();};
+function showEnd(){
+  const secs=Math.round((performance.now()-S.t0)/1000);
+  const prot=S.chain.map(a=>`<span>${a}</span>`).join('');
+  showModal(`
+    <h2>Proteína sintetizada 🎉</h2>
+    <p>O ribossomo leu <b>${ORF.length-1} códons</b> e liberou um polipeptídeo de <b>${S.chain.length} aminoácidos</b>,
+       do <b>N-terminal</b> (à esquerda) para o <b>C-terminal</b>:</p>
+    <div class="chain">${prot}</div>
+    <p>mRNA: <code>5'-${ORF.join(' ')}-3'</code> · acertos de primeira: <b>${S.okc}</b> ·
+       escolhas erradas: <b>${S.erc}</b> · tempo: <b>${secs}s</b></p>
+    <p style="margin-top:8px">Resumo do que você montou: varredura 5′→3′ a partir do cap → 40S + eIF2·GTP·Met-tRNAi →
+       reconhecimento do <code>AUG</code> → montagem do 80S → ciclos de sítio A / peptidil transferase (ribozima) /
+       translocação por eEF2·GTP → <code>UAA</code> reconhecido por eRF1 → hidrólise e reciclagem.</p>
+    <p style="margin-top:14px"><button class="btn p" onclick="closeModal();start()">Jogar de novo</button></p>`);
+}
+hot.onclick=()=>{if(!armed)openTray();};
+
+/* ==========================================================================
+   8. CONSTRUÇÃO DA CENA (a cada quadro, a partir do estado)
+   ========================================================================== */
+const labels=[];
+function label(text,world,cls='',show=true){
+  labels.push({text,world,cls,show});
+}
+const pool=[];
+function flushLabels(){
+  labels.forEach((l,i)=>{
+    let d=pool[i];
+    if(!d){d=document.createElement('div');d.className='lbl';el('overlay').appendChild(d);pool[i]=d;}
+    const p=project(l.world);
+    if(!p||!l.show){d.style.opacity=0;return;}
+    d.className='lbl '+l.cls;d.textContent=l.text;
+    d.style.left=p.x+'px';d.style.top=p.y+'px';
+    d.style.opacity=clamp(1.6-p.z/34,0,1);
+  });
+  for(let i=labels.length;i<pool.length;i++)pool[i].style.opacity=0;
+  labels.length=0;
+}
+
+function buildScene(T){
+  const bob=Math.sin(T*1.6)*.05;
+
+  /* --- mRNA --- */
+  for(let i=0;i<SEQ.length;i++){
+    const b=SEQ[i],x=nx(i);
+    const inORF=i>=NT0&&i<NT0+ORF.length*3;
+    const cIdx=Math.floor((i-NT0)/3);
+    const read=S.startFound&&inORF&&cIdx<S.ribo;
+    const col=HEX(BASE[b]);
+    const y=Math.sin(i*.9+T*.8)*.045;
+    // esqueleto açúcar-fosfato
+    if(i<SEQ.length-1) seg([x,y,-.34],[nx(i+1),Math.sin((i+1)*.9+T*.8)*.045,-.34],.09,HEX('#5b6b8c'),1);
+    seg([x,y,-.34],[x,y,-.06],.055,HEX('#5b6b8c'),1);
+    mesh(G.sphere,[x,y,0],[.34,.34,.34],col,read?.45:1,inORF&&S.startFound?.10:0);
+    if(cIdx===0&&S.startFound&&i===NT0+1) label('AUG',[x,y-.75,0],'dim');
+  }
+  label("5'",[nx(0)-.85,.1,0],'site');
+  label("3'",[nx(SEQ.length-1)+.85,.1,0],'site');
+  if(S.dir){ // seta de leitura
+    const x0=nx(0)-.4;
+    seg([x0,1.1,0],[x0+2.6,1.1,0],.05,HEX('#5ee0c8'),1,.5);
+    mesh(G.cyl,[x0+2.95,1.1,0],[.34,.5,.34],HEX('#5ee0c8'),1,.5,basisY([1,0,0]));
+    label("leitura 5'→3'",[x0+1.3,1.55,0],'dim');
+  }
+
+  /* --- ribossomo --- */
+  S.riboX+=(codonX(S.ribo)-S.riboX)*.12;
+  cam.tgtX=S.riboX;
+  const split=S.split?1:0;
+  if(S.small){
+    const sy=-1.05+bob, off=split?-4.5:0;
+    mesh(G.sphere,[S.riboX-.1,sy+off,0],[5.0,2.1,3.6],HEX('#d0629a'),.62);
+    mesh(G.sphere,[S.riboX-1.9,sy-.25+off,.6],[2.0,1.3,2.0],HEX('#c2568e'),.62);
+    label('40S',[S.riboX-2.9,sy-.1+off,1.9],'site',!split||true);
+  }
+  if(S.large){
+    const ly=1.85+bob*1.2, off=split?5.0:0;
+    mesh(G.sphere,[S.riboX,ly+off,-.1],[5.4,3.5,4.0],HEX('#8f6bd0'),.5);
+    mesh(G.sphere,[S.riboX+1.6,ly+.9+off,1.0],[2.4,1.9,2.2],HEX('#7d59c4'),.5);
+    mesh(G.sphere,[S.riboX-1.9,ly+.6+off,1.2],[2.0,1.6,1.8],HEX('#9b7ad8'),.5);
+    label('60S',[S.riboX,ly+2.3+off,1.6],'site');
+    // túnel de saída do polipeptídeo
+    if(!split) seg([S.riboX+.2,ly+.4,0],[S.riboX+.2,ly+3.3,0],.28,HEX('#2a2140'),.5);
+  }
+  if(S.large&&!split){ // marcadores dos sítios A / P / E
+    [['E',-1.86],['P',0],['A',1.86]].forEach(([n,dx])=>{
+      const x=S.riboX+dx;
+      mesh(G.box,[x,.62,0],[1.5,.06,1.5],HEX(n==='A'?'#5ee0c8':n==='P'?'#f4b942':'#8899b5'),.30);
+      label(n,[x,.95,1.25],'site');
+    });
+  }
+
+  /* --- tRNAs --- */
+  S.tRNAs.forEach(t=>{
+    const tgt=t.site==='out'?(t.tgt||[t.pos[0]-4,-5,-6]):[siteX(t.site),1.62,0];
+    t.pos=V.lerp(t.pos,tgt,.085);
+    t.alpha=t.site==='out'?Math.max(0,t.alpha-.012):Math.min(1,t.alpha+.05);
+    if(t.alpha<=.01)return;
+    const a=t.alpha, base=t.pos, col=HEX(t.col);
+    const acCol=HEX('#e6edff');
+    // anticódon (3 bases) encostando no mRNA
+    for(let k=0;k<3;k++){
+      const b=t.ac[k],x=base[0]+(k-1)*SP,y=base[1]-1.0;
+      mesh(G.lo,[x,y,0],[.26,.26,.26],HEX(BASE[b]),a);
+      seg([x,y,0],[x,y+.32,0],.05,acCol,a*.8);
+    }
+    // corpo em L do tRNA
+    const p1=[base[0],base[1]-.62,0],p2=[base[0]+.15,base[1]+.55,-.15],p3=[base[0]+1.05,base[1]+1.35,-.35];
+    seg(p1,p2,.20,HEX('#7f8db0'),a);
+    seg(p2,p3,.18,HEX('#7f8db0'),a);
+    mesh(G.lo,[p2[0],p2[1],p2[2]],[.46,.46,.46],HEX('#6f7da0'),a);
+    // aminoácido na extremidade aceptora
+    mesh(G.sphere,p3,[.52,.52,.52],col,a,.25);
+    label(t.aa,[p3[0]+.1,p3[1]+.62,p3[2]],'',a>.6);
+    label(`3'-${t.ac}-5'`,[base[0],base[1]-1.5,0],'dim',a>.6&&t.site!=='out');
+    // cadeia peptídica carregada por este tRNA
+    if(t.chain) drawChain(p3,S.chain,T,a);
+  });
+
+  /* --- proteína liberada --- */
+  if(S.released){
+    const r=S.released;
+    r.pos=V.lerp(r.pos,[r.pos[0]+2.4,8.5,3.5],.02);
+    drawChain(r.pos,S.chain,T,1,true);
+    label('proteína liberada',[r.pos[0],r.pos[1]+1.4,r.pos[2]],'site');
+  }
+
+  /* --- alvo do passo atual --- */
+  const s=FLOW[idx];
+  if(s&&!s.auto&&!S.done){
+    const p=s.slot();
+    const pu=.55+Math.sin(T*3.4)*.12;
+    mesh(G.sphere,p,[pu,pu,pu],HEX('#5ee0c8'),.35,.9);
+    const sp=project(p);
+    if(sp){hot.style.display='grid';hot.style.left=sp.x+'px';hot.style.top=sp.y+'px';
+      hot.querySelector('.cap').textContent=s.cap||'';}
+    else hot.style.display='none';
+  }else hot.style.display='none';
+}
+function drawChain(anchor,list,T,a,free=false){
+  let p=[...anchor];
+  list.forEach((aa,k)=>{
+    const col=HEX((Object.values(CODE).find(c=>c[0]===aa)||[,,'#cccccc'])[2]);
+    const t=k/Math.max(1,list.length);
+    const q=free
+      ?[anchor[0]+Math.cos(k*1.3+T*.4)*(.7+k*.12),anchor[1]+Math.sin(k*1.1)*.5+k*.1,anchor[2]+Math.sin(k*1.7+T*.3)*.7]
+      :[anchor[0]+.35+Math.sin(k*1.1+T*.5)*.35,anchor[1]+.75+k*.62,anchor[2]-.25+Math.cos(k*1.3)*.45];
+    seg(p,q,.10,HEX('#c9d3e8'),a*.85);
+    mesh(G.lo,q,[.40,.40,.40],col,a,.18);
+    p=q;
+  });
+}
+
+/* ==========================================================================
+   9. LOOP
+   ========================================================================== */
+function start(){
+  S=freshState();FLOW=buildFlow();idx=0;locked=false;closeTray();closeModal();
+  S.split=false;cam.rT=17;cam.tgtX=S.riboX;cam.tgt[0]=S.riboX;syncPanel();
+  toast('Clique no alvo <b>✦</b> na cena para abrir as opções do passo.','',5200);
+  setTimeout(openTray,900);
+}
+let t0=performance.now();
+function frame(){
+  const T=(performance.now()-t0)/1000;
+  camUpdate();
+  gl.clearColor(.039,.055,.102,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  buildScene(T);
+  drawAll(proj,view,camPos);
+  flushLabels();
+  requestAnimationFrame(frame);
+}
+if(gl){start();frame();el('bhelp').click();}
+</script>
