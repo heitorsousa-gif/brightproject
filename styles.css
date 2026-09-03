@@ -19,7 +19,8 @@
   --danger: #c0392b;
   --focus: #2f7fb8;
   --shadow-card: 0 1px 2px rgba(20, 32, 48, 0.06), 0 6px 16px rgba(20, 32, 48, 0.05);
-  --label-bg: rgba(255, 255, 255, 0.9);
+  --label-bg: rgba(255, 255, 255, 0.94);
+  --label-solid: #ffffff;
   --label-line: rgba(30, 39, 52, 0.14);
   --label-text: #1e2734;
   --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
@@ -43,7 +44,8 @@
   --danger: #ff7b72;
   --focus: #6fb4ff;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --label-bg: rgba(14, 20, 32, 0.85);
+  --label-bg: rgba(14, 20, 32, 0.92);
+  --label-solid: #141b28;
   --label-line: rgba(255, 255, 255, 0.12);
   --label-text: #e8edf6;
   color-scheme: dark;
@@ -273,7 +275,12 @@ button.ghost {
   color: var(--muted);
 }
 
-button.ghost:hover {
+button.ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.ghost:not(:disabled):hover {
   color: var(--text);
   border-color: var(--accent);
 }
@@ -607,13 +614,22 @@ input:disabled {
   left: 0;
   white-space: nowrap;
   font-family: var(--mono);
-  font-size: 11.5px;
-  padding: 2px 6px;
-  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  padding: 3px 8px;
+  border-radius: 7px;
   background: var(--label-bg);
-  border: 1px solid var(--label-line);
+  border: 1.5px solid var(--label-line);
   color: var(--label-text);
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 2px 8px rgba(15, 23, 35, 0.18);
+}
+
+/* Cada medida herda a cor da própria construção, com fundo opaco para não se
+   perder sobre o objeto. */
+.scene-label.measure-label {
+  border-color: currentColor;
+  background: var(--label-solid);
 }
 
 .scene-label.axis-label {
@@ -630,6 +646,10 @@ input:disabled {
 
 .scene-label.measure-label.segment {
   color: #0f8f6b;
+}
+
+.scene-label.measure-label.ruler {
+  color: #0f766e;
 }
 
 .scene-label.measure-label.angle,
@@ -659,6 +679,10 @@ input:disabled {
 
 :root[data-theme="dark"] .scene-label.measure-label.segment {
   color: #4fd8ab;
+}
+
+:root[data-theme="dark"] .scene-label.measure-label.ruler {
+  color: #5eead4;
 }
 
 :root[data-theme="dark"] .scene-label.measure-label.angle,

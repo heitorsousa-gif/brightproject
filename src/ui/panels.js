@@ -98,7 +98,7 @@ export function createStatusBar(container, store) {
       .filter(Boolean)
       .map((p) => p.name);
     detail.textContent = hovered
-      ? `${hovered.name} ${F.coords(hovered.pos)}`
+      ? `${hovered.name} ${store.isPointSecret(hovered) ? '(altura escondida)' : F.coords(hovered.pos)}`
       : names.length
         ? `Selecionado: ${names.join(' → ')}`
         : '';
@@ -203,9 +203,12 @@ export function createInspector(container, store, viewport) {
         return n;
       })(),
       (() => {
+        // No desafio o resultado fica em branco: quem calcula é o estudante.
         const n = el('div', { class: 'formula-result' });
-        bind(n, () => `= ${F.num(live().computed)} ${data.unit}`);
-        n.textContent = `= ${F.num(data.computed)} ${data.unit}`;
+        const text = () =>
+          challenge && !revealed ? '= ?' : `= ${F.num(live().computed)} ${data.unit}`;
+        bind(n, text);
+        n.textContent = text();
         return n;
       })(),
     ]);
@@ -260,8 +263,13 @@ export function createInspector(container, store, viewport) {
           el('div', { class: 'challenge-actions' }, [
             el('button', {
               class: 'ghost',
+              disabled: !revealed && !challengeResult,
+              title: challengeResult
+                ? 'Mostra o valor verdadeiro e encerra o desafio'
+                : 'Responda uma vez antes de ver a resposta',
               text: revealed ? 'Esconder resposta' : 'Ver resposta',
               onClick: () => {
+                if (!revealed && !challengeResult) return;
                 revealed = !revealed;
                 applyHidden();
                 render();
@@ -351,7 +359,14 @@ export function createInspector(container, store, viewport) {
             el('span', { class: 'help inline', text: p.role || 'ponto livre' }),
           ]),
           row('X', () => F.meters(store.getPoint(id)?.pos.x ?? NaN), { bind }),
-          row('Altura (Y)', () => F.meters(store.getPoint(id)?.pos.y ?? NaN), { bind }),
+          row(
+            'Altura (Y)',
+            () => {
+              const cur = store.getPoint(id);
+              return store.isPointSecret(cur) ? '?' : F.meters(cur?.pos.y ?? NaN);
+            },
+            { bind },
+          ),
           row('Z', () => F.meters(store.getPoint(id)?.pos.z ?? NaN), { bind }),
         ]),
       );
@@ -366,9 +381,9 @@ export function createInspector(container, store, viewport) {
             'Distância',
             () => {
               const [x, y] = pair();
-              return x && y
-                ? F.meters(Math.hypot(y.pos.x - x.pos.x, y.pos.y - x.pos.y, y.pos.z - x.pos.z))
-                : '—';
+              if (!x || !y) return '—';
+              if (store.isPointSecret(x) || store.isPointSecret(y)) return '?';
+              return F.meters(Math.hypot(y.pos.x - x.pos.x, y.pos.y - x.pos.y, y.pos.z - x.pos.z));
             },
             { bind },
           ),
@@ -384,7 +399,9 @@ export function createInspector(container, store, viewport) {
             'Desnível',
             () => {
               const [x, y] = pair();
-              return x && y ? F.meters(y.pos.y - x.pos.y) : '—';
+              if (!x || !y) return '—';
+              if (store.isPointSecret(x) || store.isPointSecret(y)) return '?';
+              return F.meters(y.pos.y - x.pos.y);
             },
             { bind },
           ),
@@ -400,19 +417,32 @@ export function createInspector(container, store, viewport) {
   function constructionResume(c) {
     const m = c.measure;
     if (!m) return '—';
+    const hide = store.measureRevealsSecret(c);
     switch (c.type) {
+      case 'ruler':
+        return hide
+          ? `${m.names.join('')} = ? · no chão ${F.meters(m.horizontal)}`
+          : `${m.names.join('')} = ${F.meters(m.distance3D)} · no chão ${F.meters(
+              m.horizontal,
+            )} · desnível ${F.meters(m.vertical)}`;
       case 'segment':
-        return `${m.names.join('')} = ${F.meters(m.distance3D)}`;
+        return hide ? `${m.names.join('')} = ?` : `${m.names.join('')} = ${F.meters(m.distance3D)}`;
       case 'distance':
-        return `3D ${F.meters(m.distance3D)} · chão ${F.meters(m.horizontal)} · Δy ${F.meters(m.vertical)}`;
+        return hide
+          ? `3D ? · chão ${F.meters(m.horizontal)}`
+          : `3D ${F.meters(m.distance3D)} · chão ${F.meters(m.horizontal)} · Δy ${F.meters(
+              m.vertical,
+            )}`;
       case 'angle':
         return `${m.names.join('')} = ${F.degrees(m.angleDeg)}`;
       case 'projection':
-        return `${m.names[0]} até o chão: ${F.meters(m.height)}`;
+        return hide ? `${m.names[0]} até o chão: ?` : `${m.names[0]} até o chão: ${F.meters(m.height)}`;
       case 'shadow':
         return `sombra ${F.meters(m.shadowLength)} · Sol a ${F.degrees(m.elevationDeg)}`;
       case 'sight':
-        return `θ ${F.degrees(m.elevationDeg)} · distância ${F.meters(m.horizontal)}`;
+        return `θ ${F.degrees(m.elevationDeg)} · distância ${F.meters(m.horizontal)}${
+          hide ? '' : ` · desnível ${F.meters(m.vertical)}`
+        }`;
       case 'perpendicular':
         return `distância ${F.meters(m.distance)}`;
       case 'parallel':

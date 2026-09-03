@@ -11,6 +11,9 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { createOverlay } from './overlay.js';
 import {
   angleArcPoints,
+  angleSector,
+  rulerDimension,
+  setLineResolution,
   lineMaterial,
   makeGroundPolygon,
   makeLine,
@@ -38,6 +41,7 @@ const COLORS = {
   distance: 0x2f7fb8,
   projection: 0xd6455d,
   ray: 0xe8a020,
+  ruler: 0x0f766e,
   triangle: 0x7a5af5,
   plane: 0x2aa8b8,
   helper: 0x8a94a6,
@@ -51,8 +55,8 @@ const SCENE_THEMES = {
     ground: 0xd9dfd9,
     gridFine: 0xc3c8d0,
     gridCoarse: 0x98a1b0,
-    shadow: 0x2b3346,
-    shadowOpacity: 0.26,
+    shadow: 0x39404f,
+    shadowOpacity: 0.42,
     hemiSky: 0xf2f6ff,
     hemiGround: 0xc4c9c2,
     ambient: 0.55,
@@ -77,8 +81,10 @@ export function createViewport(container, store) {
   /* ---------------- infraestrutura ---------------- */
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  /* Sombra única: a sombra desenhada é a calculada geometricamente (interseção
+     do raio solar com o chão). O mapa de sombras do WebGL produzia uma segunda
+     mancha, ligeiramente diferente da matemática, então fica desligado. */
+  renderer.shadowMap.enabled = false;
   container.appendChild(renderer.domElement);
 
   let palette = SCENE_THEMES[getTheme()] || SCENE_THEMES.claro;
@@ -107,18 +113,6 @@ export function createViewport(container, store) {
   scene.add(ambient);
 
   const sunLight = new THREE.DirectionalLight(0xfff8ec, 2.0);
-  sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(1024, 1024);
-  // O mapa de sombras só é recalculado quando a cena muda, não a cada quadro.
-  sunLight.shadow.autoUpdate = false;
-  sunLight.shadow.needsUpdate = true;
-  const sc = sunLight.shadow.camera;
-  sc.left = -80;
-  sc.right = 80;
-  sc.top = 80;
-  sc.bottom = -80;
-  sc.near = 1;
-  sc.far = 400;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -134,7 +128,6 @@ export function createViewport(container, store) {
     }),
   );
   ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
   ground.name = 'ground';
   scene.add(ground);
 
@@ -157,8 +150,10 @@ export function createViewport(container, store) {
   ];
   const axisLabels = [];
   for (const a of axisSpec) {
-    axes.add(makeLine([v3(0, 0.01, 0), scale(a.dir, 30)], lineMaterial(a.color, { opacity: 0.9 })));
-    axisLabels.push({ pos: scale(a.dir, 31.5), text: a.label, cls: 'axis-label' });
+    axes.add(
+      makeLine([v3(0, 0.01, 0), scale(a.dir, 24)], lineMaterial(a.color, { opacity: 0.55, width: 1.5, onTop: false })),
+    );
+    axisLabels.push({ pos: scale(a.dir, 25.5), text: a.label, cls: 'axis-label' });
   }
   scene.add(axes);
 
@@ -169,27 +164,50 @@ export function createViewport(container, store) {
   /* Prédio: fachada com pavimentos e janelas nas quatro laterais, cobertura
      com caixa d'água no topo. A geometria segue sendo o prisma exato — o
      detalhamento é todo textura, então sombras e medidas não mudam. */
-  const FLOOR_HEIGHT = 3; // metros por pavimento (módulo da textura)
-  const facade = facadeTexture();
-  const facadeX = facade.clone();
-  const facadeZ = facade.clone();
+  const FLOOR_HEIGHT = 3; // metros por pavimento
+  const BAY_WIDTH = 3.2; // metros por vão de janela
   const roof = roofTexture();
 
   const wallMaterial = (map) =>
     new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.82, metalness: 0.04 });
 
+  /* Ordem das faces de um BoxGeometry: +X, -X, topo, base, +Z, -Z.
+     A face +Z é a frente do prédio e recebe a porta de entrada. */
   const buildingMaterials = [
-    wallMaterial(facadeX), // +X
-    wallMaterial(facadeX), // -X
-    wallMaterial(roof), // topo
-    new THREE.MeshStandardMaterial({ color: 0x8b93a1, roughness: 1 }), // base
-    wallMaterial(facadeZ), // +Z
-    wallMaterial(facadeZ), // -Z
+    wallMaterial(null),
+    wallMaterial(null),
+    wallMaterial(roof),
+    new THREE.MeshStandardMaterial({ color: 0x8b93a1, roughness: 1 }),
+    wallMaterial(null),
+    wallMaterial(null),
   ];
 
+  /* As fachadas são redesenhadas só quando muda o número de pavimentos ou de
+     vãos, não a cada movimento de deslizante. */
+  let facadeKey = '';
+  function updateFacades(b) {
+    const floors = Math.max(1, Math.round(b.height / FLOOR_HEIGHT));
+    const baysWidth = Math.max(1, Math.round(b.width / BAY_WIDTH));
+    const baysDepth = Math.max(1, Math.round(b.depth / BAY_WIDTH));
+    const key = `${floors}|${baysWidth}|${baysDepth}`;
+    if (key === facadeKey) return;
+    facadeKey = key;
+
+    for (const index of [0, 1, 4, 5]) {
+      buildingMaterials[index].map?.dispose();
+    }
+    const side = facadeTexture({ floors, bays: baysDepth });
+    const back = facadeTexture({ floors, bays: baysWidth });
+    const front = facadeTexture({ floors, bays: baysWidth, door: true });
+
+    buildingMaterials[0].map = side;
+    buildingMaterials[1].map = side.clone();
+    buildingMaterials[4].map = front; // frente (+Z), com porta
+    buildingMaterials[5].map = back;
+    for (const index of [0, 1, 4, 5]) buildingMaterials[index].needsUpdate = true;
+  }
+
   const buildingMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), buildingMaterials);
-  buildingMesh.castShadow = true;
-  buildingMesh.receiveShadow = true;
   buildingMesh.userData.objectId = 'building';
   solids.add(buildingMesh);
 
@@ -211,8 +229,6 @@ export function createViewport(container, store) {
       flatShading: true,
     }),
   );
-  pyramidMesh.castShadow = true;
-  pyramidMesh.receiveShadow = true;
   pyramidMesh.userData.objectId = 'pyramid';
   solids.add(pyramidMesh);
 
@@ -228,13 +244,11 @@ export function createViewport(container, store) {
     new THREE.MeshStandardMaterial({ color: COLORS.observer, roughness: 0.5 }),
   );
   observerBody.position.y = 0.7;
-  observerBody.castShadow = true;
   const observerHead = new THREE.Mesh(
     new THREE.SphereGeometry(0.28, 20, 16),
     new THREE.MeshStandardMaterial({ color: COLORS.observer, roughness: 0.4 }),
   );
   observerHead.position.y = 1.62;
-  observerHead.castShadow = true;
   observerGroup.add(observerBody, observerHead);
   observerGroup.userData.objectId = 'observer';
   solids.add(observerGroup);
@@ -251,7 +265,7 @@ export function createViewport(container, store) {
       blending: THREE.AdditiveBlending,
     }),
   );
-  sunGlow.scale.setScalar(26);
+  sunGlow.scale.setScalar(16);
   sunMarker.add(sunGlow);
   scene.add(sunMarker);
 
@@ -289,9 +303,7 @@ export function createViewport(container, store) {
   function updateSolids() {
     const { building: b, pyramid: p, observer: o } = store.state.objects;
 
-    const floors = Math.max(1, Math.round(b.height / FLOOR_HEIGHT));
-    facadeX.repeat.set(Math.max(1, Math.round(b.depth / FLOOR_HEIGHT)), floors);
-    facadeZ.repeat.set(Math.max(1, Math.round(b.width / FLOOR_HEIGHT)), floors);
+    updateFacades(b);
     roof.repeat.set(Math.max(1, b.width / 12), Math.max(1, b.depth / 12));
     stone.repeat.set(4, Math.max(1, Math.round(p.height / 4)));
 
@@ -345,12 +357,14 @@ export function createViewport(container, store) {
         pointPool[i] = mesh;
         pointsGroup.add(mesh);
       }
+      const hovered = p.id === hoverId;
       mesh.visible = true;
-      mesh.material = selected
-        ? pointMaterials.selected
-        : pointMaterials[p.kind] || pointMaterials.free;
+      mesh.material =
+        selected || hovered
+          ? pointMaterials.selected
+          : pointMaterials[p.kind] || pointMaterials.free;
       mesh.position.set(p.pos.x, p.pos.y, p.pos.z);
-      mesh.scale.setScalar(selected ? 1.5 : p.kind === 'anchor' ? 0.75 : 1);
+      mesh.scale.setScalar(selected ? 1.6 : hovered ? 1.35 : p.kind === 'anchor' ? 0.9 : 1.1);
       mesh.userData.pointId = p.id;
       i++;
     }
@@ -387,9 +401,34 @@ export function createViewport(container, store) {
         pushLabel(
           list,
           midOf(a.pos, b.pos),
-          `${a.name}${b.name} = ${F.meters(m.distance3D)}`,
+          store.measureRevealsSecret(c)
+            ? `${a.name}${b.name} = ?`
+            : `${a.name}${b.name} = ${F.meters(m.distance3D)}`,
           'measure-label segment',
         );
+      }
+
+      if (c.type === 'ruler') {
+        const [a, b] = P;
+        const secret = store.measureRevealsSecret(c);
+        const offset = Math.max(1.6, m.distance3D * 0.18);
+        const dim = rulerDimension(a.pos, b.pos, camera.position, offset);
+        const material = lineMaterial(COLORS.ruler, { width: 4 });
+        if (dim) {
+          constructionsGroup.add(makeLine(dim.line, material));
+          for (const t of dim.ticks) constructionsGroup.add(makeLine(t, material));
+          for (const leader of dim.leaders) {
+            constructionsGroup.add(
+              makeLine(leader, lineMaterial(COLORS.ruler, { dashed: true, width: 2, opacity: 0.75 })),
+            );
+          }
+          pushLabel(
+            list,
+            dim.mid,
+            secret ? `${a.name}${b.name} = ?` : `${a.name}${b.name} = ${F.meters(m.distance3D)}`,
+            'measure-label ruler',
+          );
+        }
       }
 
       if (c.type === 'distance') {
@@ -402,11 +441,17 @@ export function createViewport(container, store) {
         constructionsGroup.add(
           makeLine([corner, b.pos], lineMaterial(COLORS.helper, { dashed: true })),
         );
-        pushLabel(list, midOf(a.pos, b.pos), `3D ${F.meters(m.distance3D)}`, 'measure-label distance');
+        const secret = store.measureRevealsSecret(c);
+        pushLabel(
+          list,
+          midOf(a.pos, b.pos),
+          secret ? '3D ?' : `3D ${F.meters(m.distance3D)}`,
+          'measure-label distance',
+        );
         if (m.horizontal > 0.05) {
           pushLabel(list, midOf(a.pos, corner), `h ${F.meters(m.horizontal)}`, 'measure-label helper');
         }
-        if (Math.abs(m.vertical) > 0.05) {
+        if (Math.abs(m.vertical) > 0.05 && !secret) {
           pushLabel(list, midOf(corner, b.pos), `Δy ${F.meters(m.vertical)}`, 'measure-label helper');
         }
       }
@@ -415,10 +460,12 @@ export function createViewport(container, store) {
         const [a, b, cc] = P;
         constructionsGroup.add(makeLine([b.pos, a.pos], lineMaterial(COLORS.angle)));
         constructionsGroup.add(makeLine([b.pos, cc.pos], lineMaterial(COLORS.angle)));
-        const radius = Math.max(0.8, Math.min(m.armA, m.armC) * 0.28);
+        const radius = Math.max(1.2, Math.min(m.armA, m.armC) * 0.3);
         const arc = angleArcPoints(b.pos, m.dirA, m.dirC, radius);
         if (arc.length > 1) {
-          constructionsGroup.add(makeLine(arc, lineMaterial(COLORS.angle)));
+          const sector = angleSector(b.pos, arc, COLORS.angle);
+          if (sector) constructionsGroup.add(sector);
+          constructionsGroup.add(makeLine(arc, lineMaterial(COLORS.angle, { width: 4 })));
           if (Math.abs(m.angleDeg - 90) < 0.05) {
             constructionsGroup.add(
               makeLine(
@@ -446,7 +493,9 @@ export function createViewport(container, store) {
         pushLabel(
           list,
           midOf(src.pos, foot.pos),
-          `${src.name}→${foot.name} = ${F.meters(m.height)}`,
+          store.measureRevealsSecret(c)
+            ? `${src.name}→${foot.name} = ?`
+            : `${src.name}→${foot.name} = ${F.meters(m.height)}`,
           'measure-label projection',
         );
       }
@@ -471,7 +520,7 @@ export function createViewport(container, store) {
           pushLabel(
             list,
             midOf(src.pos, m.foot),
-            `altura = ${F.meters(m.height)}`,
+            store.measureRevealsSecret(c) ? 'altura = ?' : `altura = ${F.meters(m.height)}`,
             'measure-label helper',
           );
         }
@@ -503,15 +552,28 @@ export function createViewport(container, store) {
         constructionsGroup.add(
           makeLine(
             rightAngleMark(level.pos, sub(from.pos, level.pos), sub(to.pos, level.pos), 0.8),
-            lineMaterial(COLORS.helper),
+            lineMaterial(COLORS.helper, { width: 2.5 }),
           ),
         );
-        pushLabel(list, midOf(from.pos, level.pos), `d = ${F.meters(m.horizontal)}`, 'measure-label distance');
-        pushLabel(list, midOf(level.pos, to.pos), `Δy = ${F.meters(m.vertical)}`, 'measure-label helper');
+        const secret = store.measureRevealsSecret(c);
+        pushLabel(
+          list,
+          midOf(from.pos, level.pos),
+          `d = ${F.meters(m.horizontal)}`,
+          'measure-label distance',
+        );
+        pushLabel(
+          list,
+          midOf(level.pos, to.pos),
+          secret ? 'Δy = ?' : `Δy = ${F.meters(m.vertical)}`,
+          'measure-label helper',
+        );
         pushLabel(
           list,
           midOf(from.pos, to.pos),
-          `visada ${from.name}→${to.name} = ${F.meters(m.distance3D)}`,
+          secret
+            ? `visada ${from.name}→${to.name}`
+            : `visada ${from.name}→${to.name} = ${F.meters(m.distance3D)}`,
           'measure-label distance',
         );
       }
@@ -609,28 +671,55 @@ export function createViewport(container, store) {
     updatePoints();
     updateShadows();
     updateConstructions();
-    sunLight.shadow.needsUpdate = true;
     needsRender = true;
   }
 
-  /* ---------------- interação ---------------- */
+  /* ---------------- interação ----------------
+
+     Regra central: qualquer ferramenta que consome pontos aceita cliques
+     diretamente na cena. O clique primeiro procura um ponto existente num raio
+     de alguns pixels (encaixe em vértices e pontos já criados) e, se não achar,
+     cria um ponto no lugar onde o raio encontrou o chão ou o objeto. Sem isso
+     era preciso criar pontos antes de usar régua, ângulo ou sombra.            */
+
   const raycaster = new THREE.Raycaster();
-  raycaster.params.Line.threshold = 0.4;
   const pointer = new THREE.Vector2();
+  const projectedPoint = new THREE.Vector3();
   let drag = null;
   let hoverId = null;
+
+  const SNAP_RADIUS = 24; // pixels
 
   function setPointer(event) {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
+    return {
+      px: event.clientX - rect.left,
+      py: event.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
   }
 
-  function pickPoint() {
-    const hits = raycaster.intersectObjects(pointsGroup.children, false);
-    const hit = hits.find((h) => h.object.visible);
-    return hit ? hit.object.userData.pointId : null;
+  /** Ponto visível mais próximo do cursor, em pixels. */
+  function pickPointNear(screen, radius = SNAP_RADIUS) {
+    let best = null;
+    let bestDist = radius;
+    for (const p of store.allPoints()) {
+      if (!showAnchors && p.kind === 'anchor' && p.owner !== 'observer') continue;
+      projectedPoint.set(p.pos.x, p.pos.y, p.pos.z).project(camera);
+      if (projectedPoint.z > 1) continue;
+      const x = (projectedPoint.x * 0.5 + 0.5) * screen.width;
+      const y = (-projectedPoint.y * 0.5 + 0.5) * screen.height;
+      const d = Math.hypot(x - screen.px, y - screen.py);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p.id;
+      }
+    }
+    return best;
   }
 
   function pickSurface() {
@@ -638,7 +727,19 @@ export function createViewport(container, store) {
     const hits = raycaster.intersectObjects(targets, true);
     if (!hits.length) return null;
     const h = hits[0];
-    return { pos: { x: h.point.x, y: h.point.y, z: h.point.z }, objectId: h.object.userData.objectId };
+    return {
+      pos: { x: h.point.x, y: h.point.y, z: h.point.z },
+      objectId: h.object.userData.objectId,
+    };
+  }
+
+  /** Resolve um clique em um id de ponto, criando-o na superfície se preciso. */
+  function resolveClick(screen, tool) {
+    const existing = pickPointNear(screen);
+    if (existing) return existing;
+    if (!tool.createsPoints && !tool.surfaceClick) return null;
+    const hit = pickSurface();
+    return hit ? store.addPoint(hit.pos) : null;
   }
 
   function planeIntersection(planeNormal, planePoint) {
@@ -655,24 +756,26 @@ export function createViewport(container, store) {
 
   renderer.domElement.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
-    setPointer(event);
-    const pointId = pickPoint();
+    const screen = setPointer(event);
     const tool = toolById(store.state.activeTool);
+    const nearId = pickPointNear(screen);
 
-    if (pointId) {
-      const point = store.getPoint(pointId);
-      if ((tool.id === 'select' || tool.id === 'point') && point.draggable) {
-        drag = {
-          id: pointId,
-          vertical: event.shiftKey,
-          startY: point.pos.y,
-          moved: false,
-        };
+    // Selecionar e Ponto arrastam pontos livres e o observador.
+    if (nearId && (tool.id === 'select' || tool.id === 'point')) {
+      const point = store.getPoint(nearId);
+      if (point?.draggable) {
+        drag = { id: nearId, vertical: event.shiftKey, startY: point.pos.y };
         controls.enabled = false;
-        store.select(pointId);
+        store.select(nearId);
         return;
       }
-      handlePointPick(store, pointId);
+      store.select(nearId);
+      return;
+    }
+
+    if (tool.picks) {
+      const id = resolveClick(screen, tool);
+      if (id) handlePointPick(store, id);
       return;
     }
 
@@ -681,11 +784,12 @@ export function createViewport(container, store) {
       if (hit) store.addPoint(hit.pos);
       return;
     }
+
     if (tool.id === 'select') store.select(null);
   });
 
   renderer.domElement.addEventListener('pointermove', (event) => {
-    setPointer(event);
+    const screen = setPointer(event);
 
     if (drag) {
       const point = store.getPoint(drag.id);
@@ -695,25 +799,27 @@ export function createViewport(container, store) {
         // Plano vertical voltado para a câmera, passando pelo ponto.
         const camDir = new THREE.Vector3();
         camera.getWorldDirection(camDir);
-        const normal = v3(camDir.x, 0, camDir.z);
-        target = planeIntersection(normalize(normal), point.pos);
+        target = planeIntersection(normalize(v3(camDir.x, 0, camDir.z)), point.pos);
         if (target) target = { x: point.pos.x, y: Math.max(0, target.y), z: point.pos.z };
       } else {
         target = planeIntersection(v3(0, 1, 0), point.pos);
         if (target) target = { x: target.x, y: drag.startY, z: target.z };
       }
-      if (target) {
-        drag.moved = true;
-        store.movePoint(drag.id, target);
-      }
+      if (target) store.movePoint(drag.id, target);
       return;
     }
 
-    const id = pickPoint();
+    const id = pickPointNear(screen);
     if (id !== hoverId) {
       hoverId = id;
-      renderer.domElement.style.cursor = id ? 'pointer' : '';
+      const tool = toolById(store.state.activeTool);
+      renderer.domElement.style.cursor = id
+        ? 'pointer'
+        : tool.picks || tool.surfaceClick
+          ? 'crosshair'
+          : '';
       store.emit('hover', id ? store.getPoint(id) : null);
+      refresh();
     }
   });
 
@@ -724,7 +830,14 @@ export function createViewport(container, store) {
     }
   };
   renderer.domElement.addEventListener('pointerup', endDrag);
-  renderer.domElement.addEventListener('pointerleave', endDrag);
+  renderer.domElement.addEventListener('pointerleave', () => {
+    endDrag();
+    if (hoverId) {
+      hoverId = null;
+      store.emit('hover', null);
+      refresh();
+    }
+  });
 
   /* ---------------- laço de renderização ---------------- */
   function resize() {
@@ -732,6 +845,7 @@ export function createViewport(container, store) {
     const h = container.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    setLineResolution(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     needsRender = true;
@@ -773,6 +887,19 @@ export function createViewport(container, store) {
   }
   onThemeChange(setTheme);
 
+  /**
+   * Aplica imediatamente uma mudança de câmera.
+   * Sem isto a inércia continua interpolando o enquadramento anterior e a
+   * vista escolhida chega torta.
+   */
+  function settleCamera() {
+    const damping = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = damping;
+    needsRender = true;
+  }
+
   /* ---------------- API ---------------- */
   return {
     refresh,
@@ -803,7 +930,7 @@ export function createViewport(container, store) {
         t.y + dir.y * distance,
         t.z + dir.z * distance,
       );
-      controls.update();
+      settleCamera();
     },
     setView(name) {
       const t = controls.target.clone();
@@ -816,7 +943,7 @@ export function createViewport(container, store) {
       };
       const dir = (views[name] || views.isometrica).clone().normalize().multiplyScalar(d);
       camera.position.copy(t.clone().add(dir));
-      controls.update();
+      settleCamera();
     },
     camera,
     scene,

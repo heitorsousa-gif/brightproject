@@ -39,54 +39,124 @@ const noise = (ctx, size, amount, alpha) => {
 };
 
 /**
- * Fachada: laje, pilar, janela com vidro e peitoril. Um módulo = 1 pavimento.
+ * Fachada completa de uma face: `floors` pavimentos por `bays` janelas, com
+ * térreo diferenciado e, na face da frente, a porta de entrada.
+ *
+ * A textura cobre a face inteira (repeat 1×1) em vez de repetir um módulo:
+ * é isso que permite desenhar a porta uma única vez, no térreo.
  */
-export function facadeTexture({ glass = '#4d7fa8', wall = '#c9cfd8', trim = '#eef2f7' } = {}) {
-  const size = 256;
-  const { c, ctx } = canvas2d(size);
+export function facadeTexture({
+  floors = 6,
+  bays = 3,
+  door = false,
+  glass = '#4d7fa8',
+  wall = '#c9cfd8',
+  trim = '#eef2f7',
+} = {}) {
+  const width = 512;
+  const height = 512;
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const ctx = c.getContext('2d');
 
   ctx.fillStyle = wall;
-  ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, width, height);
+  noise(ctx, width, 1400, 0.05);
 
-  // Textura fina do concreto.
-  noise(ctx, size, 900, 0.05);
+  const floorH = height / floors;
+  const bayW = width / bays;
 
-  // Laje horizontal entre pavimentos.
-  ctx.fillStyle = trim;
-  ctx.fillRect(0, 0, size, 26);
-  ctx.fillStyle = 'rgba(0,0,0,0.10)';
-  ctx.fillRect(0, 26, size, 5);
+  const drawWindow = (x, y, w, h) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+    const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+    grad.addColorStop(0, glass);
+    grad.addColorStop(0.45, '#8fb8d6');
+    grad.addColorStop(0.46, glass);
+    grad.addColorStop(1, '#2f5a7d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, w, h);
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y);
+    ctx.lineTo(x + w / 2, y + h);
+    ctx.stroke();
+    ctx.fillStyle = trim;
+    ctx.fillRect(x - 4, y + h + 2, w + 8, 5);
+  };
 
-  // Janela.
-  const x = 42;
-  const y = 58;
-  const w = size - 84;
-  const h = size - 104;
+  // A textura é percorrida de cima para baixo; o térreo é a última faixa.
+  for (let f = 0; f < floors; f++) {
+    const top = f * floorH;
+    const groundFloor = f === floors - 1;
 
-  ctx.fillStyle = 'rgba(0,0,0,0.16)';
-  ctx.fillRect(x - 5, y - 5, w + 10, h + 10);
+    // Laje entre pavimentos.
+    ctx.fillStyle = trim;
+    ctx.fillRect(0, top, width, Math.max(4, floorH * 0.1));
+    ctx.fillStyle = 'rgba(0,0,0,0.10)';
+    ctx.fillRect(0, top + Math.max(4, floorH * 0.1), width, 3);
 
-  const grad = ctx.createLinearGradient(x, y, x + w, y + h);
-  grad.addColorStop(0, glass);
-  grad.addColorStop(0.45, '#8fb8d6');
-  grad.addColorStop(0.46, glass);
-  grad.addColorStop(1, '#2f5a7d');
-  ctx.fillStyle = grad;
-  ctx.fillRect(x, y, w, h);
+    for (let b = 0; b < bays; b++) {
+      const left = b * bayW;
+      const w = bayW * 0.62;
+      const h = floorH * 0.58;
+      const x = left + (bayW - w) / 2;
+      const y = top + floorH * 0.26;
 
-  // Caixilhos.
-  ctx.strokeStyle = trim;
-  ctx.lineWidth = 6;
-  ctx.strokeRect(x, y, w, h);
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(x + w / 2, y);
-  ctx.lineTo(x + w / 2, y + h);
-  ctx.stroke();
+      const middleBay = door && groundFloor && b === Math.floor(bays / 2);
+      if (middleBay) continue; // o vão do meio no térreo recebe a porta
+      drawWindow(x, y, w, h);
+    }
 
-  // Peitoril.
-  ctx.fillStyle = trim;
-  ctx.fillRect(x - 8, y + h + 4, w + 16, 10);
+    if (groundFloor) {
+      // Faixa do térreo em tom mais escuro (embasamento).
+      ctx.fillStyle = 'rgba(0,0,0,0.06)';
+      ctx.fillRect(0, top + floorH * 0.1, width, floorH * 0.9);
+    }
+  }
+
+  if (door) {
+    const top = (floors - 1) * floorH;
+    const b = Math.floor(bays / 2);
+    const doorW = bayW * 0.54;
+    const doorH = floorH * 0.82;
+    const x = b * bayW + (bayW - doorW) / 2;
+    const y = height - doorH;
+
+    // Marquise sobre a entrada.
+    ctx.fillStyle = trim;
+    ctx.fillRect(x - doorW * 0.35, y - 12, doorW * 1.7, 12);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(x - doorW * 0.35, y, doorW * 1.7, 5);
+
+    // Batente e folhas de vidro.
+    ctx.fillStyle = '#3f4a58';
+    ctx.fillRect(x - 8, y - 6, doorW + 16, doorH + 6);
+    const dg = ctx.createLinearGradient(x, y, x, y + doorH);
+    dg.addColorStop(0, '#6f97b5');
+    dg.addColorStop(1, '#38566f');
+    ctx.fillStyle = dg;
+    ctx.fillRect(x, y, doorW, doorH);
+
+    ctx.strokeStyle = '#e7edf3';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x + doorW / 2, y);
+    ctx.lineTo(x + doorW / 2, y + doorH);
+    ctx.stroke();
+
+    // Puxadores.
+    ctx.fillStyle = '#dfe6ee';
+    ctx.fillRect(x + doorW / 2 - 9, y + doorH * 0.45, 4, doorH * 0.16);
+    ctx.fillRect(x + doorW / 2 + 5, y + doorH * 0.45, 4, doorH * 0.16);
+
+    // Degrau de acesso.
+    ctx.fillStyle = '#b9c0c9';
+    ctx.fillRect(x - doorW * 0.25, height - 8, doorW * 1.5, 8);
+  }
 
   return finish(c);
 }

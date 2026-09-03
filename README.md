@@ -89,10 +89,18 @@ cena 3D redesenha no máximo uma vez por quadro, só quando algo mudou.
 
 ## Ferramentas
 
-Ponto, segmento, distância, ângulo, projeção no chão, visada (linha de visão com
-ângulo de elevação), sombra do ponto, perpendicular, paralela, triângulo, plano
-vertical de construção e apagar. Todas operam sobre pontos genéricos, sem
+Ponto, régua, ângulo, sombra do ponto (as cinco principais), mais segmento,
+triângulo de distância, projeção no chão, visada, perpendicular, paralela,
+triângulo, plano vertical e apagar. Todas operam sobre pontos genéricos, sem
 conhecer os objetos específicos.
+
+Qualquer ferramenta que consome pontos aceita cliques diretos na cena: o clique
+encaixa no ponto ou vértice mais próximo (24 px) e, se não houver nenhum, cria
+um ponto onde o raio encontrou o chão ou o objeto. Não é preciso preparar pontos
+antes de medir.
+
+A régua desenha uma cota deslocada, com marcas nas pontas e linhas de chamada, e
+abre no painel a distância 3D, a distância no chão e o desnível.
 
 Atalhos: teclas `1`–`9` selecionam ferramentas, `Esc` volta para seleção,
 `Delete` remove os pontos selecionados. Arrastar move pontos livres e o
@@ -110,6 +118,20 @@ observador no plano horizontal; `Shift`+arrastar move na vertical.
 Cada experimento tem modo **Verificação** (valor real visível) e **Desafio**
 (valor sorteado e escondido; o usuário responde e recebe erro absoluto e
 percentual). O **Modo livre** deixa a cena vazia para construções próprias.
+
+No desafio o sigilo é tratado no estado, não só no painel: `measureRevealsSecret`
+e `isPointSecret` marcam toda medida que entregaria a resposta — régua entre base
+e topo, rótulo de altura da sombra, desnível da visada, hipotenusas e a
+coordenada Y do ponto selecionado — e interface e cena mostram `?` no lugar. O
+resultado da fórmula fica em branco e "Ver resposta" só habilita depois de uma
+tentativa.
+
+## Sombra
+
+A sombra desenhada é a calculada: o contorno vem do fecho convexo das
+interseções dos raios solares que passam pelos vértices com o plano do chão. O
+mapa de sombras do WebGL fica desligado justamente para não existir uma segunda
+mancha, ligeiramente diferente da matemática, ao lado da sombra verdadeira.
 
 ## Testes
 

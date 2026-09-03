@@ -79,7 +79,11 @@ const shadowHeight = {
         { label: 'Comprimento da sombra (d)', value: F.meters(d) },
         { label: 'Ângulo de elevação do Sol (θ)', value: F.degrees(theta) },
         { label: 'Azimute do Sol', value: F.degrees(store.state.sun.azimuth, 1) },
-        { label: 'Raio solar do topo até o chão', value: F.meters(shadow.measure.rayLength) },
+        {
+          label: 'Raio solar do topo até o chão',
+          value: F.meters(shadow.measure.rayLength),
+          secret: true,
+        },
         { label: 'Área da sombra do prédio', value: F.squareMeters(store.shadow('building').area) },
         { label: 'Altura real do prédio (h)', value: F.meters(trueValue), secret: true },
       ],
@@ -140,7 +144,7 @@ const elevationHeight = {
         { label: 'Distância horizontal (d)', value: F.meters(m.horizontal) },
         { label: 'Ângulo de elevação (θ)', value: F.degrees(m.elevationDeg) },
         { label: 'Altura do olho', value: F.meters(eye) },
-        { label: 'Comprimento da visada', value: F.meters(m.distance3D) },
+        { label: 'Comprimento da visada', value: F.meters(m.distance3D), secret: true },
         {
           label: 'Problema inverso θ = arctan((h − olho)/d)',
           value: F.degrees(G.angleFromHeight(trueValue - eye, m.horizontal)),

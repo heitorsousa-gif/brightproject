@@ -130,3 +130,72 @@ test('verificação de resposta calcula erro absoluto e percentual', () => {
   near(r.absolute, 0.01, 1e-9);
   near(r.percent, (0.01 / 15.74) * 100, 1e-9);
 });
+
+test('a sombra do topo cai onde a trigonometria manda', () => {
+  const store = createStore();
+  store.setObjectParam('building', 'position', { x: 0, y: 0, z: 0 });
+  store.setObjectParam('building', 'rotation', 0);
+  store.setObjectParam('building', 'width', 10);
+  store.setObjectParam('building', 'depth', 8);
+  store.setObjectParam('building', 'height', 20);
+  // Sol a leste (azimute 90°): a sombra aponta para oeste (−X).
+  store.setSun({ elevation: 45, azimuth: 90 });
+
+  const c = store.addConstruction('shadow', ['building:v4']);
+  const topo = store.getPoint('building:v4');
+  const ponta = store.getPoint(`${c.id}:tip`);
+
+  near(ponta.pos.y, 0, 1e-12);
+  near(ponta.pos.z, topo.pos.z, 1e-12); // sem desvio lateral
+  near(ponta.pos.x, topo.pos.x - 20, 1e-9); // h/tan(45°) = h, para −X
+  near(findMeasure(store, c.id).shadowLength, 20, 1e-9);
+});
+
+test('o contorno da sombra do prédio cobre a base e a projeção do topo', () => {
+  const store = createStore();
+  store.setObjectParam('building', 'position', { x: 0, y: 0, z: 0 });
+  store.setObjectParam('building', 'rotation', 0);
+  store.setObjectParam('building', 'width', 10);
+  store.setObjectParam('building', 'depth', 8);
+  store.setObjectParam('building', 'height', 20);
+  store.setSun({ elevation: 45, azimuth: 90 });
+
+  const { polygon } = store.shadow('building');
+  const xs = polygon.map((p) => p.x);
+  const zs = polygon.map((p) => p.z);
+  // Base entre −5 e 5 em X; o topo projeta 20 m para −X.
+  near(Math.max(...xs), 5, 1e-9);
+  near(Math.min(...xs), -25, 1e-9);
+  near(Math.max(...zs), 4, 1e-9);
+  near(Math.min(...zs), -4, 1e-9);
+  // Área do paralelogramo: 8 m de profundidade × 30 m de extensão.
+  near(store.shadow('building').area, 8 * 30, 1e-6);
+});
+
+test('a régua mede o mesmo que a geometria pura', () => {
+  const store = createStore();
+  const a = store.addPoint({ x: 0, y: 0, z: 0 });
+  const b = store.addPoint({ x: 3, y: 4, z: 12 });
+  const c = store.addConstruction('ruler', [a, b]);
+  const m = findMeasure(store, c.id);
+  near(m.distance3D, 13);
+  near(m.horizontal, Math.hypot(3, 12));
+  near(m.vertical, 4);
+});
+
+test('no modo desafio nada que revele a altura escapa', () => {
+  const store = createStore();
+  store.state.hiddenValues = new Set(['building.height']);
+
+  const regua = store.addConstruction('ruler', ['building:v0', 'building:v4']);
+  const sombra = store.addConstruction('shadow', ['building:v4']);
+  const visada = store.addConstruction('sight', ['observer:eye', 'building:centerTop']);
+  const chao = store.addConstruction('ruler', ['building:v0', 'building:v1']);
+
+  assert.ok(store.measureRevealsSecret(regua), 'régua vertical no prédio revela a altura');
+  assert.ok(store.measureRevealsSecret(sombra), 'sombra do topo revela a altura');
+  assert.ok(store.measureRevealsSecret(visada), 'visada até o topo revela a altura');
+  assert.ok(!store.measureRevealsSecret(chao), 'medida no chão pode aparecer');
+  assert.ok(store.isPointSecret(store.getPoint('building:v4')));
+  assert.ok(!store.isPointSecret(store.getPoint('building:v0')));
+});

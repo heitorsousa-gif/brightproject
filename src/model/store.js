@@ -258,7 +258,8 @@ export function createStore() {
     const P = c.refs.map((id) => points.get(id));
     switch (c.type) {
       case 'segment':
-      case 'distance': {
+      case 'distance':
+      case 'ruler': {
         const [a, b] = P;
         return { ...G.measureBetween(a.pos, b.pos), names: [a.name, b.name] };
       }
@@ -488,6 +489,43 @@ export function createStore() {
     setExperiment(experiment) {
       state.experiment = experiment;
       changed('experiment');
+    },
+
+    /*
+     * Sigilo do modo desafio.
+     *
+     * Esconder o valor no painel não basta: a altura procurada também aparece
+     * na cota de uma régua entre base e topo, no rótulo "altura" da sombra e
+     * nas coordenadas do ponto selecionado. Estes predicados são a fonte única
+     * dessa decisão, usada tanto pela interface quanto pela renderização.
+     */
+    isHeightSecret: (ownerId) => !!ownerId && state.hiddenValues.has(`${ownerId}.height`),
+
+    /** O ponto revela a altura escondida de um objeto? */
+    isPointSecret(point) {
+      return !!point && api.isHeightSecret(point.owner) && point.pos.y > 0.01;
+    },
+
+    /**
+     * A medida da construção revela a altura escondida?
+     * Vale para régua/segmento entre dois pontos do mesmo objeto com desnível,
+     * e para sombra, projeção e visada que partem de um ponto elevado dele.
+     */
+    measureRevealsSecret(c) {
+      if (!state.hiddenValues.size || !c?.refs?.length) return false;
+      const pts = c.refs.map((id) => state.runtime.points.get(id));
+      if (pts.some((p) => !p)) return false;
+      if (['segment', 'distance', 'ruler'].includes(c.type)) {
+        const [a, b] = pts;
+        return (
+          api.isHeightSecret(a.owner) &&
+          a.owner === b.owner &&
+          Math.abs(a.pos.y - b.pos.y) > 0.01
+        );
+      }
+      if (c.type === 'shadow' || c.type === 'projection') return api.isPointSecret(pts[0]);
+      if (c.type === 'sight') return api.isPointSecret(pts[1]);
+      return false;
     },
 
     /* Consultas geométricas usadas por experimentos e interface. */

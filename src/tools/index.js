@@ -8,6 +8,10 @@
  *   id, label, icon, hint  → identificação e texto de contexto
  *   picks                  → quantos pontos a ferramenta consome (0 = livre)
  *   surfaceClick           → true se um clique no chão/objeto cria um ponto
+ *   createsPoints          → clicar no chão ou num objeto já vale como escolha
+ *                            (o ponto é criado ali, ou encaixado no vértice
+ *                            mais próximo), para a ferramenta não depender de
+ *                            pontos previamente criados
  *   onComplete(store, ids) → executado quando `picks` pontos foram escolhidos
  *   stepHint(i)            → texto do passo atual
  */
@@ -35,22 +39,35 @@ export const TOOLS = [
     label: 'Segmento',
     icon: '╱',
     picks: 2,
+    createsPoints: true,
     hint: 'Escolha dois pontos: A → B.',
     stepHint: (i) => (i === 0 ? 'Escolha o ponto A' : 'Escolha o ponto B'),
     onComplete: (store, ids) => store.addConstruction('segment', ids),
   },
   {
-    id: 'distance',
+    id: 'ruler',
+    createsPoints: true,
     primary: true,
-    label: 'Medir',
+    label: 'Régua',
+    icon: '📏',
+    picks: 2,
+    hint: 'Clique em dois lugares da cena: a cota mostra a distância, e o painel abre em distância 3D, horizontal e desnível.',
+    stepHint: (i) => (i === 0 ? 'Clique no início da medida' : 'Clique no fim da medida'),
+    onComplete: (store, ids) => store.addConstruction('ruler', ids),
+  },
+  {
+    id: 'distance',
+    createsPoints: true,
+    label: 'Triângulo de distância',
     icon: '↔',
     picks: 2,
-    hint: 'Escolha dois pontos para medir distância 3D, horizontal e desnível.',
+    hint: 'Como a régua, mas desenhando o triângulo retângulo entre os dois pontos.',
     stepHint: (i) => (i === 0 ? 'Escolha o primeiro ponto' : 'Escolha o segundo ponto'),
     onComplete: (store, ids) => store.addConstruction('distance', ids),
   },
   {
     id: 'angle',
+    createsPoints: true,
     primary: true,
     label: 'Ângulo',
     icon: '∠',
@@ -61,6 +78,7 @@ export const TOOLS = [
   },
   {
     id: 'projection',
+    createsPoints: true,
     label: 'Projeção',
     icon: '↓',
     picks: 1,
@@ -70,6 +88,7 @@ export const TOOLS = [
   },
   {
     id: 'sight',
+    createsPoints: true,
     label: 'Visada',
     icon: '👁',
     picks: 2,
@@ -79,6 +98,7 @@ export const TOOLS = [
   },
   {
     id: 'shadow',
+    createsPoints: true,
     primary: true,
     label: 'Sombra',
     icon: '☀',
@@ -89,6 +109,7 @@ export const TOOLS = [
   },
   {
     id: 'perpendicular',
+    createsPoints: true,
     label: 'Perpendicular',
     icon: '⊥',
     picks: 3,
@@ -98,6 +119,7 @@ export const TOOLS = [
   },
   {
     id: 'parallel',
+    createsPoints: true,
     label: 'Paralela',
     icon: '∥',
     picks: 3,
@@ -107,6 +129,7 @@ export const TOOLS = [
   },
   {
     id: 'triangle',
+    createsPoints: true,
     label: 'Triângulo',
     icon: '△',
     picks: 3,
@@ -116,6 +139,7 @@ export const TOOLS = [
   },
   {
     id: 'plane',
+    createsPoints: true,
     label: 'Plano vertical',
     icon: '▯',
     picks: 2,
