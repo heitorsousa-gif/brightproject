@@ -819,6 +819,7 @@ export function createViewport(container, store) {
       const point = store.getPoint(snap.id);
       if (point?.draggable && (!tool.picks || !store.state.selection.length)) {
         drag = { id: snap.id, anchor: anchorOf(snap.id) };
+        store.beginGesture(); // o arrasto inteiro conta como um Ctrl+Z só
         controls.enabled = false;
         store.select(snap.id);
         return;
@@ -911,6 +912,7 @@ export function createViewport(container, store) {
   const endDrag = () => {
     if (drag) {
       drag = null;
+      store.endGesture();
       controls.enabled = true;
     }
   };

@@ -82,7 +82,7 @@ export function createStatusBar(container, store) {
       detail,
       el('span', {
         class: 'status-hint',
-        text: 'R régua · T transferidor · S mover cena · girar: arrastar · zoom: roda',
+        text: 'R régua · T transferidor · S mover cena · Ctrl+Z desfaz · girar: arrastar',
       }),
     ]),
   );
@@ -134,9 +134,11 @@ export function createInspector(container, store, viewport) {
   // Enquanto o usuário mexe em um controle, nada o sobrescreve.
   container.addEventListener('pointerdown', () => {
     interacting = true;
+    store.beginGesture(); // puxar um deslizante conta como um passo só
   });
   window.addEventListener('pointerup', () => {
     interacting = false;
+    store.endGesture();
   });
 
   const bind = (node, getter, kind = 'text') => bindings.push({ node, getter, kind });
@@ -703,6 +705,7 @@ export function createInspector(container, store, viewport) {
     store.setExperiment({ id, mode });
     applyHidden();
     store.setMode(id);
+    store.resetHistory();
     if (viewport && focus) viewport.focusOn(focus);
     render();
   }
@@ -777,6 +780,27 @@ export function createTopBar(container, store, viewport, inspector) {
       ]),
     ]);
 
+    const history = store.history();
+    const undoButton = el('button', {
+      class: 'chip icon-chip',
+      title: 'Desfazer (Ctrl+Z)',
+      text: '↶',
+      disabled: !history.canUndo,
+      onClick: () => store.undo(),
+    });
+    const redoButton = el('button', {
+      class: 'chip icon-chip',
+      title: 'Refazer (Ctrl+Shift+Z)',
+      text: '↷',
+      disabled: !history.canRedo,
+      onClick: () => store.redo(),
+    });
+    // Só o estado dos botões muda a cada passo; a barra não é refeita.
+    store.on('history', (h) => {
+      undoButton.disabled = !h.canUndo;
+      redoButton.disabled = !h.canRedo;
+    });
+
     const themeButton = el('button', {
       class: 'chip icon-chip',
       title: 'Alternar tema claro e escuro',
@@ -787,7 +811,13 @@ export function createTopBar(container, store, viewport, inspector) {
       },
     });
 
-    container.appendChild(el('div', { class: 'top-actions' }, [viewMenu, themeButton]));
+    container.appendChild(
+      el('div', { class: 'top-actions' }, [
+        el('div', { class: 'history-group' }, [undoButton, redoButton]),
+        viewMenu,
+        themeButton,
+      ]),
+    );
   }
 
   store.on('change', (payload) => {

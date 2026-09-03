@@ -108,7 +108,14 @@ As pontas dos instrumentos são cópias: guardam o vértice de origem (para o
 sigilo do desafio continuar valendo) mas não seguem o objeto, então mudar a
 cena exige medir de novo — como aconteceria com uma trena de verdade.
 
-Atalhos: `R` régua, `T` transferidor, `S` mover cena, teclas `1`–`9` para as
+Setas ↶ ↷ na barra superior desfazem e refazem. O histórico guarda
+instantâneos do estado editável (objetos, Sol, pontos, construções, seleção e
+experimento) e um gesto inteiro — arrastar uma ponta, puxar um deslizante —
+conta como um único passo, que é o que se espera de um Ctrl+Z. Começar um
+experimento zera o histórico.
+
+Atalhos: `Ctrl+Z` desfaz, `Ctrl+Shift+Z` ou `Ctrl+Y` refaz, `R` régua,
+`T` transferidor, `S` mover cena, teclas `1`–`9` para as
 demais ferramentas na ordem da lista, `Esc` volta para mover cena,
 `Delete` remove os pontos selecionados. Arrastar move pontos livres e o
 observador no plano horizontal; `Shift`+arrastar move na vertical.

@@ -238,3 +238,62 @@ test('no modo desafio nada que revele a altura escapa', () => {
   assert.ok(store.isPointSecret(store.getPoint('building:v4')));
   assert.ok(!store.isPointSecret(store.getPoint('building:v0')));
 });
+
+test('desfazer e refazer voltam e avançam a cena', () => {
+  const store = createStore();
+  const a = store.addPoint({ x: 0, y: 0, z: 0 });
+  const b = store.addPoint({ x: 3, y: 4, z: 0 });
+  const c = store.addConstruction('ruler', [a, b]);
+  near(findMeasure(store, c.id).distance3D, 5);
+
+  assert.equal(store.history().canUndo, true);
+  store.undo(); // desfaz a régua
+  assert.equal(store.state.constructions.length, 0);
+  assert.equal(store.state.freePoints.size, 2);
+
+  store.undo(); // desfaz o segundo ponto
+  assert.equal(store.state.freePoints.size, 1);
+
+  store.redo();
+  store.redo();
+  assert.equal(store.state.constructions.length, 1);
+  near(findMeasure(store, store.state.constructions[0].id).distance3D, 5);
+  assert.equal(store.history().canRedo, false);
+});
+
+test('um arrasto inteiro vale um único passo de desfazer', () => {
+  const store = createStore();
+  const a = store.addPoint({ x: 0, y: 0, z: 0 });
+  const b = store.addPoint({ x: 10, y: 0, z: 0 });
+  store.addConstruction('ruler', [a, b]);
+
+  store.beginGesture();
+  for (let x = 10; x <= 20; x++) store.movePoint(b, { x, y: 0, z: 0 });
+  store.endGesture();
+  near(findMeasure(store, store.state.constructions[0].id).distance3D, 20);
+
+  store.undo(); // volta para antes do arrasto inteiro
+  near(findMeasure(store, store.state.constructions[0].id).distance3D, 10);
+});
+
+test('desfazer depois de uma nova ação limpa o refazer', () => {
+  const store = createStore();
+  store.addPoint({ x: 0, y: 0, z: 0 });
+  store.undo();
+  assert.equal(store.history().canRedo, true);
+  store.addPoint({ x: 1, y: 0, z: 0 });
+  assert.equal(store.history().canRedo, false);
+});
+
+test('mudanças de Sol e de objeto entram no histórico', () => {
+  const store = createStore();
+  const alturaInicial = store.state.objects.building.height;
+  store.setSun({ elevation: 60 });
+  store.setObjectParam('building', 'height', 40);
+  near(store.state.objects.building.height, 40);
+
+  store.undo();
+  near(store.state.objects.building.height, alturaInicial);
+  store.undo();
+  near(store.state.sun.elevation, 35);
+});

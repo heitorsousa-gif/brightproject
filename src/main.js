@@ -25,7 +25,20 @@ createStatusBar(document.getElementById('statusbar'), store);
  */
 window.addEventListener('keydown', (event) => {
   if (event.target instanceof HTMLInputElement) return;
-  if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+  // Desfazer e refazer, nas combinações usuais.
+  if (event.metaKey || event.ctrlKey) {
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      store.undo();
+    } else if ((key === 'z' && event.shiftKey) || key === 'y') {
+      event.preventDefault();
+      store.redo();
+    }
+    return;
+  }
+  if (event.altKey) return;
 
   if (event.key === 'Escape') {
     store.setTool('select');

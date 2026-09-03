@@ -363,6 +363,83 @@ export function createStore() {
   }
 
   /* ---------------------------------------------------------------- */
+  /* Histórico (desfazer e refazer)                                    */
+  /* ---------------------------------------------------------------- */
+
+  /*
+   * O histórico guarda instantâneos do estado editável: objetos, Sol, pontos,
+   * construções, seleção e experimento. Medidas e pontos derivados ficam de
+   * fora porque são recalculados pelo rebuild.
+   *
+   * Um gesto (arrastar uma ponta, puxar um deslizante) gera muitas mutações
+   * seguidas: `beginGesture` faz o conjunto todo valer um único passo de
+   * desfazer, que é o que se espera de um Ctrl+Z.
+   */
+  const HISTORY_LIMIT = 60;
+  const past = [];
+  const future = [];
+  let gesture = null;
+  let restoring = false;
+
+  function snapshot() {
+    return {
+      objects: structuredClone(state.objects),
+      sun: { ...state.sun },
+      freePoints: [...state.freePoints.values()].map((p) => ({ ...p, pos: { ...p.pos } })),
+      constructions: state.constructions.map((c) => ({
+        id: c.id,
+        type: c.type,
+        refs: [...c.refs],
+        options: { ...c.options },
+      })),
+      selection: [...state.selection],
+      experiment: state.experiment ? { ...state.experiment } : null,
+      mode: state.mode,
+      hiddenValues: [...state.hiddenValues],
+      pointSeq,
+      constructionSeq,
+    };
+  }
+
+  function restore(snap) {
+    restoring = true;
+    state.objects = structuredClone(snap.objects);
+    state.sun = { ...snap.sun };
+    state.freePoints = new Map(snap.freePoints.map((p) => [p.id, { ...p, pos: { ...p.pos } }]));
+    state.constructions = snap.constructions.map((c) => ({
+      ...c,
+      refs: [...c.refs],
+      valid: true,
+      measure: null,
+    }));
+    state.selection = [...snap.selection];
+    state.experiment = snap.experiment ? { ...snap.experiment } : null;
+    state.mode = snap.mode;
+    state.hiddenValues = new Set(snap.hiddenValues);
+    // Os contadores voltam junto para novos ids não colidirem com os antigos.
+    pointSeq = snap.pointSeq;
+    constructionSeq = snap.constructionSeq;
+    restoring = false;
+    changed('history');
+    emitter.emit('history', historyState());
+  }
+
+  /** Registra o estado anterior à mutação. */
+  function record() {
+    if (restoring) return;
+    if (gesture) {
+      if (gesture.recorded) return;
+      gesture.recorded = true;
+    }
+    past.push(snapshot());
+    if (past.length > HISTORY_LIMIT) past.shift();
+    future.length = 0;
+    emitter.emit('history', historyState());
+  }
+
+  const historyState = () => ({ canUndo: past.length > 0, canRedo: future.length > 0 });
+
+  /* ---------------------------------------------------------------- */
   /* API pública                                                       */
   /* ---------------------------------------------------------------- */
 
@@ -379,6 +456,7 @@ export function createStore() {
     setObjectParam(objectId, key, value) {
       const obj = state.objects[objectId];
       if (!obj) return;
+      record();
       if (key === 'position') obj.position = { ...obj.position, ...value };
       else obj[key] = value;
       changed(`object:${objectId}`);
@@ -387,16 +465,19 @@ export function createStore() {
     moveObject(objectId, position) {
       const obj = state.objects[objectId];
       if (!obj) return;
+      record();
       obj.position = { ...obj.position, ...position };
       changed(`object:${objectId}`);
     },
 
     setSun(patch) {
+      record();
       Object.assign(state.sun, patch);
       changed('sun');
     },
 
     addPoint(pos, { name, origin } = {}) {
+      record();
       const id = `p${++pointSeq}`;
       const point = { id, name: name || nextPointName(), pos: { ...pos }, origin };
       state.freePoints.set(id, point);
@@ -407,11 +488,13 @@ export function createStore() {
     movePoint(id, pos) {
       const free = state.freePoints.get(id);
       if (free) {
+        record();
         free.pos = { ...pos };
         changed('point:move');
         return true;
       }
       if (id === 'observer:foot') {
+        record();
         state.objects.observer.position = { x: pos.x, y: 0, z: pos.z };
         changed('object:observer');
         return true;
@@ -420,7 +503,9 @@ export function createStore() {
     },
 
     removePoint(id) {
-      if (!state.freePoints.delete(id)) return false;
+      if (!state.freePoints.has(id)) return false;
+      record();
+      state.freePoints.delete(id);
       state.constructions = state.constructions.filter((c) => !c.refs.includes(id));
       state.selection = state.selection.filter((s) => s !== id);
       changed('point:remove');
@@ -428,6 +513,7 @@ export function createStore() {
     },
 
     addConstruction(type, refs, options = {}) {
+      record();
       const id = `c${++constructionSeq}`;
       const c = { id, type, refs: [...refs], options, valid: true, measure: null };
       state.constructions.push(c);
@@ -437,6 +523,7 @@ export function createStore() {
 
     removeConstruction(id) {
       const before = state.constructions.length;
+      record();
       state.constructions = state.constructions.filter(
         (c) => c.id !== id && !c.refs.some((r) => r.startsWith(`${id}:`)),
       );
@@ -444,11 +531,13 @@ export function createStore() {
     },
 
     clearConstructions() {
+      record();
       state.constructions = [];
       changed('construction:clear');
     },
 
     clearAll() {
+      record();
       state.constructions = [];
       state.freePoints.clear();
       state.selection = [];
@@ -494,6 +583,39 @@ export function createStore() {
       state.experiment = experiment;
       changed('experiment');
     },
+
+    /* Desfazer e refazer. */
+    undo() {
+      if (!past.length) return false;
+      future.push(snapshot());
+      restore(past.pop());
+      return true;
+    },
+
+    redo() {
+      if (!future.length) return false;
+      past.push(snapshot());
+      restore(future.pop());
+      return true;
+    },
+
+    /** Agrupa as mutações de um arrasto num único passo de desfazer. */
+    beginGesture() {
+      gesture = { recorded: false };
+    },
+
+    endGesture() {
+      gesture = null;
+    },
+
+    /** Marca um ponto de partida: um experimento novo zera o histórico. */
+    resetHistory() {
+      past.length = 0;
+      future.length = 0;
+      emitter.emit('history', historyState());
+    },
+
+    history: historyState,
 
     /*
      * Sigilo do modo desafio.
