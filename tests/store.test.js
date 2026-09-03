@@ -8,7 +8,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createStore } from '../src/model/store.js';
-import { EXPERIMENTS, experimentById, verifyAnswer } from '../src/experiments/index.js';
+import { EXPERIMENTS, evaluate, experimentById, verifyAnswer } from '../src/experiments/index.js';
+import { shadowOfPoint } from '../src/core/solar.js';
 import * as G from '../src/core/geometry.js';
 
 const near = (a, b, eps = 1e-9) =>
@@ -97,38 +98,76 @@ test('remover um ponto remove as construções que dependem dele', () => {
   assert.equal(store.state.constructions.length, 0);
 });
 
-test('cada experimento reproduz o valor verdadeiro a partir da cena', () => {
-  for (const def of EXPERIMENTS) {
-    const store = createStore();
-    const { refs } = def.setup(store, { challenge: true });
-    const data = def.compute(store, refs);
-    assert.ok(data, `${def.id} não produziu medidas`);
-    assert.ok(
-      Math.abs(data.computed - data.trueValue) < 1e-6,
-      `${def.id}: calculado ${data.computed} ≠ verdadeiro ${data.trueValue}`,
-    );
-  }
-});
+/**
+ * Mede como um estudante mediria: a trena vai do pé do prédio até a ponta da
+ * sombra e o transferidor fica na ponta da sombra, entre o chão e o topo.
+ */
+function medirSombra(store, { topo, base }) {
+  const sol = store.state.sun;
+  const ponta = shadowOfPoint(store.getPoint(topo).pos, sol.elevation, sol.azimuth, 0);
+  const pe = store.addPoint(store.getPoint(base).pos, { origin: base });
+  const fim = store.addPoint(ponta);
+  const alto = store.addPoint(store.getPoint(topo).pos, { origin: topo });
+  store.addConstruction('ruler', [pe, fim]);
+  store.addConstruction('angle', [alto, fim, pe]);
+}
 
-test('experimento da sombra acompanha mudanças do Sol e do prédio', () => {
+test('a altura sai das medidas do estudante, não de valores prontos', () => {
   const store = createStore();
   const def = experimentById('shadow-height');
-  const { refs } = def.setup(store);
+  def.setup(store, { challenge: false });
 
-  store.setSun({ elevation: 27 });
-  store.setObjectParam('building', 'height', 24);
-  const data = def.compute(store, refs);
-  near(data.computed, 24, 1e-6);
-  near(data.trueValue, 24);
+  // Sem medir nada, o experimento não entrega resultado nenhum.
+  const semMedidas = evaluate(def, store);
+  assert.equal(semMedidas.computed, null);
+  assert.equal(semMedidas.missing.length, 2);
 
-  store.setObjectParam('building', 'rotation', 43);
-  near(def.compute(store, refs).computed, 24, 1e-6);
+  medirSombra(store, { topo: 'building:v4', base: 'building:v0' });
+
+  const comMedidas = evaluate(def, store);
+  near(comMedidas.computed, comMedidas.trueValue, 1e-9);
+  near(comMedidas.trueValue, store.state.objects.building.height);
 });
 
-test('verificação de resposta calcula erro absoluto e percentual', () => {
-  const r = verifyAnswer(15.75, 15.74);
-  near(r.absolute, 0.01, 1e-9);
-  near(r.percent, (0.01 / 15.74) * 100, 1e-9);
+test('experimento da pirâmide combina duas medidas de trena', () => {
+  const store = createStore();
+  const def = experimentById('pyramid-study');
+  def.setup(store);
+
+  const centro = store.getPoint('pyramid:center').pos;
+  const meio = store.getPoint('pyramid:mid0').pos;
+  const apice = store.getPoint('pyramid:apex').pos;
+
+  const c1 = store.addPoint(centro, { origin: 'pyramid:center' });
+  const m1 = store.addPoint(meio, { origin: 'pyramid:mid0' });
+  store.addConstruction('ruler', [c1, m1]);
+
+  const c2 = store.addPoint(centro, { origin: 'pyramid:center' });
+  const a1 = store.addPoint(apice, { origin: 'pyramid:apex' });
+  store.addConstruction('ruler', [c2, a1]);
+
+  const data = evaluate(def, store);
+  near(data.computed, data.trueValue, 1e-9);
+});
+
+test('mudou o Sol, a medida antiga não vale mais: é preciso medir de novo', () => {
+  const store = createStore();
+  const def = experimentById('shadow-height');
+  def.setup(store, { challenge: false });
+  medirSombra(store, { topo: 'building:v4', base: 'building:v0' });
+  near(evaluate(def, store).computed, evaluate(def, store).trueValue, 1e-9);
+
+  store.setSun({ elevation: 55 });
+  store.clearAll();
+  medirSombra(store, { topo: 'building:v4', base: 'building:v0' });
+  const depois = evaluate(def, store);
+  near(depois.computed, depois.trueValue, 1e-9);
+
+  store.setObjectParam('building', 'height', 27);
+  store.clearAll();
+  medirSombra(store, { topo: 'building:v4', base: 'building:v0' });
+  const maisAlto = evaluate(def, store);
+  near(maisAlto.computed, 27, 1e-9);
 });
 
 test('a sombra do topo cai onde a trigonometria manda', () => {

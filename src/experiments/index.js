@@ -1,20 +1,21 @@
 /**
  * Experimentos.
  *
- * Um experimento configura a cena (objetos, Sol, construções) e descreve o
- * que o painel matemático deve exibir. Nenhum valor é escrito à mão: o método
- * `compute` lê as medidas já calculadas pelo estado a partir das coordenadas.
+ * Um experimento prepara a cena e diz o que precisa ser medido. Ele não
+ * desenha as medidas prontas: os valores que alimentam a fórmula saem das
+ * medições que o estudante toma com a trena e o transferidor.
  *
  * Contrato:
  *   id, title, summary, statement
- *   setup(store) → { refs, focus }
- *   compute(store, refs) → { rows, formula, computed, trueValue, unit, target }
+ *   needs: [{ kind: 'ruler' | 'angle', key, label, unit }]
+ *   setup(store, { challenge }) → { focus }
+ *   solve(values, store) → { computed, formula } a partir das medidas
+ *   trueValue(store) → valor verdadeiro, para conferência
  *   hidden: chaves de parâmetros escondidas no modo desafio
  */
 
 import * as G from '../core/geometry.js';
 import * as F from '../core/format.js';
-import { toRadians } from '../core/vec3.js';
 
 const randomBetween = (min, max, step = 0.5) => {
   const n = Math.round((min + Math.random() * (max - min)) / step) * step;
@@ -30,7 +31,36 @@ const park = (store, objectId) => {
 /** Enquadramento proporcional ao tamanho característico da cena. */
 const frame = (size) => ({ x: 0, y: size * 0.4, z: 0, distance: Math.max(45, size * 3.2) });
 
-const findConstruction = (store, id) => store.state.constructions.find((c) => c.id === id);
+/**
+ * Lê as medições do estudante e preenche as vagas pedidas pelo experimento.
+ *
+ * As vagas de cada tipo são preenchidas pelas medições mais recentes daquele
+ * tipo, na ordem em que foram tomadas: remedir substitui a medida antiga.
+ */
+export function collectMeasurements(store, needs) {
+  const byKind = { ruler: [], angle: [] };
+  for (const c of store.state.constructions) {
+    if (!c.measure) continue;
+    if (c.type === 'ruler') byKind.ruler.push(c.measure.distance3D);
+    if (c.type === 'angle') byKind.angle.push(c.measure.angleDeg);
+  }
+  const values = {};
+  for (const kind of ['ruler', 'angle']) {
+    const slots = needs.filter((n) => n.kind === kind);
+    const taken = byKind[kind].slice(Math.max(0, byKind[kind].length - slots.length));
+    slots.forEach((slot, i) => {
+      values[slot.key] = taken[i] ?? null;
+    });
+  }
+  return values;
+}
+
+const formatNeed = (need, value) =>
+  value === null || value === undefined
+    ? '—'
+    : need.unit === '°'
+      ? F.degrees(value)
+      : F.meters(value);
 
 /* ------------------------------------------------------------------ */
 /* 1. Altura do prédio pela sombra                                     */
@@ -39,11 +69,15 @@ const findConstruction = (store, id) => store.state.constructions.find((c) => c.
 const shadowHeight = {
   id: 'shadow-height',
   title: 'Altura do prédio pela sombra',
-  summary: 'O Sol projeta a sombra do prédio no chão. Meça a sombra e o ângulo solar.',
+  summary: 'Meça a sombra no chão e o ângulo do Sol.',
   statement:
-    'A sombra do prédio começa na base e termina no ponto onde o raio solar que passa pelo topo atinge o chão. Com o comprimento da sombra e o ângulo de elevação do Sol, a altura sai de h = d × tan(θ).',
+    'Meça com a trena a sombra, do pé do prédio até a ponta dela. Depois use o transferidor no fim da sombra, entre o chão e o topo do prédio, para achar o ângulo do Sol.',
   hidden: ['building.height'],
   target: { key: 'altura do prédio', unit: 'm' },
+  needs: [
+    { kind: 'ruler', key: 'd', label: 'Sombra medida (d)', unit: 'm' },
+    { kind: 'angle', key: 'theta', label: 'Ângulo do Sol medido (θ)', unit: '°' },
+  ],
 
   setup(store, { challenge } = {}) {
     store.clearAll();
@@ -55,44 +89,19 @@ const shadowHeight = {
     store.setSun({ elevation: challenge ? randomBetween(22, 58, 0.5) : 38, azimuth: 315 });
     store.moveObject('observer', { x: 22, y: 0, z: 22 });
     park(store, 'pyramid');
+    return { focus: frame(store.state.objects.building.height) };
+  },
 
-    const shadow = store.addConstruction('shadow', ['building:v4']);
-    const angle = store.addConstruction('angle', ['building:v4', `${shadow.id}:tip`, 'building:v0']);
+  solve({ d, theta }) {
+    if (d === null || theta === null) return { computed: null, detail: 'h = d × tan(θ)' };
     return {
-      refs: { shadow: shadow.id, angle: angle.id },
-      focus: frame(store.state.objects.building.height),
+      computed: G.heightFromAngle(d, theta),
+      detail: `h = ${F.num(d)} × tan(${F.num(theta)}°)`,
     };
   },
 
-  compute(store, refs) {
-    const shadow = findConstruction(store, refs.shadow);
-    const angle = findConstruction(store, refs.angle);
-    if (!shadow?.measure || !angle?.measure) return null;
-
-    const d = shadow.measure.shadowLength;
-    const theta = angle.measure.angleDeg; // medido na cena, entre o chão e o raio
-    const computed = G.heightFromAngle(d, theta);
-    const trueValue = store.state.objects.building.height;
-
-    return {
-      rows: [
-        { label: 'Comprimento da sombra (d)', value: F.meters(d) },
-        { label: 'Ângulo de elevação do Sol (θ)', value: F.degrees(theta) },
-        { label: 'Azimute do Sol', value: F.degrees(store.state.sun.azimuth, 1) },
-        {
-          label: 'Raio solar do topo até o chão',
-          value: F.meters(shadow.measure.rayLength),
-          secret: true,
-        },
-        { label: 'Área da sombra do prédio', value: F.squareMeters(store.shadow('building').area) },
-        { label: 'Altura real do prédio (h)', value: F.meters(trueValue), secret: true },
-      ],
-      formula: { text: 'h = d × tan(θ)', detail: `h = ${F.num(d)} × tan(${F.num(theta)}°)` },
-      computed,
-      trueValue,
-      unit: 'm',
-    };
-  },
+  formulaText: 'h = d × tan(θ)',
+  trueValue: (store) => store.state.objects.building.height,
 };
 
 /* ------------------------------------------------------------------ */
@@ -102,11 +111,15 @@ const shadowHeight = {
 const elevationHeight = {
   id: 'elevation-height',
   title: 'Altura pelo ângulo de elevação',
-  summary: 'Um observador mira o topo do prédio. O ângulo de visada revela a altura.',
+  summary: 'Do observador até o topo: distância e ângulo de visada.',
   statement:
-    'Do olho do observador até o topo do prédio existe um triângulo retângulo: cateto horizontal d, cateto vertical h − altura do olho. Assim h = d × tan(θ) + altura do olho, e o problema inverso é θ = arctan((h − olho)/d).',
+    'Meça com a trena a distância no chão entre o observador e o prédio. Depois ponha o transferidor no observador, entre o horizonte e o topo do prédio. A altura do olho entra somada no fim.',
   hidden: ['building.height'],
   target: { key: 'altura do prédio', unit: 'm' },
+  needs: [
+    { kind: 'ruler', key: 'd', label: 'Distância medida no chão (d)', unit: 'm' },
+    { kind: 'angle', key: 'theta', label: 'Ângulo de visada medido (θ)', unit: '°' },
+  ],
 
   setup(store, { challenge } = {}) {
     store.clearAll();
@@ -118,10 +131,7 @@ const elevationHeight = {
     store.moveObject('observer', { x: 0, y: 0, z: challenge ? randomBetween(20, 45, 1) : 30 });
     store.setSun({ elevation: 50, azimuth: 200 });
     park(store, 'pyramid');
-
-    const sight = store.addConstruction('sight', ['observer:eye', 'building:centerTop']);
     return {
-      refs: { sight: sight.id },
       focus: {
         x: 0,
         y: store.state.objects.building.height / 2,
@@ -131,50 +141,37 @@ const elevationHeight = {
     };
   },
 
-  compute(store, refs) {
-    const sight = findConstruction(store, refs.sight);
-    if (!sight?.measure) return null;
-    const m = sight.measure;
+  solve({ d, theta }, store) {
     const eye = store.state.objects.observer.eyeHeight;
-    const computed = G.heightFromAngle(m.horizontal, m.elevationDeg) + eye;
-    const trueValue = store.state.objects.building.height;
-
+    if (d === null || theta === null) {
+      return { computed: null, detail: `h = d × tan(θ) + ${F.num(eye)}` };
+    }
     return {
-      rows: [
-        { label: 'Distância horizontal (d)', value: F.meters(m.horizontal) },
-        { label: 'Ângulo de elevação (θ)', value: F.degrees(m.elevationDeg) },
-        { label: 'Altura do olho', value: F.meters(eye) },
-        { label: 'Comprimento da visada', value: F.meters(m.distance3D), secret: true },
-        {
-          label: 'Problema inverso θ = arctan((h − olho)/d)',
-          value: F.degrees(G.angleFromHeight(trueValue - eye, m.horizontal)),
-          secret: true,
-        },
-        { label: 'Altura real do prédio (h)', value: F.meters(trueValue), secret: true },
-      ],
-      formula: {
-        text: 'h = d × tan(θ) + altura do olho',
-        detail: `h = ${F.num(m.horizontal)} × tan(${F.num(m.elevationDeg)}°) + ${F.num(eye)}`,
-      },
-      computed,
-      trueValue,
-      unit: 'm',
+      computed: G.heightFromAngle(d, theta) + eye,
+      detail: `h = ${F.num(d)} × tan(${F.num(theta)}°) + ${F.num(eye)}`,
     };
   },
+
+  formulaText: 'h = d × tan(θ) + altura do olho',
+  trueValue: (store) => store.state.objects.building.height,
 };
 
 /* ------------------------------------------------------------------ */
-/* 3. Estudo da pirâmide                                               */
+/* 3. Pirâmide: seção e apótema                                        */
 /* ------------------------------------------------------------------ */
 
 const pyramidStudy = {
   id: 'pyramid-study',
-  title: 'Pirâmide: seção e apótema',
-  summary: 'Plano vertical pelo centro revela o triângulo altura × apótema da base.',
+  title: 'Pirâmide: apótema',
+  summary: 'Meça a metade da base e a altura; a apótema sai de Pitágoras.',
   statement:
-    'O plano vertical que passa pelo centro da base e pelo ponto médio de uma aresta corta a pirâmide num triângulo retângulo: cateto horizontal a/2, cateto vertical h, hipotenusa igual à apótema lateral.',
+    'Meça com a trena do centro da base até o meio de uma aresta da base, e depois do centro até o ápice. A apótema lateral é a hipotenusa desse triângulo retângulo: confira medindo do meio da aresta até o ápice.',
   hidden: [],
   target: { key: 'apótema lateral', unit: 'm' },
+  needs: [
+    { kind: 'ruler', key: 'meia', label: 'Centro até o meio da aresta (a/2)', unit: 'm' },
+    { kind: 'ruler', key: 'altura', label: 'Centro até o ápice (h)', unit: 'm' },
+  ],
 
   setup(store) {
     store.clearAll();
@@ -185,63 +182,23 @@ const pyramidStudy = {
     store.setSun({ elevation: 55, azimuth: 300 });
     store.moveObject('observer', { x: 24, y: 0, z: 24 });
     park(store, 'building');
+    // O plano de corte é um apoio visual, sem número nenhum na cena.
+    store.addConstruction('plane', ['pyramid:center', 'pyramid:mid0']);
+    return { focus: frame(store.state.objects.pyramid.base) };
+  },
 
-    const plane = store.addConstruction('plane', ['pyramid:center', 'pyramid:mid0']);
-    const triangle = store.addConstruction('triangle', [
-      'pyramid:center',
-      'pyramid:mid0',
-      'pyramid:apex',
-    ]);
-    const edge = store.addConstruction('segment', ['pyramid:v0', 'pyramid:apex']);
-    const faceAngle = store.addConstruction('angle', [
-      'pyramid:center',
-      'pyramid:mid0',
-      'pyramid:apex',
-    ]);
+  solve({ meia, altura }) {
+    if (meia === null || altura === null) {
+      return { computed: null, detail: 'g = √(h² + (a/2)²)' };
+    }
     return {
-      refs: {
-        plane: plane.id,
-        triangle: triangle.id,
-        edge: edge.id,
-        faceAngle: faceAngle.id,
-      },
-      focus: frame(store.state.objects.pyramid.base),
+      computed: Math.hypot(altura, meia),
+      detail: `g = √(${F.num(altura)}² + ${F.num(meia)}²)`,
     };
   },
 
-  compute(store, refs) {
-    const tri = findConstruction(store, refs.triangle);
-    const edge = findConstruction(store, refs.edge);
-    const faceAngle = findConstruction(store, refs.faceAngle);
-    if (!tri?.measure || !edge?.measure) return null;
-
-    const g = store.geometry('pyramid');
-    const apothemBase = tri.measure.sides.AB; // centro → ponto médio da aresta
-    const height = tri.measure.sides.CA; // ápice → centro
-    const apothemLateral = tri.measure.sides.BC; // ponto médio → ápice
-
-    return {
-      rows: [
-        { label: 'Lado da base (a)', value: F.meters(g.metrics['lado da base']) },
-        { label: 'Altura (h)', value: F.meters(height) },
-        { label: 'Apótema da base (a/2)', value: F.meters(apothemBase) },
-        { label: 'Apótema lateral (g)', value: F.meters(apothemLateral) },
-        { label: 'Aresta lateral', value: F.meters(edge.measure.distance3D) },
-        { label: 'Ângulo da face com o chão', value: F.degrees(faceAngle?.measure?.angleDeg ?? NaN) },
-        { label: 'Ângulo no centro (deve ser 90°)', value: F.degrees(tri.measure.angles.A) },
-        { label: 'Área da seção', value: F.squareMeters(tri.measure.area) },
-        { label: 'Área lateral total', value: F.squareMeters(g.metrics['área lateral']) },
-        { label: 'Volume', value: F.cubicMeters(g.metrics.volume) },
-      ],
-      formula: {
-        text: 'g = √(h² + (a/2)²)',
-        detail: `g = √(${F.num(height)}² + ${F.num(apothemBase)}²)`,
-      },
-      computed: Math.hypot(height, apothemBase),
-      trueValue: apothemLateral,
-      unit: 'm',
-    };
-  },
+  formulaText: 'g = √(h² + (a/2)²)',
+  trueValue: (store) => store.geometry('pyramid').metrics['apótema lateral'],
 };
 
 /* ------------------------------------------------------------------ */
@@ -251,11 +208,15 @@ const pyramidStudy = {
 const pyramidShadow = {
   id: 'pyramid-shadow',
   title: 'Pirâmide: altura pela sombra',
-  summary: 'O raio solar que passa pelo ápice atinge o chão. Use a sombra como régua.',
+  summary: 'A sombra do ápice serve de régua para a altura.',
   statement:
-    'A sombra do ápice cai no chão a uma distância d do centro da base. Como o ápice está exatamente sobre o centro, o triângulo formado é retângulo e h = d × tan(θ).',
+    'Meça com a trena do centro da base até a ponta da sombra. O transferidor, na ponta da sombra, dá o ângulo do Sol entre o chão e o ápice.',
   hidden: ['pyramid.height'],
   target: { key: 'altura da pirâmide', unit: 'm' },
+  needs: [
+    { kind: 'ruler', key: 'd', label: 'Sombra medida do centro (d)', unit: 'm' },
+    { kind: 'angle', key: 'theta', label: 'Ângulo do Sol medido (θ)', unit: '°' },
+  ],
 
   setup(store, { challenge } = {}) {
     store.clearAll();
@@ -266,54 +227,48 @@ const pyramidShadow = {
     store.setSun({ elevation: challenge ? randomBetween(25, 60, 0.5) : 40, azimuth: 300 });
     store.moveObject('observer', { x: -20, y: 0, z: 24 });
     park(store, 'building');
-
-    const shadow = store.addConstruction('shadow', ['pyramid:apex']);
-    const angle = store.addConstruction('angle', [
-      'pyramid:apex',
-      `${shadow.id}:tip`,
-      'pyramid:center',
-    ]);
     return {
-      refs: { shadow: shadow.id, angle: angle.id },
       focus: frame(Math.max(store.state.objects.pyramid.base, store.state.objects.pyramid.height)),
     };
   },
 
-  compute(store, refs) {
-    const shadow = findConstruction(store, refs.shadow);
-    const angle = findConstruction(store, refs.angle);
-    if (!shadow?.measure || !angle?.measure) return null;
-
-    const d = shadow.measure.shadowLength;
-    const theta = angle.measure.angleDeg;
-    const g = store.geometry('pyramid');
-    const computed = G.heightFromAngle(d, theta);
-    const trueValue = store.state.objects.pyramid.height;
-
+  solve({ d, theta }) {
+    if (d === null || theta === null) return { computed: null, detail: 'h = d × tan(θ)' };
     return {
-      rows: [
-        { label: 'Sombra do ápice a partir do centro (d)', value: F.meters(d) },
-        { label: 'Ângulo de elevação do Sol (θ)', value: F.degrees(theta) },
-        { label: 'Lado da base (a)', value: F.meters(g.metrics['lado da base']) },
-        { label: 'Área da sombra da pirâmide', value: F.squareMeters(store.shadow('pyramid').area) },
-        {
-          label: 'Sombra prevista h/tan(θ)',
-          value: F.meters(trueValue / Math.tan(toRadians(theta))),
-          secret: true,
-        },
-        { label: 'Altura real (h)', value: F.meters(trueValue), secret: true },
-      ],
-      formula: { text: 'h = d × tan(θ)', detail: `h = ${F.num(d)} × tan(${F.num(theta)}°)` },
-      computed,
-      trueValue,
-      unit: 'm',
+      computed: G.heightFromAngle(d, theta),
+      detail: `h = ${F.num(d)} × tan(${F.num(theta)}°)`,
     };
   },
+
+  formulaText: 'h = d × tan(θ)',
+  trueValue: (store) => store.state.objects.pyramid.height,
 };
 
 export const EXPERIMENTS = [shadowHeight, elevationHeight, pyramidStudy, pyramidShadow];
 
 export const experimentById = (id) => EXPERIMENTS.find((e) => e.id === id) || null;
+
+/**
+ * Estado atual de um experimento: o que já foi medido, o que a fórmula produz
+ * com essas medidas e qual é o valor verdadeiro para conferência.
+ */
+export function evaluate(def, store) {
+  const values = collectMeasurements(store, def.needs);
+  const { computed, detail } = def.solve(values, store);
+  return {
+    values,
+    rows: def.needs.map((need) => ({
+      label: need.label,
+      value: formatNeed(need, values[need.key]),
+      pending: values[need.key] === null,
+    })),
+    missing: def.needs.filter((need) => values[need.key] === null),
+    formula: { text: def.formulaText, detail },
+    computed,
+    trueValue: def.trueValue(store),
+    unit: def.target.unit,
+  };
+}
 
 /**
  * Compara a resposta do usuário com o valor verdadeiro.

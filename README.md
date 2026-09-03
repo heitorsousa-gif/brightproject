@@ -89,18 +89,22 @@ cena 3D redesenha no máximo uma vez por quadro, só quando algo mudou.
 
 ## Ferramentas
 
-Ponto, régua, ângulo, sombra do ponto (as cinco principais), mais segmento,
-triângulo de distância, projeção no chão, visada, perpendicular, paralela,
-triângulo, plano vertical e apagar. Todas operam sobre pontos genéricos, sem
+À vista ficam duas: **trena** e **transferidor**. Segmento, ponto, projeção,
+raio de sol, perpendicular, paralela, triângulo, plano vertical, seleção e
+apagar ficam em "Mais ferramentas". Todas operam sobre pontos genéricos, sem
 conhecer os objetos específicos.
 
-Qualquer ferramenta que consome pontos aceita cliques diretos na cena: o clique
-encaixa no ponto ou vértice mais próximo (24 px) e, se não houver nenhum, cria
-um ponto onde o raio encontrou o chão ou o objeto. Não é preciso preparar pontos
-antes de medir.
+Os dois instrumentos funcionam por clique direto na cena. A ponta encaixa no
+vértice, ponto ou canto de sombra mais próximo (26 px) e, se não houver nada
+perto, fica onde o raio encontrou o chão ou o objeto. Entre um clique e o
+seguinte a linha acompanha o cursor com a medida ao vivo, e depois de pronta as
+pontas continuam arrastáveis para remedir. Durante o arrasto a direção trava na
+horizontal ou na vertical quando chega a menos de 6° delas, que é o que permite
+medir altura e largura sem esforço.
 
-A régua desenha uma cota deslocada, com marcas nas pontas e linhas de chamada, e
-abre no painel a distância 3D, a distância no chão e o desnível.
+As pontas dos instrumentos são cópias: guardam o vértice de origem (para o
+sigilo do desafio continuar valendo) mas não seguem o objeto, então mudar a
+cena exige medir de novo — como aconteceria com uma trena de verdade.
 
 Atalhos: teclas `1`–`9` selecionam ferramentas, `Esc` volta para seleção,
 `Delete` remove os pontos selecionados. Arrastar move pontos livres e o
@@ -115,7 +119,12 @@ observador no plano horizontal; `Shift`+arrastar move na vertical.
    triângulo retângulo `g = √(h² + (a/2)²)`.
 4. **Pirâmide: altura pela sombra** — sombra do ápice como régua.
 
-Cada experimento tem modo **Verificação** (valor real visível) e **Desafio**
+Os experimentos não entregam medidas prontas: eles preparam a cena, dizem o que
+precisa ser medido e ficam esperando. A fórmula só produz resultado quando a
+trena e o transferidor forneceram os valores; até lá o painel mostra o que falta
+medir. Na cena aparece no máximo um número por medida tomada.
+
+Cada experimento tem modo **Conferir** (valor real visível) e **Desafio**
 (valor sorteado e escondido; o usuário responde e recebe erro absoluto e
 percentual). O **Modo livre** deixa a cena vazia para construções próprias.
 

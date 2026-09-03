@@ -56,7 +56,7 @@ export function createStore() {
     freePoints: new Map(), // id -> { id, name, pos }
     constructions: [], // { id, type, refs, options }
     selection: [], // ids de pontos, na ordem em que foram clicados
-    activeTool: 'select',
+    activeTool: 'ruler',
     mode: 'free',
     experiment: null,
     hiddenValues: new Set(), // chaves ocultadas pelo modo desafio
@@ -135,12 +135,16 @@ export function createStore() {
     });
 
     // 2. Pontos livres criados pelo usuário.
+    //    `origin` guarda o vértice em que a ponta foi encaixada; herdar dali o
+    //    dono mantém o sigilo do modo desafio mesmo medindo com a trena.
     for (const p of state.freePoints.values()) {
       addRuntimePoint(points, {
         id: p.id,
         name: p.name,
         pos: { ...p.pos },
         kind: 'free',
+        owner: p.origin ? points.get(p.origin)?.owner : undefined,
+        origin: p.origin,
         draggable: true,
       });
     }
@@ -392,9 +396,9 @@ export function createStore() {
       changed('sun');
     },
 
-    addPoint(pos, name) {
+    addPoint(pos, { name, origin } = {}) {
       const id = `p${++pointSeq}`;
-      const point = { id, name: name || nextPointName(), pos: { ...pos } };
+      const point = { id, name: name || nextPointName(), pos: { ...pos }, origin };
       state.freePoints.set(id, point);
       changed('point:add');
       return id;

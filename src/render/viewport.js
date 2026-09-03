@@ -23,6 +23,7 @@ import {
   toVector3,
 } from './draw.js';
 import * as F from '../core/format.js';
+import * as G from '../core/geometry.js';
 import { sunPosition } from '../core/solar.js';
 import { add, normalize, scale, sub, v3 } from '../core/vec3.js';
 import { handlePointPick, toolById } from '../tools/index.js';
@@ -277,7 +278,7 @@ export function createViewport(container, store) {
 
   const pointGeometry = new THREE.SphereGeometry(0.42, 18, 14);
   const pointMaterials = {
-    free: new THREE.MeshBasicMaterial({ color: COLORS.point }),
+    free: new THREE.MeshBasicMaterial({ color: COLORS.ruler }),
     anchor: new THREE.MeshBasicMaterial({ color: COLORS.anchor }),
     derived: new THREE.MeshBasicMaterial({ color: COLORS.derived }),
     selected: new THREE.MeshBasicMaterial({ color: COLORS.selected }),
@@ -375,18 +376,23 @@ export function createViewport(container, store) {
     list.push({ pos, text, cls, offset });
   }
 
+  /**
+   * Desenho das construções.
+   *
+   * Política de rótulos: no máximo um por construção, com o valor principal.
+   * Distâncias horizontais, desníveis, áreas e nomes de pontos ficam no painel
+   * da direita — na cena eles competiam com o objeto que se quer observar.
+   */
   function updateConstructions() {
     disposeGroup(constructionsGroup);
     const list = [];
 
     if (showLabels) {
       for (const l of axisLabels) list.push(l);
+      // Nome do ponto só quando ele está selecionado ou sob o cursor.
       for (const p of store.allPoints()) {
-        if (!showAnchors && p.kind === 'anchor' && p.owner !== 'observer') continue;
-        if (p.kind === 'anchor' && !store.state.selection.includes(p.id) && p.owner !== 'observer') {
-          continue; // evita poluir a cena com todos os vértices
-        }
-        pushLabel(list, p.pos, p.name, `point-label ${p.kind}`, [0, -16]);
+        if (p.id !== hoverId && !store.state.selection.includes(p.id)) continue;
+        pushLabel(list, p.pos, p.name, `point-label ${p.kind}`, [0, -18]);
       }
     }
 
@@ -394,24 +400,11 @@ export function createViewport(container, store) {
       if (!c.valid || !c.measure) continue;
       const P = c.refs.map((id) => store.getPoint(id));
       const m = c.measure;
-
-      if (c.type === 'segment') {
-        const [a, b] = P;
-        constructionsGroup.add(makeLine([a.pos, b.pos], lineMaterial(COLORS.segment)));
-        pushLabel(
-          list,
-          midOf(a.pos, b.pos),
-          store.measureRevealsSecret(c)
-            ? `${a.name}${b.name} = ?`
-            : `${a.name}${b.name} = ${F.meters(m.distance3D)}`,
-          'measure-label segment',
-        );
-      }
+      const secret = store.measureRevealsSecret(c);
 
       if (c.type === 'ruler') {
         const [a, b] = P;
-        const secret = store.measureRevealsSecret(c);
-        const offset = Math.max(1.6, m.distance3D * 0.18);
+        const offset = Math.max(1.6, m.distance3D * 0.16);
         const dim = rulerDimension(a.pos, b.pos, camera.position, offset);
         const material = lineMaterial(COLORS.ruler, { width: 4 });
         if (dim) {
@@ -419,47 +412,38 @@ export function createViewport(container, store) {
           for (const t of dim.ticks) constructionsGroup.add(makeLine(t, material));
           for (const leader of dim.leaders) {
             constructionsGroup.add(
-              makeLine(leader, lineMaterial(COLORS.ruler, { dashed: true, width: 2, opacity: 0.75 })),
+              makeLine(leader, lineMaterial(COLORS.ruler, { dashed: true, width: 2, opacity: 0.7 })),
             );
           }
-          pushLabel(
-            list,
-            dim.mid,
-            secret ? `${a.name}${b.name} = ?` : `${a.name}${b.name} = ${F.meters(m.distance3D)}`,
-            'measure-label ruler',
-          );
+          if (showLabels) {
+            pushLabel(
+              list,
+              dim.mid,
+              secret ? '?' : F.meters(m.distance3D),
+              'measure-label ruler',
+            );
+          }
         }
       }
 
-      if (c.type === 'distance') {
+      if (c.type === 'segment') {
         const [a, b] = P;
-        const corner = v3(b.pos.x, a.pos.y, b.pos.z);
-        constructionsGroup.add(makeLine([a.pos, b.pos], lineMaterial(COLORS.distance)));
-        constructionsGroup.add(
-          makeLine([a.pos, corner], lineMaterial(COLORS.helper, { dashed: true })),
-        );
-        constructionsGroup.add(
-          makeLine([corner, b.pos], lineMaterial(COLORS.helper, { dashed: true })),
-        );
-        const secret = store.measureRevealsSecret(c);
-        pushLabel(
-          list,
-          midOf(a.pos, b.pos),
-          secret ? '3D ?' : `3D ${F.meters(m.distance3D)}`,
-          'measure-label distance',
-        );
-        if (m.horizontal > 0.05) {
-          pushLabel(list, midOf(a.pos, corner), `h ${F.meters(m.horizontal)}`, 'measure-label helper');
-        }
-        if (Math.abs(m.vertical) > 0.05 && !secret) {
-          pushLabel(list, midOf(corner, b.pos), `Δy ${F.meters(m.vertical)}`, 'measure-label helper');
+        constructionsGroup.add(makeLine([a.pos, b.pos], lineMaterial(COLORS.segment)));
+        if (showLabels) {
+          pushLabel(
+            list,
+            midOf(a.pos, b.pos),
+            secret ? '?' : F.meters(m.distance3D),
+            'measure-label segment',
+          );
         }
       }
 
       if (c.type === 'angle') {
         const [a, b, cc] = P;
-        constructionsGroup.add(makeLine([b.pos, a.pos], lineMaterial(COLORS.angle)));
-        constructionsGroup.add(makeLine([b.pos, cc.pos], lineMaterial(COLORS.angle)));
+        const arm = lineMaterial(COLORS.angle, { width: 3 });
+        constructionsGroup.add(makeLine([b.pos, a.pos], arm));
+        constructionsGroup.add(makeLine([b.pos, cc.pos], arm));
         const radius = Math.max(1.2, Math.min(m.armA, m.armC) * 0.3);
         const arc = angleArcPoints(b.pos, m.dirA, m.dirC, radius);
         if (arc.length > 1) {
@@ -474,12 +458,34 @@ export function createViewport(container, store) {
               ),
             );
           }
-          const labelPos = arc[Math.floor(arc.length / 2)];
+          if (showLabels) {
+            const labelPos = arc[Math.floor(arc.length / 2)];
+            pushLabel(
+              list,
+              add(labelPos, scale(normalize(sub(labelPos, b.pos)), 0.8)),
+              F.degrees(m.angleDeg),
+              'measure-label angle',
+            );
+          }
+        }
+      }
+
+      if (c.type === 'distance') {
+        const [a, b] = P;
+        const corner = v3(b.pos.x, a.pos.y, b.pos.z);
+        constructionsGroup.add(makeLine([a.pos, b.pos], lineMaterial(COLORS.distance)));
+        constructionsGroup.add(
+          makeLine([a.pos, corner], lineMaterial(COLORS.helper, { dashed: true, width: 2 })),
+        );
+        constructionsGroup.add(
+          makeLine([corner, b.pos], lineMaterial(COLORS.helper, { dashed: true, width: 2 })),
+        );
+        if (showLabels) {
           pushLabel(
             list,
-            add(labelPos, scale(normalize(sub(labelPos, b.pos)), 0.7)),
-            `${a.name}${b.name}${cc.name} = ${F.degrees(m.angleDeg)}`,
-            'measure-label angle',
+            midOf(a.pos, b.pos),
+            secret ? '?' : F.meters(m.distance3D),
+            'measure-label distance',
           );
         }
       }
@@ -490,14 +496,14 @@ export function createViewport(container, store) {
         constructionsGroup.add(
           makeLine([src.pos, foot.pos], lineMaterial(COLORS.projection, { dashed: true })),
         );
-        pushLabel(
-          list,
-          midOf(src.pos, foot.pos),
-          store.measureRevealsSecret(c)
-            ? `${src.name}→${foot.name} = ?`
-            : `${src.name}→${foot.name} = ${F.meters(m.height)}`,
-          'measure-label projection',
-        );
+        if (showLabels) {
+          pushLabel(
+            list,
+            midOf(src.pos, foot.pos),
+            secret ? '?' : F.meters(m.height),
+            'measure-label projection',
+          );
+        }
       }
 
       if (c.type === 'shadow') {
@@ -506,23 +512,16 @@ export function createViewport(container, store) {
         if (tip) {
           constructionsGroup.add(makeLine([src.pos, tip.pos], lineMaterial(COLORS.ray)));
           constructionsGroup.add(
-            makeLine([m.foot, tip.pos], lineMaterial(COLORS.ray, { dashed: true })),
+            makeLine([m.foot, tip.pos], lineMaterial(COLORS.ray, { dashed: true, width: 2 })),
           );
-          constructionsGroup.add(
-            makeLine([src.pos, m.foot], lineMaterial(COLORS.helper, { dashed: true })),
-          );
-          pushLabel(
-            list,
-            midOf(m.foot, tip.pos),
-            `sombra = ${F.meters(m.shadowLength)}`,
-            'measure-label ray',
-          );
-          pushLabel(
-            list,
-            midOf(src.pos, m.foot),
-            store.measureRevealsSecret(c) ? 'altura = ?' : `altura = ${F.meters(m.height)}`,
-            'measure-label helper',
-          );
+          if (showLabels) {
+            pushLabel(
+              list,
+              midOf(m.foot, tip.pos),
+              F.meters(m.shadowLength),
+              'measure-label ray',
+            );
+          }
         }
       }
 
@@ -531,92 +530,74 @@ export function createViewport(container, store) {
         const level = store.getPoint(`${c.id}:level`);
         constructionsGroup.add(makeLine([from.pos, to.pos], lineMaterial(COLORS.distance)));
         constructionsGroup.add(
-          makeLine([from.pos, level.pos], lineMaterial(COLORS.helper, { dashed: true })),
+          makeLine([from.pos, level.pos], lineMaterial(COLORS.helper, { dashed: true, width: 2 })),
         );
         constructionsGroup.add(
-          makeLine([level.pos, to.pos], lineMaterial(COLORS.helper, { dashed: true })),
+          makeLine([level.pos, to.pos], lineMaterial(COLORS.helper, { dashed: true, width: 2 })),
         );
-        const dirLevel = sub(level.pos, from.pos);
-        const dirTarget = sub(to.pos, from.pos);
-        const radius = Math.max(0.9, m.horizontal * 0.18);
-        const arc = angleArcPoints(from.pos, dirLevel, dirTarget, radius);
+        const arc = angleArcPoints(
+          from.pos,
+          sub(level.pos, from.pos),
+          sub(to.pos, from.pos),
+          Math.max(0.9, m.horizontal * 0.18),
+        );
         if (arc.length > 1) {
-          constructionsGroup.add(makeLine(arc, lineMaterial(COLORS.angle)));
-          pushLabel(
-            list,
-            arc[Math.floor(arc.length / 2)],
-            `θ = ${F.degrees(m.elevationDeg)}`,
-            'measure-label angle',
-          );
+          constructionsGroup.add(makeLine(arc, lineMaterial(COLORS.angle, { width: 4 })));
+          if (showLabels) {
+            pushLabel(
+              list,
+              arc[Math.floor(arc.length / 2)],
+              F.degrees(m.elevationDeg),
+              'measure-label angle',
+            );
+          }
         }
-        constructionsGroup.add(
-          makeLine(
-            rightAngleMark(level.pos, sub(from.pos, level.pos), sub(to.pos, level.pos), 0.8),
-            lineMaterial(COLORS.helper, { width: 2.5 }),
-          ),
-        );
-        const secret = store.measureRevealsSecret(c);
-        pushLabel(
-          list,
-          midOf(from.pos, level.pos),
-          `d = ${F.meters(m.horizontal)}`,
-          'measure-label distance',
-        );
-        pushLabel(
-          list,
-          midOf(level.pos, to.pos),
-          secret ? 'Δy = ?' : `Δy = ${F.meters(m.vertical)}`,
-          'measure-label helper',
-        );
-        pushLabel(
-          list,
-          midOf(from.pos, to.pos),
-          secret
-            ? `visada ${from.name}→${to.name}`
-            : `visada ${from.name}→${to.name} = ${F.meters(m.distance3D)}`,
-          'measure-label distance',
-        );
       }
 
       if (c.type === 'perpendicular') {
         const [p, a, b] = P;
         const foot = store.getPoint(`${c.id}:foot`);
-        constructionsGroup.add(makeLine([a.pos, b.pos], lineMaterial(COLORS.helper, { dashed: true })));
-        constructionsGroup.add(makeLine([p.pos, foot.pos], lineMaterial(COLORS.segment)));
-        const dirA = sub(p.pos, foot.pos);
-        const dirB = sub(b.pos, foot.pos);
         constructionsGroup.add(
-          makeLine(rightAngleMark(foot.pos, dirA, dirB, 0.8), lineMaterial(COLORS.segment)),
+          makeLine([a.pos, b.pos], lineMaterial(COLORS.helper, { dashed: true, width: 2 })),
         );
-        pushLabel(
-          list,
-          midOf(p.pos, foot.pos),
-          `d(${p.name}, ${a.name}${b.name}) = ${F.meters(m.distance)}`,
-          'measure-label segment',
+        constructionsGroup.add(makeLine([p.pos, foot.pos], lineMaterial(COLORS.segment)));
+        constructionsGroup.add(
+          makeLine(
+            rightAngleMark(foot.pos, sub(p.pos, foot.pos), sub(b.pos, foot.pos), 0.8),
+            lineMaterial(COLORS.segment),
+          ),
         );
+        if (showLabels) {
+          pushLabel(
+            list,
+            midOf(p.pos, foot.pos),
+            F.meters(m.distance),
+            'measure-label segment',
+          );
+        }
       }
 
       if (c.type === 'parallel') {
         const [p, a, b] = P;
         const end = store.getPoint(`${c.id}:end`);
-        constructionsGroup.add(makeLine([a.pos, b.pos], lineMaterial(COLORS.helper, { dashed: true })));
+        constructionsGroup.add(
+          makeLine([a.pos, b.pos], lineMaterial(COLORS.helper, { dashed: true, width: 2 })),
+        );
         constructionsGroup.add(makeLine([p.pos, end.pos], lineMaterial(COLORS.plane)));
-        pushLabel(list, midOf(p.pos, end.pos), `∥ ${a.name}${b.name}`, 'measure-label helper');
       }
 
       if (c.type === 'triangle') {
         const [a, b, cc] = P;
         const loop = makeLoop([a.pos, b.pos, cc.pos], lineMaterial(COLORS.triangle));
         if (loop) constructionsGroup.add(loop);
-        pushLabel(list, midOf(a.pos, b.pos), F.meters(m.sides.AB), 'measure-label triangle');
-        pushLabel(list, midOf(b.pos, cc.pos), F.meters(m.sides.BC), 'measure-label triangle');
-        pushLabel(list, midOf(cc.pos, a.pos), F.meters(m.sides.CA), 'measure-label triangle');
-        const centroid = {
-          x: (a.pos.x + b.pos.x + cc.pos.x) / 3,
-          y: (a.pos.y + b.pos.y + cc.pos.y) / 3,
-          z: (a.pos.z + b.pos.z + cc.pos.z) / 3,
-        };
-        pushLabel(list, centroid, `área ${F.squareMeters(m.area)}`, 'measure-label triangle');
+        if (showLabels) {
+          const centroid = {
+            x: (a.pos.x + b.pos.x + cc.pos.x) / 3,
+            y: (a.pos.y + b.pos.y + cc.pos.y) / 3,
+            z: (a.pos.z + b.pos.z + cc.pos.z) / 3,
+          };
+          pushLabel(list, centroid, F.squareMeters(m.area), 'measure-label triangle');
+        }
       }
 
       if (c.type === 'plane') {
@@ -624,14 +605,18 @@ export function createViewport(container, store) {
         const height = Math.max(a.pos.y, b.pos.y, 6) * 1.25;
         const { mesh, corners } = makeVerticalPlane(a.pos, b.pos, height, COLORS.plane);
         constructionsGroup.add(mesh);
-        const loop = makeLoop(corners, lineMaterial(COLORS.plane, { opacity: 0.8 }));
+        const loop = makeLoop(corners, lineMaterial(COLORS.plane, { opacity: 0.8, width: 2 }));
         if (loop) constructionsGroup.add(loop);
-        pushLabel(
-          list,
-          midOf(corners[3], corners[2]),
-          `plano ${a.name}${b.name}`,
-          'measure-label plane',
-        );
+      }
+    }
+
+    /* Prévia da ferramenta em uso: a linha acompanha o cursor entre um clique
+       e o seguinte, com a medida ao vivo. */
+    if (preview) {
+      const material = lineMaterial(COLORS.ruler, { dashed: true, width: 3 });
+      constructionsGroup.add(makeLine([preview.from, preview.to], material));
+      if (showLabels && preview.text) {
+        pushLabel(list, midOf(preview.from, preview.to), preview.text, 'measure-label preview');
       }
     }
 
@@ -676,19 +661,22 @@ export function createViewport(container, store) {
 
   /* ---------------- interação ----------------
 
-     Regra central: qualquer ferramenta que consome pontos aceita cliques
-     diretamente na cena. O clique primeiro procura um ponto existente num raio
-     de alguns pixels (encaixe em vértices e pontos já criados) e, se não achar,
-     cria um ponto no lugar onde o raio encontrou o chão ou o objeto. Sem isso
-     era preciso criar pontos antes de usar régua, ângulo ou sombra.            */
+     A trena e o transferidor funcionam como instrumentos: o clique fixa uma
+     ponta (encaixando no vértice ou no canto de sombra mais próximo), a linha
+     acompanha o cursor até o clique seguinte e as pontas ficam arrastáveis
+     para remedir. Enquanto se arrasta, a direção trava na horizontal ou na
+     vertical quando está perto delas, que é o que permite medir altura e
+     largura sem esforço.                                                     */
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const projectedPoint = new THREE.Vector3();
   let drag = null;
   let hoverId = null;
+  let preview = null;
 
-  const SNAP_RADIUS = 24; // pixels
+  const SNAP_RADIUS = 26; // pixels
+  const AXIS_SNAP_DEG = 6; // trava de direção durante o arrasto
 
   function setPointer(event) {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -703,20 +691,43 @@ export function createViewport(container, store) {
     };
   }
 
-  /** Ponto visível mais próximo do cursor, em pixels. */
-  function pickPointNear(screen, radius = SNAP_RADIUS) {
+  const toScreen = (pos, screen) => {
+    projectedPoint.set(pos.x, pos.y, pos.z).project(camera);
+    if (projectedPoint.z > 1) return null;
+    return {
+      x: (projectedPoint.x * 0.5 + 0.5) * screen.width,
+      y: (-projectedPoint.y * 0.5 + 0.5) * screen.height,
+    };
+  };
+
+  /**
+   * Pontos e cantos onde a ponta de um instrumento encaixa: pontos da cena e
+   * os vértices do contorno de sombra, para a sombra poder ser medida exata.
+   */
+  function snapTargets(exclude) {
+    const targets = [];
+    for (const p of store.allPoints()) {
+      if (p.id === exclude) continue;
+      if (!showAnchors && p.kind === 'anchor' && p.owner !== 'observer') continue;
+      targets.push({ id: p.id, pos: p.pos });
+    }
+    for (const shadow of Object.values(store.state.runtime.shadows)) {
+      for (const corner of shadow.polygon) targets.push({ id: null, pos: corner });
+    }
+    return targets;
+  }
+
+  /** Alvo de encaixe mais próximo do cursor, em pixels. */
+  function findSnap(screen, { radius = SNAP_RADIUS, exclude } = {}) {
     let best = null;
     let bestDist = radius;
-    for (const p of store.allPoints()) {
-      if (!showAnchors && p.kind === 'anchor' && p.owner !== 'observer') continue;
-      projectedPoint.set(p.pos.x, p.pos.y, p.pos.z).project(camera);
-      if (projectedPoint.z > 1) continue;
-      const x = (projectedPoint.x * 0.5 + 0.5) * screen.width;
-      const y = (-projectedPoint.y * 0.5 + 0.5) * screen.height;
-      const d = Math.hypot(x - screen.px, y - screen.py);
+    for (const target of snapTargets(exclude)) {
+      const point = toScreen(target.pos, screen);
+      if (!point) continue;
+      const d = Math.hypot(point.x - screen.px, point.y - screen.py);
       if (d < bestDist) {
         bestDist = d;
-        best = p.id;
+        best = target;
       }
     }
     return best;
@@ -733,13 +744,27 @@ export function createViewport(container, store) {
     };
   }
 
-  /** Resolve um clique em um id de ponto, criando-o na superfície se preciso. */
-  function resolveClick(screen, tool) {
-    const existing = pickPointNear(screen);
-    if (existing) return existing;
-    if (!tool.createsPoints && !tool.surfaceClick) return null;
+  /** Posição do cursor na cena, usada pela prévia dos instrumentos. */
+  function cursorPosition(screen) {
+    const snap = findSnap(screen);
+    if (snap) return snap.pos;
     const hit = pickSurface();
-    return hit ? store.addPoint(hit.pos) : null;
+    if (hit) return hit.pos;
+    return planeIntersection(v3(0, 1, 0), v3(0, 0, 0));
+  }
+
+  /**
+   * Resolve um clique em um id de ponto.
+   * Instrumentos com pontas próprias criam sempre um ponto novo, na posição
+   * exata do encaixe, para poderem ser esticados depois.
+   */
+  function resolveClick(screen, tool) {
+    const snap = findSnap(screen);
+    if (snap && !tool.ownPoints && snap.id) return snap.id;
+    const pos = snap ? snap.pos : pickSurface()?.pos;
+    if (!pos) return null;
+    if (!tool.ownPoints && !tool.createsPoints && !tool.surfaceClick) return null;
+    return store.addPoint(pos, { origin: snap?.id });
   }
 
   function planeIntersection(planeNormal, planePoint) {
@@ -754,38 +779,67 @@ export function createViewport(container, store) {
       : null;
   }
 
+  /** Ponto de apoio da trena: a outra ponta da medida que contém `pointId`. */
+  function anchorOf(pointId) {
+    for (const c of store.state.constructions) {
+      if (!['ruler', 'segment', 'distance'].includes(c.type)) continue;
+      const i = c.refs.indexOf(pointId);
+      if (i === -1) continue;
+      const other = store.getPoint(c.refs[i === 0 ? 1 : 0]);
+      if (other) return other.pos;
+    }
+    return null;
+  }
+
+  /**
+   * Trava a direção do arrasto na vertical ou na horizontal quando ela está a
+   * poucos graus dessas direções, tomando como referência a ponta fixa.
+   */
+  function applyAxisLock(target, anchor) {
+    if (!anchor) return target;
+    const d = sub(target, anchor);
+    const horiz = Math.hypot(d.x, d.z);
+    const vert = Math.abs(d.y);
+    const total = Math.hypot(horiz, vert);
+    if (total < 1e-6) return target;
+    const tolerance = Math.sin((AXIS_SNAP_DEG * Math.PI) / 180) * total;
+    if (horiz < tolerance) return { x: anchor.x, y: target.y, z: anchor.z }; // vertical
+    if (vert < tolerance) return { x: target.x, y: anchor.y, z: target.z }; // horizontal
+    return target;
+  }
+
   renderer.domElement.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     const screen = setPointer(event);
     const tool = toolById(store.state.activeTool);
-    const nearId = pickPointNear(screen);
+    const snap = findSnap(screen);
 
-    // Selecionar e Ponto arrastam pontos livres e o observador.
-    if (nearId && (tool.id === 'select' || tool.id === 'point')) {
-      const point = store.getPoint(nearId);
-      if (point?.draggable) {
-        drag = { id: nearId, vertical: event.shiftKey, startY: point.pos.y };
+    // Arrastar uma ponta já existente tem prioridade sobre criar outra medida.
+    if (snap?.id) {
+      const point = store.getPoint(snap.id);
+      if (point?.draggable && (!tool.picks || !store.state.selection.length)) {
+        drag = { id: snap.id, anchor: anchorOf(snap.id) };
         controls.enabled = false;
-        store.select(nearId);
+        store.select(snap.id);
         return;
       }
-      store.select(nearId);
-      return;
     }
 
     if (tool.picks) {
       const id = resolveClick(screen, tool);
+      preview = null;
       if (id) handlePointPick(store, id);
       return;
     }
 
     if (tool.surfaceClick) {
-      const hit = pickSurface();
-      if (hit) store.addPoint(hit.pos);
+      const pos = snap ? snap.pos : pickSurface()?.pos;
+      if (pos) store.addPoint(pos, { origin: snap?.id });
       return;
     }
 
-    if (tool.id === 'select') store.select(null);
+    if (snap?.id) store.select(snap.id);
+    else store.select(null);
   });
 
   renderer.domElement.addEventListener('pointermove', (event) => {
@@ -794,25 +848,56 @@ export function createViewport(container, store) {
     if (drag) {
       const point = store.getPoint(drag.id);
       if (!point) return;
+      const snap = findSnap(screen, { exclude: drag.id });
       let target;
-      if (drag.vertical) {
-        // Plano vertical voltado para a câmera, passando pelo ponto.
+      if (snap) {
+        target = snap.pos;
+      } else {
+        // Plano voltado para a câmera: a ponta sobe, desce e anda de lado.
         const camDir = new THREE.Vector3();
         camera.getWorldDirection(camDir);
         target = planeIntersection(normalize(v3(camDir.x, 0, camDir.z)), point.pos);
-        if (target) target = { x: point.pos.x, y: Math.max(0, target.y), z: point.pos.z };
-      } else {
-        target = planeIntersection(v3(0, 1, 0), point.pos);
-        if (target) target = { x: target.x, y: drag.startY, z: target.z };
+        if (target) target = applyAxisLock({ ...target, y: Math.max(0, target.y) }, drag.anchor);
       }
       if (target) store.movePoint(drag.id, target);
       return;
     }
 
-    const id = pickPointNear(screen);
-    if (id !== hoverId) {
+    const tool = toolById(store.state.activeTool);
+    const snap = findSnap(screen);
+    const id = snap?.id ?? null;
+
+    // Prévia do instrumento entre um clique e o próximo.
+    const pending = store.state.selection
+      .map((pid) => store.getPoint(pid))
+      .filter(Boolean);
+    let nextPreview = null;
+    if (tool.picks && pending.length) {
+      const cursor = cursorPosition(screen);
+      if (cursor) {
+        const from = pending[pending.length - 1].pos;
+        const locked =
+          tool.id === 'ruler' ? applyAxisLock(cursor, from) : cursor;
+        nextPreview = {
+          from,
+          to: locked,
+          text: tool.id === 'ruler' ? F.meters(G.distance3D(from, locked)) : '',
+        };
+      }
+    }
+
+    const previewChanged =
+      (!!preview !== !!nextPreview) ||
+      (preview &&
+        nextPreview &&
+        (preview.text !== nextPreview.text ||
+          Math.abs(preview.to.x - nextPreview.to.x) > 1e-4 ||
+          Math.abs(preview.to.y - nextPreview.to.y) > 1e-4 ||
+          Math.abs(preview.to.z - nextPreview.to.z) > 1e-4));
+    preview = nextPreview;
+
+    if (id !== hoverId || previewChanged) {
       hoverId = id;
-      const tool = toolById(store.state.activeTool);
       renderer.domElement.style.cursor = id
         ? 'pointer'
         : tool.picks || tool.surfaceClick
@@ -832,8 +917,9 @@ export function createViewport(container, store) {
   renderer.domElement.addEventListener('pointerup', endDrag);
   renderer.domElement.addEventListener('pointerleave', () => {
     endDrag();
-    if (hoverId) {
+    if (hoverId || preview) {
       hoverId = null;
+      preview = null;
       store.emit('hover', null);
       refresh();
     }
@@ -869,6 +955,10 @@ export function createViewport(container, store) {
   }
   animate();
 
+  store.on('tool', () => {
+    preview = null;
+    refresh();
+  });
   store.on('change', refresh);
   applyRefresh();
 

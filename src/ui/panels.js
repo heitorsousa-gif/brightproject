@@ -12,7 +12,7 @@
 import { clear, disclosure, el, row, section, slider } from './dom.js';
 import * as F from '../core/format.js';
 import { TOOLS, toolById } from '../tools/index.js';
-import { EXPERIMENTS, experimentById, verifyAnswer } from '../experiments/index.js';
+import { EXPERIMENTS, evaluate, experimentById, verifyAnswer } from '../experiments/index.js';
 import { getTheme, toggleTheme } from './theme.js';
 
 /* ------------------------------------------------------------------ */
@@ -159,40 +159,37 @@ export function createInspector(container, store, viewport) {
       return section('Modo livre', [
         el('p', {
           class: 'help',
-          text: 'Crie pontos na cena e use as ferramentas para medir distâncias, ângulos e sombras. Escolha um experimento na barra de cima para estudar um caso pronto.',
+          text: 'Use a trena para medir distâncias e o transferidor para medir ângulos. Escolha um experimento na barra de cima para receber um problema pronto.',
         }),
       ]);
     }
 
     const def = experimentById(exp.id);
-    const data = def.compute(store, exp.refs);
-    if (!data) return section(def.title, [el('p', { class: 'help', text: 'Cena incompleta.' })]);
-
     const challenge = exp.mode === 'desafio';
-    const showSecret = () => !challenge || revealed;
-    const live = () => def.compute(store, exp.refs);
+    const live = () => evaluate(def, store);
+    const data = live();
 
-    const visible = data.rows.filter((r) => !r.secret);
-    const secret = data.rows.filter((r) => r.secret);
-
-    const mainRows = visible
-      .slice(0, 3)
-      .map((r, i) =>
-        row(r.label, () => live().rows.filter((x) => !x.secret)[i]?.value ?? '—', { bind }),
-      );
-
-    const extraRows = visible
-      .slice(3)
-      .map((r, i) =>
-        row(r.label, () => live().rows.filter((x) => !x.secret)[i + 3]?.value ?? '—', { bind }),
-      );
-
-    const secretRows = secret.map((r, i) =>
-      row(r.label, () => (showSecret() ? live().rows.filter((x) => x.secret)[i]?.value : '?'), {
-        cls: 'secret',
-        bind,
-      }),
+    /* As medidas vêm do que o estudante mediu; enquanto faltar alguma, a
+       fórmula fica sem resultado. */
+    const measureRows = def.needs.map((need, i) =>
+      row(need.label, () => live().rows[i].value, { bind, cls: 'measured' }),
     );
+
+    const pendingNote = el('p', { class: 'help pending' });
+    const pendingText = () => {
+      const missing = live().missing;
+      if (!missing.length) return '';
+      return `Falta medir: ${missing.map((n) => n.label.toLowerCase()).join(' e ')}.`;
+    };
+    bind(pendingNote, pendingText);
+    pendingNote.textContent = pendingText();
+
+    const resultText = () => {
+      const current = live();
+      if (current.computed === null) return '= —';
+      if (challenge && !revealed) return `= ${F.num(current.computed)} ${current.unit}`;
+      return `= ${F.num(current.computed)} ${current.unit}`;
+    };
 
     const formula = el('div', { class: 'formula' }, [
       el('div', { class: 'formula-text', text: data.formula.text }),
@@ -203,12 +200,9 @@ export function createInspector(container, store, viewport) {
         return n;
       })(),
       (() => {
-        // No desafio o resultado fica em branco: quem calcula é o estudante.
         const n = el('div', { class: 'formula-result' });
-        const text = () =>
-          challenge && !revealed ? '= ?' : `= ${F.num(live().computed)} ${data.unit}`;
-        bind(n, text);
-        n.textContent = text();
+        bind(n, resultText);
+        n.textContent = resultText();
         return n;
       })(),
     ]);
@@ -218,7 +212,7 @@ export function createInspector(container, store, viewport) {
       el('div', { class: 'switch' }, [
         el('button', {
           class: `chip${!challenge ? ' active' : ''}`,
-          text: 'Verificação',
+          text: 'Conferir',
           onClick: () => startExperiment(def.id, 'verificacao'),
         }),
         el('button', {
@@ -227,7 +221,8 @@ export function createInspector(container, store, viewport) {
           onClick: () => startExperiment(def.id, 'desafio'),
         }),
       ]),
-      ...mainRows,
+      ...measureRows,
+      pendingNote,
       formula,
     ];
 
@@ -236,7 +231,7 @@ export function createInspector(container, store, viewport) {
         type: 'text',
         class: 'answer',
         inputmode: 'decimal',
-        placeholder: `altura em ${def.target.unit}`,
+        placeholder: `resposta em ${def.target.unit}`,
         value: challengeAnswer,
       });
       input.addEventListener('input', () => {
@@ -265,7 +260,7 @@ export function createInspector(container, store, viewport) {
               class: 'ghost',
               disabled: !revealed && !challengeResult,
               title: challengeResult
-                ? 'Mostra o valor verdadeiro e encerra o desafio'
+                ? 'Mostra o valor verdadeiro'
                 : 'Responda uma vez antes de ver a resposta',
               text: revealed ? 'Esconder resposta' : 'Ver resposta',
               onClick: () => {
@@ -299,15 +294,8 @@ export function createInspector(container, store, viewport) {
     } else {
       children.push(
         el('div', { class: 'result' }, [
-          row('Valor calculado', () => `${F.num(live().computed)} ${data.unit}`, { bind }),
           row('Valor verdadeiro', () => `${F.num(live().trueValue)} ${data.unit}`, { bind }),
         ]),
-      );
-    }
-
-    if (extraRows.length || secretRows.length) {
-      children.push(
-        disclosure('mais-medidas', 'Mais medidas', [...extraRows, ...secretRows], { openState }),
       );
     }
 
@@ -421,8 +409,8 @@ export function createInspector(container, store, viewport) {
     switch (c.type) {
       case 'ruler':
         return hide
-          ? `${m.names.join('')} = ? · no chão ${F.meters(m.horizontal)}`
-          : `${m.names.join('')} = ${F.meters(m.distance3D)} · no chão ${F.meters(
+          ? `trena = ? · no chão ${F.meters(m.horizontal)}`
+          : `trena = ${F.meters(m.distance3D)} · no chão ${F.meters(
               m.horizontal,
             )} · desnível ${F.meters(m.vertical)}`;
       case 'segment':
@@ -434,7 +422,7 @@ export function createInspector(container, store, viewport) {
               m.vertical,
             )}`;
       case 'angle':
-        return `${m.names.join('')} = ${F.degrees(m.angleDeg)}`;
+        return `ângulo = ${F.degrees(m.angleDeg)}`;
       case 'projection':
         return hide ? `${m.names[0]} até o chão: ?` : `${m.names[0]} até o chão: ${F.meters(m.height)}`;
       case 'shadow':
@@ -459,6 +447,20 @@ export function createInspector(container, store, viewport) {
     }
   }
 
+  const TYPE_LABEL = {
+    ruler: 'trena',
+    angle: 'transferidor',
+    segment: 'segmento',
+    distance: 'distância',
+    projection: 'projeção',
+    shadow: 'raio de sol',
+    sight: 'visada',
+    perpendicular: 'perpendicular',
+    parallel: 'paralela',
+    triangle: 'triângulo',
+    plane: 'plano vertical',
+  };
+
   function constructionsCard() {
     const list = store.state.constructions;
     if (!list.length) return null;
@@ -472,7 +474,7 @@ export function createInspector(container, store, viewport) {
       value.textContent = constructionResume(c);
       return el('div', { class: 'item' }, [
         el('div', { class: 'item-head' }, [
-          el('span', { class: 'item-type', text: c.type }),
+          el('span', { class: 'item-type', text: TYPE_LABEL[c.type] || c.type }),
           el('button', {
             class: 'icon',
             title: 'Remover',
@@ -693,8 +695,8 @@ export function createInspector(container, store, viewport) {
     challengeAnswer = '';
     challengeResult = null;
     revealed = false;
-    const { refs, focus } = def.setup(store, { challenge: mode === 'desafio' });
-    store.setExperiment({ id, mode, refs });
+    const { focus } = def.setup(store, { challenge: mode === 'desafio' });
+    store.setExperiment({ id, mode });
     applyHidden();
     store.setMode(id);
     if (viewport && focus) viewport.focusOn(focus);
