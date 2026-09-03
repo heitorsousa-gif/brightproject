@@ -1,205 +1,266 @@
 /**
  * INTERFACE.
  *
- * Constrói a barra de ferramentas (esquerda), o painel de propriedades e
- * medidas (direita) e a barra de contexto (inferior). Lê o estado e dispara
- * mutações; nenhum cálculo geométrico acontece aqui.
+ * Barra superior, ferramentas à esquerda, medidas à direita e contexto embaixo.
+ * Lê o estado e dispara mutações; nenhum cálculo geométrico acontece aqui.
+ *
+ * Duas decisões sustentam a fluidez: a estrutura do painel só é reconstruída
+ * quando ela realmente muda (nova construção, nova seleção, outro experimento),
+ * e os números são atualizados no lugar por vínculos registrados no desenho.
  */
 
-import { clear, el, row, section, slider } from './dom.js';
+import { clear, disclosure, el, row, section, slider } from './dom.js';
 import * as F from '../core/format.js';
 import { TOOLS, toolById } from '../tools/index.js';
 import { EXPERIMENTS, experimentById, verifyAnswer } from '../experiments/index.js';
+import { getTheme, toggleTheme } from './theme.js';
 
 /* ------------------------------------------------------------------ */
-/* Barra de ferramentas                                                */
+/* Ferramentas (esquerda)                                              */
 /* ------------------------------------------------------------------ */
 
 export function createToolbar(container, store) {
+  const openState = new Map();
+
+  const button = (tool) =>
+    el(
+      'button',
+      {
+        class: `tool${store.state.activeTool === tool.id ? ' active' : ''}`,
+        title: tool.hint,
+        onClick: () => store.setTool(tool.id),
+      },
+      [
+        el('span', { class: 'tool-icon', text: tool.icon }),
+        el('span', { class: 'tool-label', text: tool.label }),
+      ],
+    );
+
   function render() {
     clear(container);
     container.appendChild(
-      el('div', { class: 'panel-head' }, [el('h2', { text: 'Ferramentas' })]),
+      el('div', { class: 'tool-grid' }, TOOLS.filter((t) => t.primary).map(button)),
     );
-    const list = el('div', { class: 'tool-list' });
-    for (const tool of TOOLS) {
-      const active = store.state.activeTool === tool.id;
-      list.appendChild(
-        el(
-          'button',
-          {
-            class: `tool-button${active ? ' active' : ''}`,
-            title: tool.hint,
-            onClick: () => store.setTool(tool.id),
-          },
-          [
-            el('span', { class: 'tool-icon', text: tool.icon }),
-            el('span', { class: 'tool-label', text: tool.label }),
-          ],
-        ),
-      );
-    }
-    container.appendChild(list);
-
     container.appendChild(
-      el('div', { class: 'tool-actions' }, [
-        el('button', {
-          class: 'ghost',
-          text: 'Limpar construções',
-          onClick: () => store.clearConstructions(),
-        }),
-        el('button', {
-          class: 'ghost',
-          text: 'Limpar tudo',
-          onClick: () => store.clearAll(),
-        }),
-      ]),
+      disclosure(
+        'mais-ferramentas',
+        'Mais ferramentas',
+        el('div', { class: 'tool-grid' }, TOOLS.filter((t) => !t.primary).map(button)),
+        { openState },
+      ),
+    );
+    container.appendChild(
+      el('button', {
+        class: 'ghost block',
+        text: 'Limpar construções',
+        onClick: () => store.clearAll(),
+      }),
     );
   }
 
-  store.on('change', render);
-  render();
-  return { render };
-}
-
-/* ------------------------------------------------------------------ */
-/* Barra de contexto inferior                                          */
-/* ------------------------------------------------------------------ */
-
-export function createStatusBar(container, store) {
-  let hovered = null;
-
-  function render() {
-    const tool = toolById(store.state.activeTool);
-    const picked = store.state.selection.length;
-    const step =
-      tool.picks && tool.stepHint
-        ? tool.stepHint(Math.min(picked, tool.picks - 1))
-        : tool.hint;
-
-    clear(container);
-    container.appendChild(
-      el('div', { class: 'status-left' }, [
-        el('span', { class: 'status-tool', text: `${tool.icon} ${tool.label}` }),
-        el('span', { class: 'status-step', text: step }),
-        tool.picks
-          ? el('span', { class: 'status-progress', text: `${picked}/${tool.picks}` })
-          : null,
-      ]),
-    );
-
-    const names = store.state.selection
-      .map((id) => store.getPoint(id))
-      .filter(Boolean)
-      .map((p) => p.name);
-
-    container.appendChild(
-      el('div', { class: 'status-right' }, [
-        hovered ? el('span', { text: `${hovered.name} ${F.coords(hovered.pos)}` }) : null,
-        names.length ? el('span', { text: `Seleção: ${names.join(' → ')}` }) : null,
-        el('span', {
-          class: 'status-hint',
-          text: 'Girar: arrastar · Zoom: roda · Pan: botão direito · Shift+arrastar ponto: altura',
-        }),
-      ]),
-    );
-  }
-
-  store.on('change', render);
-  store.on('hover', (point) => {
-    hovered = point;
-    render();
+  // Só a troca de ferramenta muda esta barra.
+  store.on('change', (p) => {
+    if (p.reason === 'tool' || p.reason === 'mode') render();
   });
   render();
   return { render };
 }
 
 /* ------------------------------------------------------------------ */
-/* Painel direito: seleção, experimento, objetos, construções          */
+/* Contexto (rodapé)                                                   */
+/* ------------------------------------------------------------------ */
+
+export function createStatusBar(container, store) {
+  const step = el('span', { class: 'status-step' });
+  const toolName = el('span', { class: 'status-tool' });
+  const detail = el('span', { class: 'status-detail' });
+
+  container.appendChild(el('div', { class: 'status-left' }, [toolName, step]));
+  container.appendChild(
+    el('div', { class: 'status-right' }, [
+      detail,
+      el('span', { class: 'status-hint', text: 'Girar: arrastar · Zoom: roda · Mover cena: botão direito' }),
+    ]),
+  );
+
+  let hovered = null;
+
+  function update() {
+    const tool = toolById(store.state.activeTool);
+    const picked = store.state.selection.length;
+    toolName.textContent = `${tool.icon} ${tool.label}`;
+    step.textContent =
+      tool.picks && tool.stepHint
+        ? `${tool.stepHint(Math.min(picked, tool.picks - 1))} (${picked}/${tool.picks})`
+        : tool.hint;
+    const names = store.state.selection
+      .map((id) => store.getPoint(id))
+      .filter(Boolean)
+      .map((p) => p.name);
+    detail.textContent = hovered
+      ? `${hovered.name} ${F.coords(hovered.pos)}`
+      : names.length
+        ? `Selecionado: ${names.join(' → ')}`
+        : '';
+  }
+
+  store.on('change', update);
+  store.on('hover', (point) => {
+    hovered = point;
+    update();
+  });
+  update();
+  return { update };
+}
+
+/* ------------------------------------------------------------------ */
+/* Medidas e propriedades (direita)                                    */
 /* ------------------------------------------------------------------ */
 
 export function createInspector(container, store, viewport) {
+  const openState = new Map();
+  let bindings = [];
+  let structureKey = null;
+  let interacting = false;
+
   let challengeAnswer = '';
   let challengeResult = null;
   let revealed = false;
 
-  function experimentSection() {
+  // Enquanto o usuário mexe em um controle, nada o sobrescreve.
+  container.addEventListener('pointerdown', () => {
+    interacting = true;
+  });
+  window.addEventListener('pointerup', () => {
+    interacting = false;
+  });
+
+  const bind = (node, getter, kind = 'text') => bindings.push({ node, getter, kind });
+
+  function updateValues() {
+    for (const b of bindings) {
+      if (b.kind === 'text') {
+        const value = b.getter();
+        if (b.node.textContent !== value) b.node.textContent = value;
+        continue;
+      }
+      if (interacting && document.activeElement === b.node) continue;
+      const value = b.getter();
+      const next = b.kind === 'number' ? Number(value.toFixed(2)) : value;
+      if (Number(b.node.value) !== Number(next)) b.node.value = next;
+    }
+  }
+
+  /* --------------------------- experimento --------------------------- */
+
+  function experimentCard() {
     const exp = store.state.experiment;
-    if (!exp) return null;
-    const def = experimentById(exp.id);
-    const data = def.compute(store, exp.refs);
-    if (!data) return section('Experimento', [el('p', { class: 'muted', text: 'Cena incompleta.' })]);
-
-    const challenge = exp.mode === 'desafio';
-    const showSecret = !challenge || revealed;
-
-    const rows = data.rows
-      .filter((r) => showSecret || !r.secret)
-      .map((r) => row(r.label, r.value, r.secret ? 'secret' : ''));
-
-    if (challenge && !revealed) {
-      rows.push(row(`${def.target.key} (procurado)`, '?', 'unknown'));
+    if (!exp) {
+      return section('Modo livre', [
+        el('p', {
+          class: 'help',
+          text: 'Crie pontos na cena e use as ferramentas para medir distâncias, ângulos e sombras. Escolha um experimento na barra de cima para estudar um caso pronto.',
+        }),
+      ]);
     }
 
-    const formulaBlock = el('div', { class: 'formula' }, [
-      el('div', { class: 'formula-text', text: data.formula.text }),
-      el('div', { class: 'formula-detail', text: data.formula.detail }),
-      el('div', {
-        class: 'formula-result',
-        text: `= ${F.num(data.computed)} ${data.unit}`,
+    const def = experimentById(exp.id);
+    const data = def.compute(store, exp.refs);
+    if (!data) return section(def.title, [el('p', { class: 'help', text: 'Cena incompleta.' })]);
+
+    const challenge = exp.mode === 'desafio';
+    const showSecret = () => !challenge || revealed;
+    const live = () => def.compute(store, exp.refs);
+
+    const visible = data.rows.filter((r) => !r.secret);
+    const secret = data.rows.filter((r) => r.secret);
+
+    const mainRows = visible
+      .slice(0, 3)
+      .map((r, i) =>
+        row(r.label, () => live().rows.filter((x) => !x.secret)[i]?.value ?? '—', { bind }),
+      );
+
+    const extraRows = visible
+      .slice(3)
+      .map((r, i) =>
+        row(r.label, () => live().rows.filter((x) => !x.secret)[i + 3]?.value ?? '—', { bind }),
+      );
+
+    const secretRows = secret.map((r, i) =>
+      row(r.label, () => (showSecret() ? live().rows.filter((x) => x.secret)[i]?.value : '?'), {
+        cls: 'secret',
+        bind,
       }),
+    );
+
+    const formula = el('div', { class: 'formula' }, [
+      el('div', { class: 'formula-text', text: data.formula.text }),
+      (() => {
+        const n = el('div', { class: 'formula-detail' });
+        bind(n, () => live().formula.detail);
+        n.textContent = data.formula.detail;
+        return n;
+      })(),
+      (() => {
+        const n = el('div', { class: 'formula-result' });
+        bind(n, () => `= ${F.num(live().computed)} ${data.unit}`);
+        n.textContent = `= ${F.num(data.computed)} ${data.unit}`;
+        return n;
+      })(),
     ]);
 
     const children = [
-      el('p', { class: 'experiment-statement', text: def.statement }),
-      el('div', { class: 'mode-switch' }, [
+      el('p', { class: 'help', text: def.statement }),
+      el('div', { class: 'switch' }, [
         el('button', {
-          class: `chip${exp.mode === 'verificacao' ? ' active' : ''}`,
+          class: `chip${!challenge ? ' active' : ''}`,
           text: 'Verificação',
           onClick: () => startExperiment(def.id, 'verificacao'),
         }),
         el('button', {
-          class: `chip${exp.mode === 'desafio' ? ' active' : ''}`,
+          class: `chip${challenge ? ' active' : ''}`,
           text: 'Desafio',
           onClick: () => startExperiment(def.id, 'desafio'),
         }),
       ]),
-      ...rows,
-      formulaBlock,
+      ...mainRows,
+      formula,
     ];
 
     if (challenge) {
       const input = el('input', {
         type: 'text',
-        class: 'answer-input',
-        placeholder: `Sua resposta em ${def.target.unit}`,
+        class: 'answer',
+        inputmode: 'decimal',
+        placeholder: `altura em ${def.target.unit}`,
         value: challengeAnswer,
       });
       input.addEventListener('input', () => {
         challengeAnswer = input.value;
       });
+      const verify = () => {
+        const value = F.parseNumber(challengeAnswer);
+        challengeResult = Number.isFinite(value)
+          ? verifyAnswer(value, live().trueValue)
+          : { error: 'Escreva um número, por exemplo 17,5' };
+        render();
+      };
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') verify();
+      });
 
       children.push(
         el('div', { class: 'challenge' }, [
           el('div', { class: 'challenge-question', text: `Qual é a ${def.target.key}?` }),
-          input,
+          el('div', { class: 'challenge-row' }, [
+            input,
+            el('button', { class: 'primary', text: 'Verificar', onClick: verify }),
+          ]),
           el('div', { class: 'challenge-actions' }, [
             el('button', {
-              class: 'primary',
-              text: 'Verificar',
-              onClick: () => {
-                const value = F.parseNumber(challengeAnswer);
-                if (!Number.isFinite(value)) {
-                  challengeResult = { error: 'Digite um número válido.' };
-                } else {
-                  challengeResult = verifyAnswer(value, data.trueValue);
-                }
-                render();
-              },
-            }),
-            el('button', {
               class: 'ghost',
-              text: revealed ? 'Ocultar resposta' : 'Revelar resposta',
+              text: revealed ? 'Esconder resposta' : 'Ver resposta',
               onClick: () => {
                 revealed = !revealed;
                 applyHidden();
@@ -208,321 +269,386 @@ export function createInspector(container, store, viewport) {
             }),
             el('button', {
               class: 'ghost',
-              text: 'Novo sorteio',
+              text: 'Outro problema',
               onClick: () => startExperiment(def.id, 'desafio'),
             }),
           ]),
         ]),
       );
 
-      if (challengeResult) {
-        if (challengeResult.error) {
-          children.push(el('div', { class: 'result error', text: challengeResult.error }));
-        } else {
-          children.push(
-            el('div', { class: 'result' }, [
-              row('Resposta do usuário', `${F.num(challengeResult.answer)} ${data.unit}`),
-              row('Resposta correta', `${F.num(challengeResult.trueValue)} ${data.unit}`),
-              row('Erro absoluto', `${F.num(challengeResult.absolute)} ${data.unit}`),
-              row('Erro percentual', F.percent(challengeResult.percent)),
-              row(
-                'Medida obtida da cena',
-                `${F.num(data.computed)} ${data.unit}`,
-                'muted-row',
-              ),
-            ]),
-          );
-        }
+      if (challengeResult?.error) {
+        children.push(el('div', { class: 'result error', text: challengeResult.error }));
+      } else if (challengeResult) {
+        children.push(
+          el('div', { class: 'result' }, [
+            row('Sua resposta', `${F.num(challengeResult.answer)} ${data.unit}`),
+            row('Resposta certa', `${F.num(challengeResult.trueValue)} ${data.unit}`),
+            row('Diferença', `${F.num(challengeResult.absolute)} ${data.unit}`),
+            row('Erro', F.percent(challengeResult.percent)),
+          ]),
+        );
       }
     } else {
       children.push(
         el('div', { class: 'result' }, [
-          row('Valor calculado', `${F.num(data.computed)} ${data.unit}`),
-          row('Valor verdadeiro', `${F.num(data.trueValue)} ${data.unit}`),
-          row('Diferença', `${F.num(Math.abs(data.computed - data.trueValue), 4)} ${data.unit}`),
+          row('Valor calculado', () => `${F.num(live().computed)} ${data.unit}`, { bind }),
+          row('Valor verdadeiro', () => `${F.num(live().trueValue)} ${data.unit}`, { bind }),
         ]),
+      );
+    }
+
+    if (extraRows.length || secretRows.length) {
+      children.push(
+        disclosure('mais-medidas', 'Mais medidas', [...extraRows, ...secretRows], { openState }),
       );
     }
 
     return section(def.title, children, 'experiment');
   }
 
-  function selectionSection() {
-    const ids = store.state.selection;
-    const points = ids.map((id) => store.getPoint(id)).filter(Boolean);
-    const children = [];
+  /* ------------------------------ Sol ------------------------------- */
 
-    if (!points.length) {
-      children.push(el('p', { class: 'muted', text: 'Nenhum ponto selecionado.' }));
-    }
+  function sunCard() {
+    const sun = store.state.sun;
+    return section('Sol', [
+      slider({
+        label: 'Altura do Sol no céu',
+        get: () => store.state.sun.elevation,
+        min: 5,
+        max: 85,
+        step: 0.5,
+        unit: '°',
+        bind,
+        onInput: (v) => store.setSun({ elevation: v }),
+      }),
+      slider({
+        label: 'Direção (azimute)',
+        get: () => store.state.sun.azimuth,
+        min: 0,
+        max: 360,
+        step: 1,
+        unit: '°',
+        bind,
+        onInput: (v) => store.setSun({ azimuth: v }),
+      }),
+    ]);
+  }
+
+  /* --------------------------- seleção ------------------------------ */
+
+  function selectionCard() {
+    const points = store.state.selection.map((id) => store.getPoint(id)).filter(Boolean);
+    if (!points.length) return null;
+
+    const children = [];
     for (const p of points) {
+      const id = p.id;
       children.push(
-        el('div', { class: 'selected-point' }, [
+        el('div', { class: 'point' }, [
           el('div', { class: 'point-title' }, [
             el('span', { class: `dot ${p.kind}` }),
             el('strong', { text: p.name }),
-            el('span', { class: 'muted', text: p.role || (p.kind === 'free' ? 'ponto livre' : '') }),
+            el('span', { class: 'help inline', text: p.role || 'ponto livre' }),
           ]),
-          row('X', F.meters(p.pos.x)),
-          row('Y (altura)', F.meters(p.pos.y)),
-          row('Z', F.meters(p.pos.z)),
+          row('X', () => F.meters(store.getPoint(id)?.pos.x ?? NaN), { bind }),
+          row('Altura (Y)', () => F.meters(store.getPoint(id)?.pos.y ?? NaN), { bind }),
+          row('Z', () => F.meters(store.getPoint(id)?.pos.z ?? NaN), { bind }),
         ]),
       );
     }
 
     if (points.length === 2) {
-      const [a, b] = points;
+      const [a, b] = points.map((p) => p.id);
+      const pair = () => [store.getPoint(a), store.getPoint(b)];
       children.push(
-        el('div', { class: 'quick-measure' }, [
+        el('div', { class: 'quick' }, [
           row(
-            `${a.name}${b.name} (3D)`,
-            F.meters(Math.hypot(b.pos.x - a.pos.x, b.pos.y - a.pos.y, b.pos.z - a.pos.z)),
+            'Distância',
+            () => {
+              const [x, y] = pair();
+              return x && y
+                ? F.meters(Math.hypot(y.pos.x - x.pos.x, y.pos.y - x.pos.y, y.pos.z - x.pos.z))
+                : '—';
+            },
+            { bind },
           ),
-          row('Horizontal', F.meters(Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z))),
-          row('Desnível', F.meters(b.pos.y - a.pos.y)),
+          row(
+            'No chão',
+            () => {
+              const [x, y] = pair();
+              return x && y ? F.meters(Math.hypot(y.pos.x - x.pos.x, y.pos.z - x.pos.z)) : '—';
+            },
+            { bind },
+          ),
+          row(
+            'Desnível',
+            () => {
+              const [x, y] = pair();
+              return x && y ? F.meters(y.pos.y - x.pos.y) : '—';
+            },
+            { bind },
+          ),
         ]),
       );
     }
 
-    return section('Seleção', children);
+    return section('Ponto selecionado', children);
   }
 
-  function constructionsSection() {
-    const list = store.state.constructions;
-    if (!list.length) {
-      return section('Construções', [
-        el('p', { class: 'muted', text: 'Use as ferramentas à esquerda para construir.' }),
-      ]);
+  /* ------------------------- construções ---------------------------- */
+
+  function constructionResume(c) {
+    const m = c.measure;
+    if (!m) return '—';
+    switch (c.type) {
+      case 'segment':
+        return `${m.names.join('')} = ${F.meters(m.distance3D)}`;
+      case 'distance':
+        return `3D ${F.meters(m.distance3D)} · chão ${F.meters(m.horizontal)} · Δy ${F.meters(m.vertical)}`;
+      case 'angle':
+        return `${m.names.join('')} = ${F.degrees(m.angleDeg)}`;
+      case 'projection':
+        return `${m.names[0]} até o chão: ${F.meters(m.height)}`;
+      case 'shadow':
+        return `sombra ${F.meters(m.shadowLength)} · Sol a ${F.degrees(m.elevationDeg)}`;
+      case 'sight':
+        return `θ ${F.degrees(m.elevationDeg)} · distância ${F.meters(m.horizontal)}`;
+      case 'perpendicular':
+        return `distância ${F.meters(m.distance)}`;
+      case 'parallel':
+        return `paralela a ${m.names[1]}${m.names[2]}`;
+      case 'triangle':
+        return `área ${F.squareMeters(m.area)} · ângulos ${F.degrees(m.angles.A, 1)} / ${F.degrees(
+          m.angles.B,
+          1,
+        )} / ${F.degrees(m.angles.C, 1)}`;
+      case 'plane':
+        return `largura ${F.meters(m.width)}`;
+      default:
+        return '—';
     }
-    const children = list.map((c) => {
-      const m = c.measure;
-      let resume = '—';
-      if (m) {
-        if (c.type === 'segment') resume = `${m.names.join('')} = ${F.meters(m.distance3D)}`;
-        else if (c.type === 'distance') {
-          resume = `3D ${F.meters(m.distance3D)} · h ${F.meters(m.horizontal)} · Δy ${F.meters(m.vertical)}`;
-        } else if (c.type === 'angle') resume = `${m.names.join('')} = ${F.degrees(m.angleDeg)}`;
-        else if (c.type === 'projection') resume = `${m.names[0]} → chão: ${F.meters(m.height)}`;
-        else if (c.type === 'shadow') {
-          resume = `sombra ${F.meters(m.shadowLength)} · θ ${F.degrees(m.elevationDeg)}`;
-        } else if (c.type === 'sight') {
-          resume = `θ ${F.degrees(m.elevationDeg)} · d ${F.meters(m.horizontal)}`;
-        } else if (c.type === 'perpendicular') resume = `d = ${F.meters(m.distance)}`;
-        else if (c.type === 'parallel') resume = `∥ ${m.names[1]}${m.names[2]}`;
-        else if (c.type === 'triangle') {
-          resume = `área ${F.squareMeters(m.area)} · ∠ ${F.degrees(m.angles.A, 1)}/${F.degrees(
-            m.angles.B,
-            1,
-          )}/${F.degrees(m.angles.C, 1)}`;
-        } else if (c.type === 'plane') resume = `largura ${F.meters(m.width)}`;
-      }
-      return el('div', { class: 'construction' }, [
-        el('div', { class: 'construction-head' }, [
-          el('span', { class: 'construction-type', text: c.type }),
+  }
+
+  function constructionsCard() {
+    const list = store.state.constructions;
+    if (!list.length) return null;
+    const items = list.map((c) => {
+      const id = c.id;
+      const value = el('div', { class: 'item-value' });
+      bind(value, () => {
+        const cur = store.state.constructions.find((x) => x.id === id);
+        return cur ? constructionResume(cur) : '—';
+      });
+      value.textContent = constructionResume(c);
+      return el('div', { class: 'item' }, [
+        el('div', { class: 'item-head' }, [
+          el('span', { class: 'item-type', text: c.type }),
           el('button', {
-            class: 'icon-button',
+            class: 'icon',
             title: 'Remover',
             text: '✕',
-            onClick: () => store.removeConstruction(c.id),
+            onClick: () => store.removeConstruction(id),
           }),
         ]),
-        el('div', { class: 'construction-body', text: resume }),
+        value,
       ]);
     });
-    return section('Construções', children);
+    return disclosure('construcoes', `Minhas medidas (${list.length})`, items, {
+      openState,
+      defaultOpen: true,
+    });
   }
 
-  function objectsSection() {
-    const { building: b, pyramid: p, observer: o } = store.state.objects;
-    const hidden = store.state.hiddenValues;
-    const isHidden = (key) => hidden.has(key) && !revealed;
+  /* ---------------------------- objetos ----------------------------- */
+
+  function objectsCard() {
+    const hidden = (key) => store.state.hiddenValues.has(key) && !revealed;
+    const o = store.state.objects;
 
     const buildingControls = [
       slider({
+        label: 'Altura',
+        get: () => store.state.objects.building.height,
+        min: 3,
+        max: 60,
+        step: 0.5,
+        unit: 'm',
+        disabled: hidden('building.height'),
+        bind,
+        onInput: (v) => store.setObjectParam('building', 'height', v),
+      }),
+      slider({
         label: 'Largura',
-        value: b.width,
-        min: 1,
+        get: () => store.state.objects.building.width,
+        min: 2,
         max: 40,
         step: 0.5,
         unit: 'm',
+        bind,
         onInput: (v) => store.setObjectParam('building', 'width', v),
       }),
       slider({
         label: 'Profundidade',
-        value: b.depth,
-        min: 1,
+        get: () => store.state.objects.building.depth,
+        min: 2,
         max: 40,
         step: 0.5,
         unit: 'm',
+        bind,
         onInput: (v) => store.setObjectParam('building', 'depth', v),
       }),
       slider({
-        label: 'Altura',
-        value: b.height,
-        min: 1,
-        max: 60,
-        step: 0.5,
-        unit: 'm',
-        disabled: isHidden('building.height'),
-        onInput: (v) => store.setObjectParam('building', 'height', v),
-      }),
-      slider({
-        label: 'Rotação',
-        value: b.rotation,
+        label: 'Giro',
+        get: () => store.state.objects.building.rotation,
         min: 0,
         max: 360,
         step: 1,
         unit: '°',
+        bind,
         onInput: (v) => store.setObjectParam('building', 'rotation', v),
-      }),
-      slider({
-        label: 'Posição X',
-        value: b.position.x,
-        min: -60,
-        max: 60,
-        step: 0.5,
-        unit: 'm',
-        onInput: (v) => store.moveObject('building', { x: v }),
-      }),
-      slider({
-        label: 'Posição Z',
-        value: b.position.z,
-        min: -60,
-        max: 60,
-        step: 0.5,
-        unit: 'm',
-        onInput: (v) => store.moveObject('building', { z: v }),
       }),
     ];
 
     const pyramidControls = [
       slider({
-        label: 'Lado da base',
-        value: p.base,
-        min: 1,
-        max: 50,
-        step: 0.5,
-        unit: 'm',
-        onInput: (v) => store.setObjectParam('pyramid', 'base', v),
-      }),
-      slider({
         label: 'Altura',
-        value: p.height,
-        min: 1,
+        get: () => store.state.objects.pyramid.height,
+        min: 2,
         max: 50,
         step: 0.5,
         unit: 'm',
-        disabled: isHidden('pyramid.height'),
+        disabled: hidden('pyramid.height'),
+        bind,
         onInput: (v) => store.setObjectParam('pyramid', 'height', v),
       }),
       slider({
-        label: 'Rotação',
-        value: p.rotation,
+        label: 'Lado da base',
+        get: () => store.state.objects.pyramid.base,
+        min: 2,
+        max: 50,
+        step: 0.5,
+        unit: 'm',
+        bind,
+        onInput: (v) => store.setObjectParam('pyramid', 'base', v),
+      }),
+      slider({
+        label: 'Giro',
+        get: () => store.state.objects.pyramid.rotation,
         min: 0,
         max: 360,
         step: 1,
         unit: '°',
+        bind,
         onInput: (v) => store.setObjectParam('pyramid', 'rotation', v),
-      }),
-      slider({
-        label: 'Posição X',
-        value: p.position.x,
-        min: -60,
-        max: 60,
-        step: 0.5,
-        unit: 'm',
-        onInput: (v) => store.moveObject('pyramid', { x: v }),
-      }),
-      slider({
-        label: 'Posição Z',
-        value: p.position.z,
-        min: -60,
-        max: 60,
-        step: 0.5,
-        unit: 'm',
-        onInput: (v) => store.moveObject('pyramid', { z: v }),
       }),
     ];
 
     const observerControls = [
       slider({
-        label: 'Posição X',
-        value: o.position.x,
+        label: 'Distância X',
+        get: () => store.state.objects.observer.position.x,
         min: -80,
         max: 80,
         step: 0.5,
         unit: 'm',
+        bind,
         onInput: (v) => store.moveObject('observer', { x: v }),
       }),
       slider({
-        label: 'Posição Z',
-        value: o.position.z,
+        label: 'Distância Z',
+        get: () => store.state.objects.observer.position.z,
         min: -80,
         max: 80,
         step: 0.5,
         unit: 'm',
+        bind,
         onInput: (v) => store.moveObject('observer', { z: v }),
       }),
       slider({
-        label: 'Altura do olho',
-        value: o.eyeHeight,
+        label: 'Altura dos olhos',
+        get: () => store.state.objects.observer.eyeHeight,
         min: 0.5,
         max: 2.5,
         step: 0.05,
         unit: 'm',
+        bind,
         onInput: (v) => store.setObjectParam('observer', 'eyeHeight', v),
       }),
     ];
 
-    const sun = store.state.sun;
-    const sunControls = [
-      slider({
-        label: 'Elevação solar',
-        value: sun.elevation,
-        min: 1,
-        max: 89,
-        step: 0.5,
-        unit: '°',
-        onInput: (v) => store.setSun({ elevation: v }),
+    const metrics = () => [
+      row('Prédio · volume', () => F.cubicMeters(store.geometry('building').metrics.volume), {
+        bind,
       }),
-      slider({
-        label: 'Azimute solar',
-        value: sun.azimuth,
-        min: 0,
-        max: 360,
-        step: 1,
-        unit: '°',
-        onInput: (v) => store.setSun({ azimuth: v }),
-      }),
-      row('Direção do Sol', vectorText(store.sunVector())),
-      row('Sombra do prédio (área)', F.squareMeters(store.shadow('building').area)),
-      row('Sombra da pirâmide (área)', F.squareMeters(store.shadow('pyramid').area)),
+      row(
+        'Prédio · área da base',
+        () => F.squareMeters(store.geometry('building').metrics['área da base']),
+        { bind },
+      ),
+      row(
+        'Pirâmide · apótema lateral',
+        () =>
+          hidden('pyramid.height')
+            ? '?'
+            : F.meters(store.geometry('pyramid').metrics['apótema lateral']),
+        { bind },
+      ),
+      row(
+        'Pirâmide · volume',
+        () => (hidden('pyramid.height') ? '?' : F.cubicMeters(store.geometry('pyramid').metrics.volume)),
+        { bind },
+      ),
     ];
 
-    return el('div', {}, [
-      section('Prédio', buildingControls, 'object'),
-      section('Pirâmide', pyramidControls, 'object'),
-      section('Observador', observerControls, 'object'),
-      section('Sol', sunControls, 'object'),
-      section('Medidas dos sólidos', [
-        ...Object.entries(store.geometry('building').metrics).map(([k, v]) =>
-          row(`Prédio · ${k}`, formatMetric(k, v, store.state.hiddenValues, revealed, 'building')),
-        ),
-        ...Object.entries(store.geometry('pyramid').metrics).map(([k, v]) =>
-          row(`Pirâmide · ${k}`, formatMetric(k, v, store.state.hiddenValues, revealed, 'pyramid')),
-        ),
-      ]),
-    ]);
+    return disclosure(
+      'objetos',
+      'Tamanhos dos objetos',
+      [
+        el('h4', { class: 'group', text: `Prédio (${o.building.label ? 'prisma' : ''})` }),
+        ...buildingControls,
+        el('h4', { class: 'group', text: 'Pirâmide' }),
+        ...pyramidControls,
+        el('h4', { class: 'group', text: 'Observador' }),
+        ...observerControls,
+        disclosure('formulas-solidos', 'Cálculos dos sólidos', metrics(), { openState }),
+      ],
+      { openState },
+    );
+  }
+
+  /* --------------------------- renderização -------------------------- */
+
+  function currentKey() {
+    const exp = store.state.experiment;
+    return [
+      store.state.mode,
+      exp ? `${exp.id}:${exp.mode}` : 'livre',
+      revealed,
+      challengeResult ? (challengeResult.error ? 'erro' : 'ok') : 'sem',
+      store.state.selection.join(','),
+      store.state.constructions.map((c) => `${c.id}${c.type}`).join(','),
+      [...store.state.hiddenValues].join(','),
+    ].join('|');
   }
 
   function render() {
+    bindings = [];
     clear(container);
-    const exp = experimentSection();
-    if (exp) container.appendChild(exp);
-    container.appendChild(selectionSection());
-    container.appendChild(constructionsSection());
-    container.appendChild(objectsSection());
+    const cards = [
+      experimentCard(),
+      sunCard(),
+      selectionCard(),
+      constructionsCard(),
+      objectsCard(),
+    ];
+    for (const card of cards) if (card) container.appendChild(card);
+    structureKey = currentKey();
   }
+
+  store.on('change', () => {
+    if (currentKey() !== structureKey) render();
+    else updateValues();
+  });
 
   function applyHidden() {
     const exp = store.state.experiment;
@@ -556,71 +682,76 @@ export function createInspector(container, store, viewport) {
     render();
   }
 
-  store.on('change', render);
   render();
-
   return { render, startExperiment, freeMode };
 }
-
-function vectorText(v) {
-  if (!v) return '—';
-  return `(${F.num(v.x, 3)}; ${F.num(v.y, 3)}; ${F.num(v.z, 3)})`;
-}
-
-function formatMetric(key, value, hiddenValues, revealed, objectId) {
-  const hiddenKey = `${objectId}.height`;
-  if (!revealed && hiddenValues.has(hiddenKey) && isHeightDependent(key)) return '?';
-  if (key.includes('°')) return F.degrees(value);
-  if (key.includes('área')) return F.squareMeters(value);
-  if (key === 'volume') return F.cubicMeters(value);
-  return F.meters(value);
-}
-
-/** Medidas que revelariam a altura escondida em um desafio. */
-const isHeightDependent = (key) =>
-  ['altura', 'volume', 'apótema lateral', 'aresta lateral', 'diagonal espacial', 'área lateral']
-    .some((k) => key.includes(k)) || key.includes('inclinação');
 
 /* ------------------------------------------------------------------ */
 /* Barra superior                                                      */
 /* ------------------------------------------------------------------ */
 
+const SHORT_TITLES = {
+  'shadow-height': 'Sombra do prédio',
+  'elevation-height': 'Ângulo de visada',
+  'pyramid-study': 'Dentro da pirâmide',
+  'pyramid-shadow': 'Sombra da pirâmide',
+};
+
 export function createTopBar(container, store, viewport, inspector) {
   function render() {
     clear(container);
+
+    container.appendChild(el('div', { class: 'brand', text: 'Geometria 3D' }));
+
     container.appendChild(
-      el('div', { class: 'brand' }, [
-        el('strong', { text: 'Laboratório de Geometria 3D' }),
-        el('span', { class: 'muted', text: 'medidas reais, calculadas a partir das coordenadas' }),
+      el('nav', { class: 'modes' }, [
+        el('button', {
+          class: `chip${store.state.mode === 'free' ? ' active' : ''}`,
+          text: 'Explorar',
+          onClick: () => inspector.freeMode(),
+        }),
+        ...EXPERIMENTS.map((e) =>
+          el('button', {
+            class: `chip${store.state.mode === e.id ? ' active' : ''}`,
+            title: e.summary,
+            text: SHORT_TITLES[e.id] || e.title,
+            onClick: () => inspector.startExperiment(e.id, 'verificacao'),
+          }),
+        ),
       ]),
     );
 
-    const modes = el('div', { class: 'mode-list' }, [
-      el('button', {
-        class: `chip${store.state.mode === 'free' ? ' active' : ''}`,
-        text: 'Modo livre',
-        onClick: () => inspector.freeMode(),
-      }),
-      ...EXPERIMENTS.map((e) =>
-        el('button', {
-          class: `chip${store.state.mode === e.id ? ' active' : ''}`,
-          title: e.summary,
-          text: e.title,
-          onClick: () => inspector.startExperiment(e.id, 'verificacao'),
-        }),
-      ),
+    const viewMenu = el('details', { class: 'menu' }, [
+      el('summary', { class: 'chip', text: 'Vista' }),
+      el('div', { class: 'menu-body' }, [
+        el(
+          'div',
+          { class: 'menu-row' },
+          ['frente', 'lado', 'topo', 'isometrica'].map((v) =>
+            el('button', {
+              class: 'chip small',
+              text: v === 'isometrica' ? 'diagonal' : v,
+              onClick: () => viewport.setView(v),
+            }),
+          ),
+        ),
+        toggle('Mostrar medidas', true, (on) => viewport.setLabelsVisible(on)),
+        toggle('Mostrar vértices', true, (on) => viewport.setAnchorsVisible(on)),
+        toggle('Contorno da sombra', true, (on) => viewport.setGeometricShadowVisible(on)),
+      ]),
     ]);
-    container.appendChild(modes);
 
-    const views = el('div', { class: 'view-list' }, [
-      ...['frente', 'lado', 'topo', 'isometrica'].map((v) =>
-        el('button', { class: 'chip small', text: v, onClick: () => viewport.setView(v) }),
-      ),
-      toggle('Rótulos', true, (on) => viewport.setLabelsVisible(on)),
-      toggle('Vértices', true, (on) => viewport.setAnchorsVisible(on)),
-      toggle('Sombra geométrica', true, (on) => viewport.setGeometricShadowVisible(on)),
-    ]);
-    container.appendChild(views);
+    const themeButton = el('button', {
+      class: 'chip icon-chip',
+      title: 'Alternar tema claro e escuro',
+      text: getTheme() === 'claro' ? '🌙' : '☀️',
+      onClick: () => {
+        toggleTheme();
+        render();
+      },
+    });
+
+    container.appendChild(el('div', { class: 'top-actions' }, [viewMenu, themeButton]));
   }
 
   store.on('change', (payload) => {

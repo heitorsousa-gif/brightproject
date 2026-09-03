@@ -23,38 +23,69 @@ import * as F from '../core/format.js';
 import { sunPosition } from '../core/solar.js';
 import { add, normalize, scale, sub, v3 } from '../core/vec3.js';
 import { handlePointPick, toolById } from '../tools/index.js';
+import { facadeTexture, groundTexture, roofTexture, stoneTexture, sunGlowTexture } from './textures.js';
+import { getTheme, onThemeChange } from '../ui/theme.js';
 
+/* Cores das construções: iguais nos dois temas, ajustadas para contraste. */
 const COLORS = {
-  building: 0x9fb3c8,
-  pyramid: 0xd9c08a,
-  observer: 0x4fc3f7,
-  ground: 0x2a3140,
-  point: 0xffffff,
-  anchor: 0x8fd3ff,
-  derived: 0xffc46b,
-  selected: 0x00e58f,
-  segment: 0x63e6be,
-  angle: 0xffd166,
-  distance: 0x74c0fc,
-  projection: 0xffa8a8,
-  shadow: 0x1b2130,
-  ray: 0xffe066,
-  triangle: 0xb197fc,
-  plane: 0x7bdff2,
+  observer: 0x2f9ed8,
+  point: 0x1f2733,
+  anchor: 0x2f7fb8,
+  derived: 0xd98324,
+  selected: 0x0e9f6e,
+  segment: 0x0f9d76,
+  angle: 0xd98324,
+  distance: 0x2f7fb8,
+  projection: 0xd6455d,
+  ray: 0xe8a020,
+  triangle: 0x7a5af5,
+  plane: 0x2aa8b8,
   helper: 0x8a94a6,
+};
+
+/* Céu, terreno e grade mudam com o tema da interface. */
+const SCENE_THEMES = {
+  claro: {
+    sky: 0xdfe7f0,
+    fog: 0xdfe7f0,
+    ground: 0xd9dfd9,
+    gridFine: 0xc3c8d0,
+    gridCoarse: 0x98a1b0,
+    shadow: 0x2b3346,
+    shadowOpacity: 0.26,
+    hemiSky: 0xf2f6ff,
+    hemiGround: 0xc4c9c2,
+    ambient: 0.55,
+    pointLight: 0xffffff,
+  },
+  escuro: {
+    sky: 0x11151f,
+    fog: 0x11151f,
+    ground: 0x242c3a,
+    gridFine: 0x3a4358,
+    gridCoarse: 0x55617d,
+    shadow: 0x080c14,
+    shadowOpacity: 0.45,
+    hemiSky: 0x9bb8ff,
+    hemiGround: 0x2a2f3a,
+    ambient: 0.28,
+    pointLight: 0xffffff,
+  },
 };
 
 export function createViewport(container, store) {
   /* ---------------- infraestrutura ---------------- */
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
+  let palette = SCENE_THEMES[getTheme()] || SCENE_THEMES.claro;
+
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x11151f);
-  scene.fog = new THREE.Fog(0x11151f, 160, 400);
+  scene.background = new THREE.Color(palette.sky);
+  scene.fog = new THREE.Fog(palette.fog, 180, 460);
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
   camera.position.set(42, 30, 52);
@@ -70,14 +101,17 @@ export function createViewport(container, store) {
   const overlay = createOverlay(container);
 
   /* ---------------- luzes ---------------- */
-  const hemi = new THREE.HemisphereLight(0x9bb8ff, 0x2a2f3a, 0.55);
+  const hemi = new THREE.HemisphereLight(palette.hemiSky, palette.hemiGround, 0.55);
   scene.add(hemi);
-  const ambient = new THREE.AmbientLight(0xffffff, 0.18);
+  const ambient = new THREE.AmbientLight(0xffffff, palette.ambient);
   scene.add(ambient);
 
-  const sunLight = new THREE.DirectionalLight(0xfff2cc, 2.0);
+  const sunLight = new THREE.DirectionalLight(0xfff8ec, 2.0);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(1024, 1024);
+  // O mapa de sombras só é recalculado quando a cena muda, não a cada quadro.
+  sunLight.shadow.autoUpdate = false;
+  sunLight.shadow.needsUpdate = true;
   const sc = sunLight.shadow.camera;
   sc.left = -80;
   sc.right = 80;
@@ -89,21 +123,27 @@ export function createViewport(container, store) {
   scene.add(sunLight.target);
 
   /* ---------------- chão, grade e eixos ---------------- */
+  const groundMap = groundTexture();
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(400, 400),
-    new THREE.MeshStandardMaterial({ color: COLORS.ground, roughness: 0.95, metalness: 0 }),
+    new THREE.MeshStandardMaterial({
+      color: palette.ground,
+      map: groundMap,
+      roughness: 0.98,
+      metalness: 0,
+    }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   ground.name = 'ground';
   scene.add(ground);
 
-  const gridFine = new THREE.GridHelper(200, 200, 0x3a4358, 0x2c3446);
+  const gridFine = new THREE.GridHelper(200, 200, palette.gridFine, palette.gridFine);
   gridFine.position.y = 0.005;
   gridFine.material.transparent = true;
-  gridFine.material.opacity = 0.5;
+  gridFine.material.opacity = 0.35;
   scene.add(gridFine);
-  const gridCoarse = new THREE.GridHelper(200, 20, 0x55617d, 0x55617d);
+  const gridCoarse = new THREE.GridHelper(200, 20, palette.gridCoarse, palette.gridCoarse);
   gridCoarse.position.y = 0.008;
   gridCoarse.material.transparent = true;
   gridCoarse.material.opacity = 0.7;
@@ -126,10 +166,28 @@ export function createViewport(container, store) {
   const solids = new THREE.Group();
   scene.add(solids);
 
-  const buildingMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshStandardMaterial({ color: COLORS.building, roughness: 0.75, metalness: 0.05 }),
-  );
+  /* Prédio: fachada com pavimentos e janelas nas quatro laterais, cobertura
+     com caixa d'água no topo. A geometria segue sendo o prisma exato — o
+     detalhamento é todo textura, então sombras e medidas não mudam. */
+  const FLOOR_HEIGHT = 3; // metros por pavimento (módulo da textura)
+  const facade = facadeTexture();
+  const facadeX = facade.clone();
+  const facadeZ = facade.clone();
+  const roof = roofTexture();
+
+  const wallMaterial = (map) =>
+    new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.82, metalness: 0.04 });
+
+  const buildingMaterials = [
+    wallMaterial(facadeX), // +X
+    wallMaterial(facadeX), // -X
+    wallMaterial(roof), // topo
+    new THREE.MeshStandardMaterial({ color: 0x8b93a1, roughness: 1 }), // base
+    wallMaterial(facadeZ), // +Z
+    wallMaterial(facadeZ), // -Z
+  ];
+
+  const buildingMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), buildingMaterials);
   buildingMesh.castShadow = true;
   buildingMesh.receiveShadow = true;
   buildingMesh.userData.objectId = 'building';
@@ -137,16 +195,19 @@ export function createViewport(container, store) {
 
   const buildingEdges = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
-    new THREE.LineBasicMaterial({ color: 0xe9f0ff, transparent: true, opacity: 0.5 }),
+    new THREE.LineBasicMaterial({ color: 0x3d4757, transparent: true, opacity: 0.45 }),
   );
   solids.add(buildingEdges);
 
+  /* Pirâmide: alvenaria de pedra em fiadas. */
+  const stone = stoneTexture();
   const pyramidMesh = new THREE.Mesh(
     new THREE.ConeGeometry(1, 1, 4),
     new THREE.MeshStandardMaterial({
-      color: COLORS.pyramid,
-      roughness: 0.8,
-      metalness: 0.05,
+      map: stone,
+      color: 0xffffff,
+      roughness: 0.95,
+      metalness: 0,
       flatShading: true,
     }),
   );
@@ -157,7 +218,7 @@ export function createViewport(container, store) {
 
   const pyramidEdges = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.ConeGeometry(1, 1, 4)),
-    new THREE.LineBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0.55 }),
+    new THREE.LineBasicMaterial({ color: 0x7a6a45, transparent: true, opacity: 0.5 }),
   );
   solids.add(pyramidEdges);
 
@@ -179,9 +240,19 @@ export function createViewport(container, store) {
   solids.add(observerGroup);
 
   const sunMarker = new THREE.Mesh(
-    new THREE.SphereGeometry(2.2, 24, 18),
-    new THREE.MeshBasicMaterial({ color: 0xffe08a }),
+    new THREE.SphereGeometry(2.4, 24, 18),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a8 }),
   );
+  const sunGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: sunGlowTexture(),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  sunGlow.scale.setScalar(26);
+  sunMarker.add(sunGlow);
   scene.add(sunMarker);
 
   /* ---------------- grupos dinâmicos ---------------- */
@@ -218,6 +289,12 @@ export function createViewport(container, store) {
   function updateSolids() {
     const { building: b, pyramid: p, observer: o } = store.state.objects;
 
+    const floors = Math.max(1, Math.round(b.height / FLOOR_HEIGHT));
+    facadeX.repeat.set(Math.max(1, Math.round(b.depth / FLOOR_HEIGHT)), floors);
+    facadeZ.repeat.set(Math.max(1, Math.round(b.width / FLOOR_HEIGHT)), floors);
+    roof.repeat.set(Math.max(1, b.width / 12), Math.max(1, b.depth / 12));
+    stone.repeat.set(4, Math.max(1, Math.round(p.height / 4)));
+
     buildingMesh.scale.set(b.width, b.height, b.depth);
     buildingMesh.position.set(b.position.x, b.position.y + b.height / 2, b.position.z);
     buildingMesh.rotation.y = THREE.MathUtils.degToRad(b.rotation);
@@ -233,6 +310,11 @@ export function createViewport(container, store) {
     pyramidEdges.position.copy(pyramidMesh.position);
     pyramidEdges.rotation.copy(pyramidMesh.rotation);
 
+    buildingMesh.visible = !b.hidden;
+    buildingEdges.visible = !b.hidden;
+    pyramidMesh.visible = !p.hidden;
+    pyramidEdges.visible = !p.hidden;
+
     observerGroup.position.set(o.position.x, o.position.y, o.position.z);
 
     const sun = store.state.sun;
@@ -246,22 +328,33 @@ export function createViewport(container, store) {
     hemi.intensity = sun.elevation > 0 ? 0.45 : 0.15;
   }
 
+  /* Os marcadores de ponto são reaproveitados de um pool: durante o arrasto de
+     um deslizante nada é criado nem descartado, o que mantém a cena fluida. */
+  const pointPool = [];
+
   function updatePoints() {
-    disposeGroup(pointsGroup);
     const selection = store.state.selection;
+    let i = 0;
     for (const p of store.allPoints()) {
       if (!showAnchors && p.kind === 'anchor' && p.owner !== 'observer') continue;
       const selected = selection.includes(p.id);
-      const mesh = new THREE.Mesh(
-        pointGeometry,
-        selected ? pointMaterials.selected : pointMaterials[p.kind] || pointMaterials.free,
-      );
+      let mesh = pointPool[i];
+      if (!mesh) {
+        mesh = new THREE.Mesh(pointGeometry, pointMaterials.free);
+        mesh.renderOrder = 4;
+        pointPool[i] = mesh;
+        pointsGroup.add(mesh);
+      }
+      mesh.visible = true;
+      mesh.material = selected
+        ? pointMaterials.selected
+        : pointMaterials[p.kind] || pointMaterials.free;
       mesh.position.set(p.pos.x, p.pos.y, p.pos.z);
       mesh.scale.setScalar(selected ? 1.5 : p.kind === 'anchor' ? 0.75 : 1);
       mesh.userData.pointId = p.id;
-      mesh.renderOrder = 4;
-      pointsGroup.add(mesh);
+      i++;
     }
+    for (let j = i; j < pointPool.length; j++) pointPool[j].visible = false;
   }
 
   function pushLabel(list, pos, text, cls, offset) {
@@ -488,11 +581,11 @@ export function createViewport(container, store) {
     if (!showGeometricShadow) return;
     for (const [id, sh] of Object.entries(store.state.runtime.shadows)) {
       if (sh.polygon.length < 3) continue;
-      const fill = makeGroundPolygon(sh.polygon, COLORS.shadow, 0.45, 0.015);
+      const fill = makeGroundPolygon(sh.polygon, palette.shadow, palette.shadowOpacity, 0.015);
       if (fill) shadowsGroup.add(fill);
       const outline = makeLoop(
         sh.polygon.map((p) => v3(p.x, 0.03, p.z)),
-        lineMaterial(0x5c6b8a, { opacity: 0.9 }),
+        lineMaterial(palette.gridCoarse, { opacity: 0.9, onTop: false }),
       );
       if (outline) shadowsGroup.add(outline);
     }
@@ -500,11 +593,24 @@ export function createViewport(container, store) {
 
   const midOf = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
 
-  function refresh() {
+  /* Uma única reconstrução por quadro: eventos de arrasto e de deslizantes
+     chegam mais rápido que o vídeo, então marcamos "sujo" e redesenhamos no
+     próximo quadro em vez de reconstruir a cena a cada evento. */
+  let dirty = true;
+  let needsRender = true;
+  const refresh = () => {
+    dirty = true;
+    needsRender = true;
+  };
+
+  function applyRefresh() {
+    dirty = false;
     updateSolids();
     updatePoints();
     updateShadows();
     updateConstructions();
+    sunLight.shadow.needsUpdate = true;
+    needsRender = true;
   }
 
   /* ---------------- interação ---------------- */
@@ -523,11 +629,12 @@ export function createViewport(container, store) {
 
   function pickPoint() {
     const hits = raycaster.intersectObjects(pointsGroup.children, false);
-    return hits.length ? hits[0].object.userData.pointId : null;
+    const hit = hits.find((h) => h.object.visible);
+    return hit ? hit.object.userData.pointId : null;
   }
 
   function pickSurface() {
-    const targets = [ground, buildingMesh, pyramidMesh];
+    const targets = [ground, buildingMesh, pyramidMesh].filter((m) => m.visible);
     const hits = raycaster.intersectObjects(targets, true);
     if (!hits.length) return null;
     const h = hits[0];
@@ -627,26 +734,49 @@ export function createViewport(container, store) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    needsRender = true;
   }
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
   resize();
 
+  /* Desenha só quando algo mudou (estado, câmera ou tamanho da janela): em
+     repouso a cena não consome quadro nenhum. */
   function animate() {
-    controls.update();
-    overlay.set(showLabels ? labels : labels.filter((l) => l.cls === 'axis-label'));
-    overlay.update(camera, container.clientWidth, container.clientHeight);
-    renderer.render(scene, camera);
+    if (dirty) applyRefresh();
+    const cameraMoved = controls.update();
+    if (cameraMoved || needsRender) {
+      needsRender = false;
+      overlay.set(showLabels ? labels : labels.filter((l) => l.cls === 'axis-label'));
+      overlay.update(camera, container.clientWidth, container.clientHeight);
+      renderer.render(scene, camera);
+    }
     requestAnimationFrame(animate);
   }
   animate();
 
   store.on('change', refresh);
-  refresh();
+  applyRefresh();
+
+  /* Troca de tema: céu, terreno, grade e sombras acompanham a interface. */
+  function setTheme(theme) {
+    palette = SCENE_THEMES[theme] || SCENE_THEMES.claro;
+    scene.background = new THREE.Color(palette.sky);
+    scene.fog.color = new THREE.Color(palette.fog);
+    ground.material.color = new THREE.Color(palette.ground);
+    hemi.color = new THREE.Color(palette.hemiSky);
+    hemi.groundColor = new THREE.Color(palette.hemiGround);
+    ambient.intensity = palette.ambient;
+    gridFine.material.color = new THREE.Color(palette.gridFine);
+    gridCoarse.material.color = new THREE.Color(palette.gridCoarse);
+    refresh();
+  }
+  onThemeChange(setTheme);
 
   /* ---------------- API ---------------- */
   return {
     refresh,
+    setTheme,
     setLabelsVisible(value) {
       showLabels = value;
       refresh();

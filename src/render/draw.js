@@ -10,17 +10,22 @@ import { angleBetween } from '../core/vec3.js';
 
 export const toVector3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
-export function lineMaterial(color, { dashed = false, width = 1, opacity = 1 } = {}) {
+/**
+ * Materiais das construções. `depthTest: false` mantém segmentos, arcos e raios
+ * visíveis mesmo quando passam por dentro de um sólido — é o que permite ver a
+ * seção da pirâmide e o raio solar atravessando o prédio.
+ */
+export function lineMaterial(color, { dashed = false, width = 1, opacity = 1, onTop = true } = {}) {
+  const common = {
+    color,
+    transparent: opacity < 1,
+    opacity,
+    depthTest: !onTop,
+    depthWrite: !onTop,
+  };
   return dashed
-    ? new THREE.LineDashedMaterial({
-        color,
-        dashSize: 0.6,
-        gapSize: 0.35,
-        transparent: opacity < 1,
-        opacity,
-        depthTest: true,
-      })
-    : new THREE.LineBasicMaterial({ color, linewidth: width, transparent: opacity < 1, opacity });
+    ? new THREE.LineDashedMaterial({ ...common, dashSize: 0.6, gapSize: 0.35 })
+    : new THREE.LineBasicMaterial({ ...common, linewidth: width });
 }
 
 /** Polilinha a partir de pontos {x,y,z}. */

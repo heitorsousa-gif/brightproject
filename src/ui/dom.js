@@ -24,50 +24,83 @@ export function clear(node) {
   return node;
 }
 
-/** Linha "rótulo → valor" usada nos painéis de medidas. */
-export const row = (label, value, cls = '') =>
-  el('div', { class: `row ${cls}` }, [
+/**
+ * Linha "rótulo → valor".
+ * Com `bind`, o valor é atualizado no lugar, sem recriar o elemento — é o que
+ * mantém a interface fluida enquanto um deslizante está sendo arrastado.
+ */
+export function row(label, value, { cls = '', bind } = {}) {
+  const valueNode = el('span', { class: 'row-value' });
+  if (typeof value === 'function' && bind) {
+    bind(valueNode, value);
+    valueNode.textContent = value();
+  } else {
+    valueNode.textContent = typeof value === 'function' ? value() : value;
+  }
+  return el('div', { class: `row ${cls}` }, [
     el('span', { class: 'row-label', text: label }),
-    el('span', { class: 'row-value', text: value }),
+    valueNode,
   ]);
+}
 
 /** Bloco de seção com título. */
 export const section = (title, children, cls = '') =>
-  el('section', { class: `panel-section ${cls}` }, [
-    el('h3', { class: 'section-title', text: title }),
+  el('section', { class: `card ${cls}` }, [
+    title ? el('h3', { class: 'card-title', text: title }) : null,
     ...[].concat(children).filter(Boolean),
   ]);
 
 /**
- * Controle numérico com deslizante e caixa de texto sincronizados.
+ * Bloco recolhível. O estado aberto/fechado sobrevive às reconstruções da
+ * interface através do mapa `openState`.
  */
-export function slider({ label, value, min, max, step, unit = '', disabled = false, onInput }) {
-  const range = el('input', {
-    type: 'range',
-    min,
-    max,
-    step,
-    value,
-    class: 'slider',
-    disabled,
-  });
-  const number = el('input', {
-    type: 'number',
-    min,
-    max,
-    step,
-    value: Number(value.toFixed(2)),
-    class: 'number',
-    disabled,
-  });
+export function disclosure(id, title, children, { openState, defaultOpen = false } = {}) {
+  const open = openState ? openState.get(id) ?? defaultOpen : defaultOpen;
+  const node = el('details', { class: 'card disclosure', open: open || undefined }, [
+    el('summary', { class: 'card-title', text: title }),
+    el('div', { class: 'disclosure-body' }, [].concat(children).filter(Boolean)),
+  ]);
+  if (openState) {
+    node.addEventListener('toggle', () => openState.set(id, node.open));
+  }
+  return node;
+}
+
+/**
+ * Controle numérico: deslizante + caixa de texto sincronizados.
+ * `get` fornece o valor atual para as atualizações em tempo real; enquanto o
+ * usuário está mexendo no controle, ele não é sobrescrito.
+ */
+export function slider({
+  label,
+  get,
+  min,
+  max,
+  step,
+  unit = '',
+  disabled = false,
+  onInput,
+  bind,
+}) {
+  const value = get();
+  const range = el('input', { type: 'range', min, max, step, class: 'slider', disabled });
+  const number = el('input', { type: 'number', min, max, step, class: 'number', disabled });
+  range.value = value;
+  number.value = Number(value.toFixed(2));
+
   const apply = (v) => {
     const clamped = Math.min(max, Math.max(min, v));
-    range.value = clamped;
-    number.value = Number(clamped.toFixed(2));
+    if (document.activeElement !== range) range.value = clamped;
+    if (document.activeElement !== number) number.value = Number(clamped.toFixed(2));
     onInput(clamped);
   };
   range.addEventListener('input', () => apply(Number(range.value)));
   number.addEventListener('change', () => apply(Number(number.value)));
+
+  if (bind) {
+    bind(range, get, 'value');
+    bind(number, get, 'number');
+  }
 
   return el('label', { class: 'control' }, [
     el('span', { class: 'control-label' }, [

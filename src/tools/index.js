@@ -15,6 +15,7 @@
 export const TOOLS = [
   {
     id: 'select',
+    primary: true,
     label: 'Selecionar',
     icon: '⬚',
     picks: 0,
@@ -22,6 +23,7 @@ export const TOOLS = [
   },
   {
     id: 'point',
+    primary: true,
     label: 'Ponto',
     icon: '•',
     picks: 0,
@@ -39,7 +41,8 @@ export const TOOLS = [
   },
   {
     id: 'distance',
-    label: 'Distância',
+    primary: true,
+    label: 'Medir',
     icon: '↔',
     picks: 2,
     hint: 'Escolha dois pontos para medir distância 3D, horizontal e desnível.',
@@ -48,6 +51,7 @@ export const TOOLS = [
   },
   {
     id: 'angle',
+    primary: true,
     label: 'Ângulo',
     icon: '∠',
     picks: 3,
@@ -75,7 +79,8 @@ export const TOOLS = [
   },
   {
     id: 'shadow',
-    label: 'Sombra do ponto',
+    primary: true,
+    label: 'Sombra',
     icon: '☀',
     picks: 1,
     hint: 'Traça o raio solar a partir do ponto até o chão e mede a sombra.',

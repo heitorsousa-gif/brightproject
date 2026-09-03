@@ -69,9 +69,23 @@ mutação no estado → rebuild() → pontos ancorados
 - câmera orbital com rotação, zoom e pan, mais vistas frente/lado/topo/isométrica;
 - iluminação com sombras projetadas, controladas por elevação e azimute solar
   (azimute 0° = Norte, 90° = Leste, sentido horário);
-- objetos: prédio (prisma retangular), pirâmide de base quadrada, observador e Sol;
+- objetos: prédio (prisma retangular com fachada de pavimentos e janelas),
+  pirâmide de base quadrada em alvenaria de pedra, observador e Sol;
+  o detalhamento é textura procedural, então a geometria continua exata;
 - os vértices, o centro da base, o centro do topo, o ápice e os pontos médios das
   arestas são pontos selecionáveis.
+
+## Interface
+
+Pensada para estudantes a partir do 7º ano: tema claro por padrão (o botão da
+barra superior alterna para o escuro e a escolha fica salva no navegador), cinco
+ferramentas principais sempre à vista e as demais em "Mais ferramentas". No
+painel da direita ficam o experimento, o Sol e as medidas criadas; tamanhos dos
+objetos e cálculos dos sólidos ficam recolhidos até serem chamados.
+
+Duas decisões mantêm a interação fluida: o painel só é reconstruído quando sua
+estrutura muda (os números são atualizados no lugar, sem recriar controles) e a
+cena 3D redesenha no máximo uma vez por quadro, só quando algo mudou.
 
 ## Ferramentas
 

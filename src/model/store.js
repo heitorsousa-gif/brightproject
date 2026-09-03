@@ -32,6 +32,7 @@ export function createStore() {
         height: 18,
         position: { x: -12, y: 0, z: 0 },
         rotation: 0,
+        hidden: false,
       },
       pyramid: {
         id: 'pyramid',
@@ -41,6 +42,7 @@ export function createStore() {
         height: 12,
         position: { x: 14, y: 0, z: 4 },
         rotation: 0,
+        hidden: false,
       },
       observer: {
         id: 'observer',
@@ -95,8 +97,9 @@ export function createStore() {
       pyramid: pyramidGeometry(o.pyramid),
     };
 
-    // 1. Pontos ancorados nos objetos.
+    // 1. Pontos ancorados nos objetos presentes na cena.
     for (const g of Object.values(geometries)) {
+      if (o[g.id]?.hidden) continue;
       for (const a of g.anchors) {
         addRuntimePoint(points, {
           id: a.id,
@@ -226,6 +229,10 @@ export function createStore() {
     const sunVec = S.sunVector(state.sun.elevation, state.sun.azimuth);
     const shadows = {};
     for (const g of Object.values(geometries)) {
+      if (o[g.id]?.hidden) {
+        shadows[g.id] = { polygon: [], source: [], area: 0 };
+        continue;
+      }
       const { polygon, source } = S.shadowPolygon(
         g.vertices,
         state.sun.elevation,

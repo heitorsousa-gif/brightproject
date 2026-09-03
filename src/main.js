@@ -3,9 +3,12 @@
  */
 
 import { createStore } from './model/store.js';
+import { initTheme } from './ui/theme.js';
 import { createViewport } from './render/viewport.js';
 import { createInspector, createStatusBar, createToolbar, createTopBar } from './ui/panels.js';
 import { TOOLS } from './tools/index.js';
+
+initTheme(); // tema claro por padrão, alternável na barra superior
 
 const store = createStore();
 

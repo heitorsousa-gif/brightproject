@@ -21,9 +21,11 @@ const randomBetween = (min, max, step = 0.5) => {
   return Number(n.toFixed(2));
 };
 
-/** Afasta da área de estudo o objeto que não participa do experimento. */
-const park = (store, objectId) =>
-  store.moveObject(objectId, { x: objectId === 'pyramid' ? 70 : -70, z: -70 });
+/** Tira de cena o objeto que não participa do experimento. */
+const park = (store, objectId) => {
+  store.setObjectParam(objectId, 'hidden', true);
+  store.setObjectParam(objectId === 'pyramid' ? 'building' : 'pyramid', 'hidden', false);
+};
 
 /** Enquadramento proporcional ao tamanho característico da cena. */
 const frame = (size) => ({ x: 0, y: size * 0.4, z: 0, distance: Math.max(45, size * 3.2) });
@@ -186,7 +188,6 @@ const pyramidStudy = {
       'pyramid:mid0',
       'pyramid:apex',
     ]);
-    const height = store.addConstruction('segment', ['pyramid:center', 'pyramid:apex']);
     const edge = store.addConstruction('segment', ['pyramid:v0', 'pyramid:apex']);
     const faceAngle = store.addConstruction('angle', [
       'pyramid:center',
@@ -197,7 +198,6 @@ const pyramidStudy = {
       refs: {
         plane: plane.id,
         triangle: triangle.id,
-        height: height.id,
         edge: edge.id,
         faceAngle: faceAngle.id,
       },
