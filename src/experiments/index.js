@@ -3,7 +3,7 @@
  *
  * Um experimento prepara a cena e diz o que precisa ser medido. Ele não
  * desenha as medidas prontas: os valores que alimentam a fórmula saem das
- * medições que o estudante toma com a trena e o transferidor.
+ * medições que o estudante toma com a régua e o transferidor.
  *
  * Contrato:
  *   id, title, summary, statement
@@ -71,7 +71,7 @@ const shadowHeight = {
   title: 'Altura do prédio pela sombra',
   summary: 'Meça a sombra no chão e o ângulo do Sol.',
   statement:
-    'Meça com a trena a sombra, do pé do prédio até a ponta dela. Depois use o transferidor no fim da sombra, entre o chão e o topo do prédio, para achar o ângulo do Sol.',
+    'Meça com a régua a sombra, do pé do prédio até a ponta dela. Depois use o transferidor no fim da sombra, entre o chão e o topo do prédio, para achar o ângulo do Sol.',
   hidden: ['building.height'],
   target: { key: 'altura do prédio', unit: 'm' },
   needs: [
@@ -113,7 +113,7 @@ const elevationHeight = {
   title: 'Altura pelo ângulo de elevação',
   summary: 'Do observador até o topo: distância e ângulo de visada.',
   statement:
-    'Meça com a trena a distância no chão entre o observador e o prédio. Depois ponha o transferidor no observador, entre o horizonte e o topo do prédio. A altura do olho entra somada no fim.',
+    'Meça com a régua a distância no chão entre o observador e o prédio. Depois ponha o transferidor no observador, entre o horizonte e o topo do prédio. A altura do olho entra somada no fim.',
   hidden: ['building.height'],
   target: { key: 'altura do prédio', unit: 'm' },
   needs: [
@@ -165,7 +165,7 @@ const pyramidStudy = {
   title: 'Pirâmide: apótema',
   summary: 'Meça a metade da base e a altura; a apótema sai de Pitágoras.',
   statement:
-    'Meça com a trena do centro da base até o meio de uma aresta da base, e depois do centro até o ápice. A apótema lateral é a hipotenusa desse triângulo retângulo: confira medindo do meio da aresta até o ápice.',
+    'Meça com a régua do centro da base até o meio de uma aresta da base, e depois do centro até o ápice. A apótema lateral é a hipotenusa desse triângulo retângulo: confira medindo do meio da aresta até o ápice.',
   hidden: [],
   target: { key: 'apótema lateral', unit: 'm' },
   needs: [
@@ -210,7 +210,7 @@ const pyramidShadow = {
   title: 'Pirâmide: altura pela sombra',
   summary: 'A sombra do ápice serve de régua para a altura.',
   statement:
-    'Meça com a trena do centro da base até a ponta da sombra. O transferidor, na ponta da sombra, dá o ângulo do Sol entre o chão e o ápice.',
+    'Meça com a régua do centro da base até a ponta da sombra. O transferidor, na ponta da sombra, dá o ângulo do Sol entre o chão e o ápice.',
   hidden: ['pyramid.height'],
   target: { key: 'altura da pirâmide', unit: 'm' },
   needs: [

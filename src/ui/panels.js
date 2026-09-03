@@ -33,6 +33,7 @@ export function createToolbar(container, store) {
       [
         el('span', { class: 'tool-icon', text: tool.icon }),
         el('span', { class: 'tool-label', text: tool.label }),
+        tool.key ? el('kbd', { class: 'tool-key', text: tool.key.toUpperCase() }) : null,
       ],
     );
 
@@ -79,7 +80,10 @@ export function createStatusBar(container, store) {
   container.appendChild(
     el('div', { class: 'status-right' }, [
       detail,
-      el('span', { class: 'status-hint', text: 'Girar: arrastar · Zoom: roda · Mover cena: botão direito' }),
+      el('span', {
+        class: 'status-hint',
+        text: 'R régua · T transferidor · S mover cena · girar: arrastar · zoom: roda',
+      }),
     ]),
   );
 
@@ -159,7 +163,7 @@ export function createInspector(container, store, viewport) {
       return section('Modo livre', [
         el('p', {
           class: 'help',
-          text: 'Use a trena para medir distâncias e o transferidor para medir ângulos. Escolha um experimento na barra de cima para receber um problema pronto.',
+          text: 'Use a régua (R) para medir distâncias e o transferidor (T) para medir ângulos. S volta para mover a cena. Escolha um experimento na barra de cima para receber um problema pronto.',
         }),
       ]);
     }
@@ -409,8 +413,8 @@ export function createInspector(container, store, viewport) {
     switch (c.type) {
       case 'ruler':
         return hide
-          ? `trena = ? · no chão ${F.meters(m.horizontal)}`
-          : `trena = ${F.meters(m.distance3D)} · no chão ${F.meters(
+          ? `régua = ? · no chão ${F.meters(m.horizontal)}`
+          : `régua = ${F.meters(m.distance3D)} · no chão ${F.meters(
               m.horizontal,
             )} · desnível ${F.meters(m.vertical)}`;
       case 'segment':
@@ -448,7 +452,7 @@ export function createInspector(container, store, viewport) {
   }
 
   const TYPE_LABEL = {
-    ruler: 'trena',
+    ruler: 'régua',
     angle: 'transferidor',
     segment: 'segmento',
     distance: 'distância',

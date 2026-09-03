@@ -18,17 +18,32 @@ const inspector = createInspector(document.getElementById('inspector'), store, v
 createTopBar(document.getElementById('topbar'), store, viewport, inspector);
 createStatusBar(document.getElementById('statusbar'), store);
 
-/* Atalhos de teclado: número/letra inicial das ferramentas e Esc. */
+/*
+ * Atalhos de teclado.
+ * R régua, T transferidor, S mover cena; as demais ferramentas seguem nos
+ * números, na ordem da lista. Esc volta para mover a cena.
+ */
 window.addEventListener('keydown', (event) => {
   if (event.target instanceof HTMLInputElement) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+
   if (event.key === 'Escape') {
     store.setTool('select');
     return;
   }
+
+  const byKey = TOOLS.find((t) => t.key && t.key === event.key.toLowerCase());
+  if (byKey) {
+    store.setTool(byKey.id);
+    return;
+  }
+
   const index = Number(event.key);
   if (Number.isInteger(index) && index >= 1 && index <= TOOLS.length) {
     store.setTool(TOOLS[index - 1].id);
+    return;
   }
+
   if (event.key === 'Delete' || event.key === 'Backspace') {
     for (const id of [...store.state.selection]) store.removePoint(id);
   }

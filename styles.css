@@ -256,6 +256,22 @@ button {
   font-weight: 600;
 }
 
+.tool-key {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 5px;
+  background: var(--surface-2);
+}
+
+.tool.active .tool-key {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .tool-icon {
   width: 18px;
   text-align: center;

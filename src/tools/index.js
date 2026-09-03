@@ -6,6 +6,7 @@
  *
  * Contrato:
  *   id, label, icon, hint  → identificação e texto de contexto
+ *   key                    → tecla de atalho (R régua, T transferidor, S mover)
  *   picks                  → quantos pontos a ferramenta consome (0 = livre)
  *   surfaceClick           → true se um clique no chão/objeto cria um ponto
  *   ownPoints              → a ferramenta cria pontas próprias (cópias) mesmo ao
@@ -23,18 +24,20 @@ export const TOOLS = [
   {
     id: 'ruler',
     primary: true,
-    label: 'Trena',
+    key: 'r',
+    label: 'Régua',
     icon: '📏',
     picks: 2,
     createsPoints: true,
     ownPoints: true,
-    hint: 'Fixe a ponta em um canto e estique até o outro. Depois arraste as pontas para medir outra coisa.',
-    stepHint: (i) => (i === 0 ? 'Fixe a ponta da trena' : 'Estique até o outro ponto'),
+    hint: 'Funciona como trena: fixe a ponta em um canto e estique até o outro. Depois arraste as pontas para medir outra coisa.',
+    stepHint: (i) => (i === 0 ? 'Fixe a ponta da régua' : 'Estique até o outro ponto'),
     onComplete: (store, ids) => store.addConstruction('ruler', ids),
   },
   {
     id: 'protractor',
     primary: true,
+    key: 't',
     label: 'Transferidor',
     icon: '∠',
     picks: 3,
@@ -47,10 +50,12 @@ export const TOOLS = [
   },
   {
     id: 'select',
-    label: 'Selecionar',
-    icon: '⬚',
+    primary: true,
+    key: 's',
+    label: 'Mover cena',
+    icon: '✋',
     picks: 0,
-    hint: 'Clique em um ponto para ver as coordenadas. Arraste pontos e o observador.',
+    hint: 'Gire, aproxime e desloque a cena sem criar medidas. Arraste pontos para ajustá-los.',
   },
   {
     id: 'point',

@@ -89,12 +89,14 @@ cena 3D redesenha no máximo uma vez por quadro, só quando algo mudou.
 
 ## Ferramentas
 
-À vista ficam duas: **trena** e **transferidor**. Segmento, ponto, projeção,
-raio de sol, perpendicular, paralela, triângulo, plano vertical, seleção e
-apagar ficam em "Mais ferramentas". Todas operam sobre pontos genéricos, sem
+À vista ficam três: **régua** (`R`), que funciona como trena, **transferidor**
+(`T`) e **mover cena** (`S`), esta última para girar e aproximar sem risco de
+criar medidas sem querer. Ponto, segmento, projeção, raio de sol,
+perpendicular, paralela, triângulo, plano vertical e apagar ficam em "Mais
+ferramentas", nas teclas numéricas. Todas operam sobre pontos genéricos, sem
 conhecer os objetos específicos.
 
-Os dois instrumentos funcionam por clique direto na cena. A ponta encaixa no
+Os dois instrumentos funcionam por clique direto na cena. A ponta da régua encaixa no
 vértice, ponto ou canto de sombra mais próximo (26 px) e, se não houver nada
 perto, fica onde o raio encontrou o chão ou o objeto. Entre um clique e o
 seguinte a linha acompanha o cursor com a medida ao vivo, e depois de pronta as
@@ -106,7 +108,8 @@ As pontas dos instrumentos são cópias: guardam o vértice de origem (para o
 sigilo do desafio continuar valendo) mas não seguem o objeto, então mudar a
 cena exige medir de novo — como aconteceria com uma trena de verdade.
 
-Atalhos: teclas `1`–`9` selecionam ferramentas, `Esc` volta para seleção,
+Atalhos: `R` régua, `T` transferidor, `S` mover cena, teclas `1`–`9` para as
+demais ferramentas na ordem da lista, `Esc` volta para mover cena,
 `Delete` remove os pontos selecionados. Arrastar move pontos livres e o
 observador no plano horizontal; `Shift`+arrastar move na vertical.
 
