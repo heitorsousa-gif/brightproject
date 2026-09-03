@@ -1,0 +1,497 @@
+/**
+ * ESTADO DA CENA.
+ *
+ * Guarda objetos, pontos, construções, Sol, seleção e experimento ativo.
+ * Toda medida exibida na interface nasce aqui, sempre recalculada a partir
+ * das coordenadas reais (nenhum valor é armazenado "pronto").
+ *
+ * Fluxo: mutação → rebuild() → emit('change') → interface e renderização.
+ */
+
+import { createEmitter } from './events.js';
+import { buildingGeometry, pyramidGeometry } from '../core/solids.js';
+import * as G from '../core/geometry.js';
+import * as S from '../core/solar.js';
+import { sub, normalize, add, scale, length } from '../core/vec3.js';
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+export function createStore() {
+  const emitter = createEmitter();
+  let pointSeq = 0;
+  let constructionSeq = 0;
+
+  const state = {
+    objects: {
+      building: {
+        id: 'building',
+        label: 'Prédio',
+        kind: 'box',
+        width: 10,
+        depth: 8,
+        height: 18,
+        position: { x: -12, y: 0, z: 0 },
+        rotation: 0,
+      },
+      pyramid: {
+        id: 'pyramid',
+        label: 'Pirâmide',
+        kind: 'pyramid',
+        base: 16,
+        height: 12,
+        position: { x: 14, y: 0, z: 4 },
+        rotation: 0,
+      },
+      observer: {
+        id: 'observer',
+        label: 'Observador',
+        kind: 'observer',
+        position: { x: -12, y: 0, z: 26 },
+        eyeHeight: 1.7,
+      },
+    },
+    sun: { elevation: 35, azimuth: 135, distance: 120 },
+    freePoints: new Map(), // id -> { id, name, pos }
+    constructions: [], // { id, type, refs, options }
+    selection: [], // ids de pontos, na ordem em que foram clicados
+    activeTool: 'select',
+    mode: 'free',
+    experiment: null,
+    hiddenValues: new Set(), // chaves ocultadas pelo modo desafio
+    // Resultados do rebuild (somente leitura para o restante da aplicação):
+    runtime: {
+      points: new Map(),
+      geometries: {},
+      shadows: {},
+      sunVector: null,
+    },
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Reconstrução                                                      */
+  /* ---------------------------------------------------------------- */
+
+  function nextPointName() {
+    const used = new Set([...state.freePoints.values()].map((p) => p.name));
+    for (let i = 0; i < 1000; i++) {
+      const name = i < 26 ? LETTERS[i] : `${LETTERS[i % 26]}${Math.floor(i / 26)}`;
+      if (!used.has(name)) return name;
+    }
+    return `P${++pointSeq}`;
+  }
+
+  function addRuntimePoint(points, p) {
+    points.set(p.id, p);
+    return p;
+  }
+
+  /** Recalcula geometrias, pontos derivados, sombras e medidas. */
+  function rebuild() {
+    const points = new Map();
+    const o = state.objects;
+
+    const geometries = {
+      building: buildingGeometry(o.building),
+      pyramid: pyramidGeometry(o.pyramid),
+    };
+
+    // 1. Pontos ancorados nos objetos.
+    for (const g of Object.values(geometries)) {
+      for (const a of g.anchors) {
+        addRuntimePoint(points, {
+          id: a.id,
+          name: a.name,
+          pos: a.pos,
+          kind: 'anchor',
+          owner: g.id,
+          role: a.role,
+          draggable: false,
+        });
+      }
+    }
+
+    // Observador: ponto de pé e ponto do olho.
+    const obs = o.observer;
+    addRuntimePoint(points, {
+      id: 'observer:foot',
+      name: 'Obs',
+      pos: { ...obs.position },
+      kind: 'anchor',
+      owner: 'observer',
+      role: 'observador (pé)',
+      draggable: true,
+    });
+    addRuntimePoint(points, {
+      id: 'observer:eye',
+      name: 'Olho',
+      pos: { x: obs.position.x, y: obs.position.y + obs.eyeHeight, z: obs.position.z },
+      kind: 'anchor',
+      owner: 'observer',
+      role: 'observador (olho)',
+      draggable: false,
+    });
+
+    // 2. Pontos livres criados pelo usuário.
+    for (const p of state.freePoints.values()) {
+      addRuntimePoint(points, {
+        id: p.id,
+        name: p.name,
+        pos: { ...p.pos },
+        kind: 'free',
+        draggable: true,
+      });
+    }
+
+    // 3. Pontos derivados por construções (na ordem de criação).
+    for (const c of state.constructions) {
+      const refs = c.refs.map((id) => points.get(id));
+      c.valid = refs.every(Boolean);
+      if (!c.valid) continue;
+
+      if (c.type === 'projection') {
+        const src = refs[0];
+        const pos = G.projectToGround(src.pos, 0);
+        addRuntimePoint(points, {
+          id: `${c.id}:foot`,
+          name: `${src.name}'`,
+          pos,
+          kind: 'derived',
+          owner: c.id,
+          role: 'projeção no chão',
+          draggable: false,
+        });
+      }
+
+      if (c.type === 'perpendicular') {
+        const [p, a, b] = refs;
+        const { foot } = G.perpendicularThrough(p.pos, a.pos, b.pos);
+        addRuntimePoint(points, {
+          id: `${c.id}:foot`,
+          name: `${p.name}⊥`,
+          pos: foot,
+          kind: 'derived',
+          owner: c.id,
+          role: 'pé da perpendicular',
+          draggable: false,
+        });
+      }
+
+      if (c.type === 'sight') {
+        const [from, to] = refs;
+        addRuntimePoint(points, {
+          id: `${c.id}:level`,
+          name: `${from.name}ₕ`,
+          pos: { x: to.pos.x, y: from.pos.y, z: to.pos.z },
+          kind: 'derived',
+          owner: c.id,
+          role: 'referência horizontal',
+          draggable: false,
+        });
+      }
+
+      if (c.type === 'shadow') {
+        const src = refs[0];
+        const tip = S.shadowOfPoint(src.pos, state.sun.elevation, state.sun.azimuth, 0);
+        if (tip) {
+          addRuntimePoint(points, {
+            id: `${c.id}:tip`,
+            name: `${src.name}ₛ`,
+            pos: tip,
+            kind: 'derived',
+            owner: c.id,
+            role: 'sombra do ponto',
+            draggable: false,
+          });
+        } else {
+          c.valid = false;
+        }
+      }
+
+      if (c.type === 'parallel') {
+        const [p, a, b] = refs;
+        const { end } = G.parallelThrough(p.pos, a.pos, b.pos);
+        addRuntimePoint(points, {
+          id: `${c.id}:end`,
+          name: `${p.name}∥`,
+          pos: end,
+          kind: 'derived',
+          owner: c.id,
+          role: 'extremo da paralela',
+          draggable: false,
+        });
+      }
+    }
+
+    // 4. Sol e sombras geométricas.
+    const sunVec = S.sunVector(state.sun.elevation, state.sun.azimuth);
+    const shadows = {};
+    for (const g of Object.values(geometries)) {
+      const { polygon, source } = S.shadowPolygon(
+        g.vertices,
+        state.sun.elevation,
+        state.sun.azimuth,
+      );
+      shadows[g.id] = {
+        polygon,
+        source,
+        area: polygon.length >= 3 ? G.polygonAreaXZ(polygon) : 0,
+      };
+    }
+
+    state.runtime = { points, geometries, shadows, sunVector: sunVec };
+
+    // 5. Medidas de cada construção (derivadas das coordenadas atuais).
+    for (const c of state.constructions) {
+      c.measure = c.valid ? computeMeasure(c, points) : null;
+    }
+  }
+
+  /** Calcula as medidas de uma construção a partir dos pontos atuais. */
+  function computeMeasure(c, points) {
+    const P = c.refs.map((id) => points.get(id));
+    switch (c.type) {
+      case 'segment':
+      case 'distance': {
+        const [a, b] = P;
+        return { ...G.measureBetween(a.pos, b.pos), names: [a.name, b.name] };
+      }
+      case 'angle': {
+        const [a, b, cc] = P;
+        const u = sub(a.pos, b.pos);
+        const v = sub(cc.pos, b.pos);
+        return {
+          angleDeg: G.angleBetweenDeg(u, v),
+          armA: length(u),
+          armC: length(v),
+          names: [a.name, b.name, cc.name],
+          vertex: b.pos,
+          dirA: normalize(u),
+          dirC: normalize(v),
+        };
+      }
+      case 'projection': {
+        const src = P[0];
+        const foot = points.get(`${c.id}:foot`);
+        return {
+          height: src.pos.y,
+          names: [src.name, foot.name],
+          foot: foot.pos,
+        };
+      }
+      case 'sight': {
+        const [from, to] = P;
+        const level = points.get(`${c.id}:level`);
+        return {
+          names: [from.name, to.name],
+          horizontal: G.horizontalDistance(from.pos, to.pos),
+          vertical: G.verticalDelta(from.pos, to.pos),
+          distance3D: G.distance3D(from.pos, to.pos),
+          elevationDeg: G.elevationAngleDeg(from.pos, to.pos),
+          azimuthDeg: G.azimuthDeg(sub(to.pos, from.pos)),
+          level: level.pos,
+        };
+      }
+      case 'shadow': {
+        const src = P[0];
+        const tip = points.get(`${c.id}:tip`);
+        if (!tip) return null;
+        const shadowLength = G.horizontalDistance(G.projectToGround(src.pos), tip.pos);
+        return {
+          names: [src.name, tip.name],
+          height: src.pos.y,
+          shadowLength,
+          rayLength: G.distance3D(src.pos, tip.pos),
+          elevationDeg: state.sun.elevation,
+          azimuthDeg: state.sun.azimuth,
+          tip: tip.pos,
+          foot: G.projectToGround(src.pos),
+        };
+      }
+      case 'perpendicular': {
+        const [p, a, b] = P;
+        const res = G.perpendicularThrough(p.pos, a.pos, b.pos);
+        return {
+          distance: G.distance3D(p.pos, res.foot),
+          names: [p.name, a.name, b.name],
+          foot: res.foot,
+        };
+      }
+      case 'parallel': {
+        const [p, a, b] = P;
+        return {
+          length: G.distance3D(a.pos, b.pos),
+          names: [p.name, a.name, b.name],
+          direction: normalize(sub(b.pos, a.pos)),
+        };
+      }
+      case 'triangle': {
+        const [a, b, cc] = P;
+        return {
+          ...G.triangleMetrics(a.pos, b.pos, cc.pos),
+          names: [a.name, b.name, cc.name],
+        };
+      }
+      case 'plane': {
+        const [a, b] = P;
+        const plane = G.verticalPlaneThrough(a.pos, b.pos);
+        return {
+          plane,
+          names: [a.name, b.name],
+          width: G.horizontalDistance(a.pos, b.pos),
+        };
+      }
+      default:
+        return null;
+    }
+  }
+
+  function changed(reason = 'update') {
+    rebuild();
+    emitter.emit('change', { state, reason });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* API pública                                                       */
+  /* ---------------------------------------------------------------- */
+
+  const api = {
+    state,
+    on: emitter.on,
+    emit: emitter.emit,
+    rebuild,
+    changed,
+
+    getPoint: (id) => state.runtime.points.get(id) || null,
+    allPoints: () => [...state.runtime.points.values()],
+
+    setObjectParam(objectId, key, value) {
+      const obj = state.objects[objectId];
+      if (!obj) return;
+      if (key === 'position') obj.position = { ...obj.position, ...value };
+      else obj[key] = value;
+      changed(`object:${objectId}`);
+    },
+
+    moveObject(objectId, position) {
+      const obj = state.objects[objectId];
+      if (!obj) return;
+      obj.position = { ...obj.position, ...position };
+      changed(`object:${objectId}`);
+    },
+
+    setSun(patch) {
+      Object.assign(state.sun, patch);
+      changed('sun');
+    },
+
+    addPoint(pos, name) {
+      const id = `p${++pointSeq}`;
+      const point = { id, name: name || nextPointName(), pos: { ...pos } };
+      state.freePoints.set(id, point);
+      changed('point:add');
+      return id;
+    },
+
+    movePoint(id, pos) {
+      const free = state.freePoints.get(id);
+      if (free) {
+        free.pos = { ...pos };
+        changed('point:move');
+        return true;
+      }
+      if (id === 'observer:foot') {
+        state.objects.observer.position = { x: pos.x, y: 0, z: pos.z };
+        changed('object:observer');
+        return true;
+      }
+      return false;
+    },
+
+    removePoint(id) {
+      if (!state.freePoints.delete(id)) return false;
+      state.constructions = state.constructions.filter((c) => !c.refs.includes(id));
+      state.selection = state.selection.filter((s) => s !== id);
+      changed('point:remove');
+      return true;
+    },
+
+    addConstruction(type, refs, options = {}) {
+      const id = `c${++constructionSeq}`;
+      const c = { id, type, refs: [...refs], options, valid: true, measure: null };
+      state.constructions.push(c);
+      changed('construction:add');
+      return c;
+    },
+
+    removeConstruction(id) {
+      const before = state.constructions.length;
+      state.constructions = state.constructions.filter(
+        (c) => c.id !== id && !c.refs.some((r) => r.startsWith(`${id}:`)),
+      );
+      if (state.constructions.length !== before) changed('construction:remove');
+    },
+
+    clearConstructions() {
+      state.constructions = [];
+      changed('construction:clear');
+    },
+
+    clearAll() {
+      state.constructions = [];
+      state.freePoints.clear();
+      state.selection = [];
+      changed('clear');
+    },
+
+    setTool(toolId) {
+      state.activeTool = toolId;
+      state.selection = [];
+      emitter.emit('tool', toolId);
+      changed('tool');
+    },
+
+    select(id, additive = false) {
+      if (!id) {
+        state.selection = [];
+      } else if (additive) {
+        state.selection = state.selection.includes(id)
+          ? state.selection.filter((s) => s !== id)
+          : [...state.selection, id];
+      } else {
+        state.selection = [id];
+      }
+      changed('selection');
+    },
+
+    pushSelection(id) {
+      state.selection = [...state.selection, id];
+      changed('selection');
+    },
+
+    setSelection(ids) {
+      state.selection = [...ids];
+      changed('selection');
+    },
+
+    setMode(mode) {
+      state.mode = mode;
+      changed('mode');
+    },
+
+    setExperiment(experiment) {
+      state.experiment = experiment;
+      changed('experiment');
+    },
+
+    /* Consultas geométricas usadas por experimentos e interface. */
+    geometry: (id) => state.runtime.geometries[id],
+    shadow: (id) => state.runtime.shadows[id],
+    sunVector: () => state.runtime.sunVector,
+  };
+
+  rebuild();
+  return api;
+}
+
+/* Reexporta utilitários vetoriais usados por consumidores do estado. */
+export { add, scale, sub, normalize };

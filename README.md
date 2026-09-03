@@ -1,0 +1,121 @@
+# Laboratório Interativo de Geometria 3D
+
+Ambiente de experimentação matemática em geometria espacial: o usuário manipula
+objetos, cria pontos e segmentos, mede ângulos e distâncias, posiciona o Sol e
+usa as sombras como instrumento de medição. Todas as medidas exibidas derivam
+das coordenadas reais da cena, calculadas por uma camada geométrica isolada.
+
+## Como executar
+
+Requisito: Node 18+ (usado apenas como servidor estático e para os testes).
+Nenhuma dependência precisa ser instalada; o Three.js está versionado em
+`vendor/three`.
+
+```bash
+npm start          # http://localhost:5173
+npm test           # 33 testes do núcleo geométrico e do estado da cena
+```
+
+Qualquer servidor estático serve (`python3 -m http.server`, por exemplo). Abrir
+`index.html` diretamente pelo `file://` não funciona por causa dos módulos ES.
+
+## Escolha da stack
+
+A aplicação é uma página local com módulos ES nativos e Three.js (WebGL):
+
+- interação 3D fluida, câmera orbital, iluminação e sombras em tempo real vêm
+  prontas do WebGL, sem custo de implementação;
+- execução local imediata, sem build, sem bundler e sem `node_modules`;
+- o núcleo matemático é JavaScript puro, testável fora do navegador com
+  `node --test`;
+- a arquitetura em camadas mantém a matemática independente do desenho, o que
+  facilita acrescentar novos objetos e experimentos.
+
+## Arquitetura
+
+```
+GEOMETRIA  → src/core/     matemática pura (vetores, medidas, sombras, sólidos)
+CÁLCULOS   → src/core/geometry.js, solar.js, solids.js
+ESTADO     → src/model/    objetos, pontos, construções, Sol, seleção
+FERRAMENTAS→ src/tools/    ponto, segmento, ângulo, projeção, plano, ...
+EXPERIMENTOS→src/experiments/
+INTERFACE  → src/ui/       barra de ferramentas, painel matemático, contexto
+RENDERIZAÇÃO→src/render/   Three.js, rótulos, desenho das construções
+```
+
+Regras seguidas em todo o código:
+
+- nenhum valor é pré-programado para "parecer certo": ângulos saem de
+  `atan2(|u×v|, u·v)`, sombras saem da interseção do raio solar com o plano do
+  chão, alturas saem de `h = d·tan(θ)` aplicado a medidas da cena;
+- a camada de renderização não calcula medidas, apenas desenha o que o estado
+  já resolveu;
+- mover um ponto, girar um objeto ou mudar o Sol dispara `rebuild()`, que
+  recalcula pontos derivados, sombras e todas as construções dependentes.
+
+### Fluxo de atualização
+
+```
+mutação no estado → rebuild() → pontos ancorados
+                              → pontos derivados (projeção, sombra, visada…)
+                              → sombras geométricas
+                              → medidas das construções
+                              → emit('change') → interface + renderização
+```
+
+## Cena
+
+- eixos X, Y, Z, grade métrica de 1 m e 10 m, plano do chão em y = 0;
+- câmera orbital com rotação, zoom e pan, mais vistas frente/lado/topo/isométrica;
+- iluminação com sombras projetadas, controladas por elevação e azimute solar
+  (azimute 0° = Norte, 90° = Leste, sentido horário);
+- objetos: prédio (prisma retangular), pirâmide de base quadrada, observador e Sol;
+- os vértices, o centro da base, o centro do topo, o ápice e os pontos médios das
+  arestas são pontos selecionáveis.
+
+## Ferramentas
+
+Ponto, segmento, distância, ângulo, projeção no chão, visada (linha de visão com
+ângulo de elevação), sombra do ponto, perpendicular, paralela, triângulo, plano
+vertical de construção e apagar. Todas operam sobre pontos genéricos, sem
+conhecer os objetos específicos.
+
+Atalhos: teclas `1`–`9` selecionam ferramentas, `Esc` volta para seleção,
+`Delete` remove os pontos selecionados. Arrastar move pontos livres e o
+observador no plano horizontal; `Shift`+arrastar move na vertical.
+
+## Experimentos
+
+1. **Altura do prédio pela sombra** — `h = d × tan(θ)` com a sombra real do topo.
+2. **Altura pelo ângulo de elevação** — visada do observador, com o problema
+   inverso `θ = arctan((h − olho)/d)`.
+3. **Pirâmide: seção e apótema** — plano vertical pelo centro revelando o
+   triângulo retângulo `g = √(h² + (a/2)²)`.
+4. **Pirâmide: altura pela sombra** — sombra do ápice como régua.
+
+Cada experimento tem modo **Verificação** (valor real visível) e **Desafio**
+(valor sorteado e escondido; o usuário responde e recebe erro absoluto e
+percentual). O **Modo livre** deixa a cena vazia para construções próprias.
+
+## Testes
+
+`tests/geometry.test.js` cobre vetores, distâncias, ângulos, projeções,
+interseção raio-plano, trigonometria, sombras e os sólidos.
+`tests/store.test.js` cobre o estado: pontos derivados, recálculo ao mover
+pontos e objetos, remoção em cascata e a coincidência entre o valor calculado
+pelo experimento e a geometria verdadeira.
+
+## Como expandir
+
+- **Novo sólido**: acrescente uma função em `src/core/solids.js` devolvendo
+  `{ vertices, edges, anchors, metrics }` e registre o objeto no estado.
+  Sombras, pontos ancorados e medidas passam a funcionar sem mais nada.
+- **Nova ferramenta**: acrescente uma entrada em `src/tools/index.js` com
+  `picks` e `onComplete`, e o desenho correspondente em
+  `src/render/viewport.js`.
+- **Nova construção derivada** (círculo, esfera, interseção de planos, produto
+  vetorial): trate o tipo em `rebuild()` e em `computeMeasure()` no
+  `src/model/store.js`.
+- **Novo experimento**: acrescente um objeto em `src/experiments/index.js` com
+  `setup` e `compute`; o painel matemático, o modo desafio e a verificação de
+  resposta funcionam automaticamente.

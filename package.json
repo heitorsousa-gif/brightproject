@@ -1,0 +1,12 @@
+{
+  "name": "laboratorio-geometria-3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Laboratório interativo de geometria espacial 3D com medidas derivadas de geometria real",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "license": "MIT"
+}
