@@ -145,6 +145,16 @@ button {
   line-height: 1;
 }
 
+.view-switch {
+  margin: 0 4px 0 0;
+  gap: 4px;
+}
+
+.view-switch .chip {
+  padding: 5px 12px;
+  font-weight: 600;
+}
+
 .history-group {
   display: flex;
   gap: 4px;
@@ -687,6 +697,10 @@ input:disabled {
   color: #0f766e;
 }
 
+.scene-label.measure-label.area {
+  color: #6d28d9;
+}
+
 .scene-label.measure-label.angle,
 .scene-label.measure-label.ray {
   color: #b26a00;
@@ -718,6 +732,10 @@ input:disabled {
 
 :root[data-theme="dark"] .scene-label.measure-label.ruler {
   color: #5eead4;
+}
+
+:root[data-theme="dark"] .scene-label.measure-label.area {
+  color: #c4b5fd;
 }
 
 :root[data-theme="dark"] .scene-label.measure-label.angle,

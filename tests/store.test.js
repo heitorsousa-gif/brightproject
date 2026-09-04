@@ -297,3 +297,114 @@ test('mudanças de Sol e de objeto entram no histórico', () => {
   store.undo();
   near(store.state.sun.elevation, 35);
 });
+
+test('a esfera tem raio, área e volume coerentes com as fórmulas', () => {
+  const store = createStore();
+  store.setObjectParam('sphere', 'radius', 6);
+  const m = store.geometry('sphere').metrics;
+  near(m.raio, 6);
+  near(m.diâmetro, 12);
+  near(m['comprimento do equador'], 2 * Math.PI * 6);
+  near(m['área da superfície'], 4 * Math.PI * 36);
+  near(m.volume, (4 / 3) * Math.PI * 216);
+
+  // O centro fica a uma altura igual ao raio: a esfera encosta no chão.
+  near(store.getPoint('sphere:center').pos.y, 6);
+  near(store.getPoint('sphere:bottom').pos.y, 0);
+  near(
+    G.distance3D(store.getPoint('sphere:west').pos, store.getPoint('sphere:east').pos),
+    12,
+  );
+});
+
+test('a sombra da esfera com o Sol a pino é o círculo do equador', () => {
+  const store = createStore();
+  store.setObjectParam('sphere', 'position', { x: 0, y: 0, z: 0 });
+  store.setObjectParam('sphere', 'radius', 4);
+  store.setObjectParam('building', 'hidden', true);
+  store.setObjectParam('pyramid', 'hidden', true);
+  store.setSun({ elevation: 90, azimuth: 0 });
+
+  const { area } = store.shadow('sphere');
+  const exata = Math.PI * 16;
+  // O contorno é um polígono de 48 lados inscrito no círculo.
+  assert.ok(Math.abs(area - exata) / exata < 0.005, `área ${area} longe de ${exata}`);
+});
+
+test('na vista de frente o prédio vira um retângulo de base e altura reais', () => {
+  const store = createStore();
+  store.setObjectParam('building', 'position', { x: 0, y: 0, z: 0 });
+  store.setObjectParam('building', 'width', 14);
+  store.setObjectParam('building', 'depth', 10);
+  store.setObjectParam('building', 'height', 21);
+  store.setObjectParam('pyramid', 'hidden', true);
+  store.setObjectParam('sphere', 'hidden', true);
+  store.setView('2d');
+
+  const cantos = store.allPoints().filter((p) => p.owner === 'building' && p.role.includes('canto'));
+  assert.equal(cantos.length, 4);
+  assert.ok(cantos.every((p) => p.pos.z === 0), 'a silhueta vive no plano z = 0');
+
+  const xs = cantos.map((p) => p.pos.x);
+  const ys = cantos.map((p) => p.pos.y);
+  near(Math.max(...xs) - Math.min(...xs), 14); // base
+  near(Math.max(...ys) - Math.min(...ys), 21); // altura
+
+  // O observador não aparece: ele não está no plano de desenho.
+  assert.equal(store.getPoint('observer:foot'), null);
+});
+
+test('na vista de frente a pirâmide vira um triângulo', () => {
+  const store = createStore();
+  store.setObjectParam('pyramid', 'position', { x: 0, y: 0, z: 0 });
+  store.setObjectParam('pyramid', 'base', 20);
+  store.setObjectParam('pyramid', 'height', 15);
+  store.setObjectParam('building', 'hidden', true);
+  store.setObjectParam('sphere', 'hidden', true);
+  store.setView('2d');
+
+  const cantos = store.allPoints().filter((p) => p.owner === 'pyramid' && p.role.includes('canto'));
+  assert.equal(cantos.length, 3);
+  const topo = cantos.find((p) => p.pos.y > 0);
+  near(topo.pos.y, 15);
+  near(topo.pos.x, 0);
+});
+
+test('a ferramenta de área mede a fachada do prédio', () => {
+  const store = createStore();
+  store.setObjectParam('building', 'position', { x: 0, y: 0, z: 0 });
+  store.setObjectParam('building', 'width', 10);
+  store.setObjectParam('building', 'height', 18);
+  store.setObjectParam('building', 'rotation', 0);
+
+  const cantos = ['building:v3', 'building:v2', 'building:v6', 'building:v7'].map((id) =>
+    store.addPoint(store.getPoint(id).pos, { origin: id }),
+  );
+  const c = store.addConstruction('area', cantos);
+  const m = findMeasure(store, c.id);
+  near(m.area, 180);
+  near(m.perimeter, 56);
+  near(m.planarity, 0, 1e-12);
+});
+
+test('o experimento da fachada usa a base e a altura medidas', () => {
+  const store = createStore();
+  const def = experimentById('facade-area');
+  store.setView('2d');
+  def.setup(store);
+
+  const cantos = store.allPoints().filter((p) => p.owner === 'building' && p.role.includes('canto'));
+  const base = cantos.filter((p) => p.pos.y === 0).sort((a, b) => a.pos.x - b.pos.x);
+  const topo = cantos.filter((p) => p.pos.y > 0).sort((a, b) => a.pos.x - b.pos.x);
+
+  const b1 = store.addPoint(base[0].pos, { origin: base[0].id });
+  const b2 = store.addPoint(base[1].pos, { origin: base[1].id });
+  store.addConstruction('ruler', [b1, b2]);
+
+  const h1 = store.addPoint(base[0].pos, { origin: base[0].id });
+  const h2 = store.addPoint(topo[0].pos, { origin: topo[0].id });
+  store.addConstruction('ruler', [h1, h2]);
+
+  const data = evaluate(def, store);
+  near(data.computed, data.trueValue, 1e-9);
+});

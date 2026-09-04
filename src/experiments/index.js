@@ -7,6 +7,7 @@
  *
  * Contrato:
  *   id, title, summary, statement
+ *   view: '3d' (padrão) ou '2d' para os experimentos de vista de frente
  *   needs: [{ kind: 'ruler' | 'angle', key, label, unit }]
  *   setup(store, { challenge }) → { focus }
  *   solve(values, store) → { computed, formula } a partir das medidas
@@ -22,10 +23,11 @@ const randomBetween = (min, max, step = 0.5) => {
   return Number(n.toFixed(2));
 };
 
-/** Tira de cena o objeto que não participa do experimento. */
-const park = (store, objectId) => {
-  store.setObjectParam(objectId, 'hidden', true);
-  store.setObjectParam(objectId === 'pyramid' ? 'building' : 'pyramid', 'hidden', false);
+/** Deixa em cena apenas o objeto estudado. */
+const park = (store, keep) => {
+  for (const id of ['building', 'pyramid', 'sphere']) {
+    store.setObjectParam(id, 'hidden', id !== keep);
+  }
 };
 
 /** Enquadramento proporcional ao tamanho característico da cena. */
@@ -88,7 +90,7 @@ const shadowHeight = {
     store.setObjectParam('building', 'height', challenge ? randomBetween(12, 32) : 18);
     store.setSun({ elevation: challenge ? randomBetween(22, 58, 0.5) : 38, azimuth: 315 });
     store.moveObject('observer', { x: 22, y: 0, z: 22 });
-    park(store, 'pyramid');
+    park(store, 'building');
     return { focus: frame(store.state.objects.building.height) };
   },
 
@@ -130,7 +132,7 @@ const elevationHeight = {
     store.setObjectParam('building', 'height', challenge ? randomBetween(14, 34) : 22);
     store.moveObject('observer', { x: 0, y: 0, z: challenge ? randomBetween(20, 45, 1) : 30 });
     store.setSun({ elevation: 50, azimuth: 200 });
-    park(store, 'pyramid');
+    park(store, 'building');
     return {
       focus: {
         x: 0,
@@ -181,7 +183,7 @@ const pyramidStudy = {
     store.setObjectParam('pyramid', 'height', 15);
     store.setSun({ elevation: 55, azimuth: 300 });
     store.moveObject('observer', { x: 24, y: 0, z: 24 });
-    park(store, 'building');
+    park(store, 'pyramid');
     // O plano de corte é um apoio visual, sem número nenhum na cena.
     store.addConstruction('plane', ['pyramid:center', 'pyramid:mid0']);
     return { focus: frame(store.state.objects.pyramid.base) };
@@ -226,7 +228,7 @@ const pyramidShadow = {
     store.setObjectParam('pyramid', 'height', challenge ? randomBetween(9, 26) : 15);
     store.setSun({ elevation: challenge ? randomBetween(25, 60, 0.5) : 40, azimuth: 300 });
     store.moveObject('observer', { x: -20, y: 0, z: 24 });
-    park(store, 'building');
+    park(store, 'pyramid');
     return {
       focus: frame(Math.max(store.state.objects.pyramid.base, store.state.objects.pyramid.height)),
     };
@@ -244,7 +246,93 @@ const pyramidShadow = {
   trueValue: (store) => store.state.objects.pyramid.height,
 };
 
-export const EXPERIMENTS = [shadowHeight, elevationHeight, pyramidStudy, pyramidShadow];
+/* ------------------------------------------------------------------ */
+/* 5. Fachada em vista de frente (modo 2D)                             */
+/* ------------------------------------------------------------------ */
+
+const facadeArea = {
+  id: 'facade-area',
+  view: '2d',
+  title: 'Fachada: base e altura',
+  summary: 'Vista de frente: meça a base e a altura e calcule a área.',
+  statement:
+    'Nesta vista o prédio é um retângulo. Meça a base com a régua, de um canto do chão ao outro, e depois a altura, do chão ao topo. A área da fachada é base × altura.',
+  hidden: [],
+  target: { key: 'área da fachada', unit: 'm²' },
+  needs: [
+    { kind: 'ruler', key: 'base', label: 'Base medida (b)', unit: 'm' },
+    { kind: 'ruler', key: 'altura', label: 'Altura medida (h)', unit: 'm' },
+  ],
+
+  setup(store) {
+    store.clearAll();
+    store.setObjectParam('building', 'position', { x: 0, y: 0, z: 0 });
+    store.setObjectParam('building', 'rotation', 0);
+    store.setObjectParam('building', 'width', 14);
+    store.setObjectParam('building', 'depth', 10);
+    store.setObjectParam('building', 'height', 21);
+    park(store, 'building');
+    return { focus: frame(store.state.objects.building.height) };
+  },
+
+  solve({ base, altura }) {
+    if (base === null || altura === null) return { computed: null, detail: 'A = b × h' };
+    return {
+      computed: base * altura,
+      detail: `A = ${F.num(base)} × ${F.num(altura)}`,
+    };
+  },
+
+  formulaText: 'A = b × h',
+  trueValue: (store) =>
+    store.state.objects.building.width * store.state.objects.building.height,
+};
+
+/* ------------------------------------------------------------------ */
+/* 6. Esfera: do raio ao volume                                        */
+/* ------------------------------------------------------------------ */
+
+const sphereVolume = {
+  id: 'sphere-volume',
+  title: 'Esfera: raio e volume',
+  summary: 'Meça o diâmetro no equador e chegue ao volume.',
+  statement:
+    'Meça com a régua o diâmetro da esfera, de um lado ao outro passando pelo centro. O raio é metade disso, e o volume da esfera é (4/3)·π·r³.',
+  hidden: ['sphere.radius'],
+  target: { key: 'volume da esfera', unit: 'm³' },
+  needs: [{ kind: 'ruler', key: 'diametro', label: 'Diâmetro medido (d)', unit: 'm' }],
+
+  setup(store, { challenge } = {}) {
+    store.clearAll();
+    store.setObjectParam('sphere', 'position', { x: 0, y: 0, z: 0 });
+    store.setObjectParam('sphere', 'radius', challenge ? randomBetween(3, 9, 0.5) : 5);
+    park(store, 'sphere');
+    store.setSun({ elevation: 45, azimuth: 300 });
+    store.moveObject('observer', { x: 16, y: 0, z: 16 });
+    return { focus: frame(store.state.objects.sphere.radius * 2) };
+  },
+
+  solve({ diametro }) {
+    if (diametro === null) return { computed: null, detail: 'V = (4/3)·π·r³' };
+    const r = diametro / 2;
+    return {
+      computed: (4 / 3) * Math.PI * r ** 3,
+      detail: `V = (4/3)·π·(${F.num(diametro)}/2)³`,
+    };
+  },
+
+  formulaText: 'V = (4/3)·π·r³',
+  trueValue: (store) => (4 / 3) * Math.PI * store.state.objects.sphere.radius ** 3,
+};
+
+export const EXPERIMENTS = [
+  shadowHeight,
+  elevationHeight,
+  pyramidStudy,
+  pyramidShadow,
+  facadeArea,
+  sphereVolume,
+];
 
 export const experimentById = (id) => EXPERIMENTS.find((e) => e.id === id) || null;
 

@@ -9,7 +9,7 @@
  */
 
 import { createEmitter } from './events.js';
-import { buildingGeometry, pyramidGeometry } from '../core/solids.js';
+import { buildingGeometry, pyramidGeometry, sphereGeometry } from '../core/solids.js';
 import * as G from '../core/geometry.js';
 import * as S from '../core/solar.js';
 import { sub, normalize, add, scale, length } from '../core/vec3.js';
@@ -44,6 +44,14 @@ export function createStore() {
         rotation: 0,
         hidden: false,
       },
+      sphere: {
+        id: 'sphere',
+        label: 'Esfera',
+        kind: 'sphere',
+        radius: 5,
+        position: { x: 30, y: 0, z: -6 },
+        hidden: false,
+      },
       observer: {
         id: 'observer',
         label: 'Observador',
@@ -57,6 +65,7 @@ export function createStore() {
     constructions: [], // { id, type, refs, options }
     selection: [], // ids de pontos, na ordem em que foram clicados
     activeTool: 'ruler',
+    view: '3d', // '3d' completo ou '2d' (vista de frente, plano z = 0)
     mode: 'free',
     experiment: null,
     hiddenValues: new Set(), // chaves ocultadas pelo modo desafio
@@ -87,6 +96,49 @@ export function createStore() {
     return p;
   }
 
+  /**
+   * Pontos da silhueta de um sólido vista de frente (projeção em z = 0).
+   * Para prisma e pirâmide, o contorno é o fecho convexo dos vértices
+   * projetados; a esfera recebe seus pontos notáveis diretamente.
+   */
+  function silhouetteAnchors(g, object) {
+    if (g.kind === 'sphere') {
+      const r = g.radius;
+      const c = { x: g.center.x, y: g.center.y, z: 0 };
+      return [
+        { id: 'sphere:center', name: 'O', pos: c, role: 'centro' },
+        { id: 'sphere:top', name: 'T', pos: { x: c.x, y: c.y + r, z: 0 }, role: 'topo' },
+        { id: 'sphere:bottom', name: 'P', pos: { x: c.x, y: c.y - r, z: 0 }, role: 'base' },
+        { id: 'sphere:west', name: 'W', pos: { x: c.x - r, y: c.y, z: 0 }, role: 'esquerda' },
+        { id: 'sphere:east', name: 'E', pos: { x: c.x + r, y: c.y, z: 0 }, role: 'direita' },
+      ];
+    }
+
+    const projected = g.vertices.map((p) => ({ x: p.x, y: p.y, z: 0 }));
+    const hull = G.convexHullXY(projected);
+    const round = (v) => Math.round(v * 1e6) / 1e6;
+    const unique = [];
+    for (const p of hull) {
+      if (!unique.some((q) => round(q.x) === round(p.x) && round(q.y) === round(p.y))) {
+        unique.push(p);
+      }
+    }
+    const minY = Math.min(...unique.map((p) => p.y));
+    const anchors = unique.map((p, i) => ({
+      id: `${g.id}:s${i}`,
+      name: `${g.id === 'building' ? 'B' : 'P'}${i + 1}`,
+      pos: p,
+      role: Math.abs(p.y - minY) < 1e-6 ? 'canto da base' : 'canto do topo',
+    }));
+    anchors.push({
+      id: `${g.id}:sbase`,
+      name: 'M',
+      pos: { x: object.position.x, y: minY, z: 0 },
+      role: 'meio da base',
+    });
+    return anchors;
+  }
+
   /** Recalcula geometrias, pontos derivados, sombras e medidas. */
   function rebuild() {
     const points = new Map();
@@ -95,12 +147,19 @@ export function createStore() {
     const geometries = {
       building: buildingGeometry(o.building),
       pyramid: pyramidGeometry(o.pyramid),
+      sphere: sphereGeometry(o.sphere),
     };
 
     // 1. Pontos ancorados nos objetos presentes na cena.
+    //    No modo 2D o que existe é a silhueta vista de frente: o prédio vira um
+    //    retângulo, a pirâmide um triângulo e a esfera um círculo. Os cantos
+    //    saem da projeção dos vértices reais, então medir base e altura ali dá
+    //    exatamente as dimensões do sólido.
+    const flat = state.view === '2d';
     for (const g of Object.values(geometries)) {
       if (o[g.id]?.hidden) continue;
-      for (const a of g.anchors) {
+      const anchors = flat ? silhouetteAnchors(g, o[g.id]) : g.anchors;
+      for (const a of anchors) {
         addRuntimePoint(points, {
           id: a.id,
           name: a.name,
@@ -113,26 +172,29 @@ export function createStore() {
       }
     }
 
-    // Observador: ponto de pé e ponto do olho.
+    // Observador: ponto de pé e ponto do olho. Ele vive fora do plano de
+    // desenho, então não aparece na vista de frente.
     const obs = o.observer;
-    addRuntimePoint(points, {
-      id: 'observer:foot',
-      name: 'Obs',
-      pos: { ...obs.position },
-      kind: 'anchor',
-      owner: 'observer',
-      role: 'observador (pé)',
-      draggable: true,
-    });
-    addRuntimePoint(points, {
-      id: 'observer:eye',
-      name: 'Olho',
-      pos: { x: obs.position.x, y: obs.position.y + obs.eyeHeight, z: obs.position.z },
-      kind: 'anchor',
-      owner: 'observer',
-      role: 'observador (olho)',
-      draggable: false,
-    });
+    if (!flat) {
+      addRuntimePoint(points, {
+        id: 'observer:foot',
+        name: 'Obs',
+        pos: { ...obs.position },
+        kind: 'anchor',
+        owner: 'observer',
+        role: 'observador (pé)',
+        draggable: true,
+      });
+      addRuntimePoint(points, {
+        id: 'observer:eye',
+        name: 'Olho',
+        pos: { x: obs.position.x, y: obs.position.y + obs.eyeHeight, z: obs.position.z },
+        kind: 'anchor',
+        owner: 'observer',
+        role: 'observador (olho)',
+        draggable: false,
+      });
+    }
 
     // 2. Pontos livres criados pelo usuário.
     //    `origin` guarda o vértice em que a ponta foi encaixada; herdar dali o
@@ -233,12 +295,17 @@ export function createStore() {
     const sunVec = S.sunVector(state.sun.elevation, state.sun.azimuth);
     const shadows = {};
     for (const g of Object.values(geometries)) {
-      if (o[g.id]?.hidden) {
+      if (o[g.id]?.hidden || flat) {
+        // Na vista de frente a sombra não é desenhada: ela depende do azimute,
+        // que só faz sentido no espaço.
         shadows[g.id] = { polygon: [], source: [], area: 0 };
         continue;
       }
+      // A esfera não tem vértices: quem projeta sombra é o círculo máximo
+      // perpendicular ao raio de luz.
+      const casters = g.silhouette ? g.silhouette(sunVec) : g.vertices;
       const { polygon, source } = S.shadowPolygon(
-        g.vertices,
+        casters,
         state.sun.elevation,
         state.sun.azimuth,
       );
@@ -336,6 +403,16 @@ export function createStore() {
           direction: normalize(sub(b.pos, a.pos)),
         };
       }
+      case 'area': {
+        const pts = P.map((p) => p.pos);
+        return {
+          names: P.map((p) => p.name),
+          area: G.polygonArea3D(pts),
+          perimeter: G.polygonPerimeter(pts),
+          planarity: G.planarityDeviation(pts),
+          points: pts,
+        };
+      }
       case 'triangle': {
         const [a, b, cc] = P;
         return {
@@ -395,6 +472,7 @@ export function createStore() {
       selection: [...state.selection],
       experiment: state.experiment ? { ...state.experiment } : null,
       mode: state.mode,
+      view: state.view,
       hiddenValues: [...state.hiddenValues],
       pointSeq,
       constructionSeq,
@@ -415,6 +493,7 @@ export function createStore() {
     state.selection = [...snap.selection];
     state.experiment = snap.experiment ? { ...snap.experiment } : null;
     state.mode = snap.mode;
+    state.view = snap.view ?? '3d';
     state.hiddenValues = new Set(snap.hiddenValues);
     // Os contadores voltam junto para novos ids não colidirem com os antigos.
     pointSeq = snap.pointSeq;
@@ -479,7 +558,8 @@ export function createStore() {
     addPoint(pos, { name, origin } = {}) {
       record();
       const id = `p${++pointSeq}`;
-      const point = { id, name: name || nextPointName(), pos: { ...pos }, origin };
+      const place = state.view === '2d' ? { x: pos.x, y: pos.y, z: 0 } : { ...pos };
+      const point = { id, name: name || nextPointName(), pos: place, origin };
       state.freePoints.set(id, point);
       changed('point:add');
       return id;
@@ -489,7 +569,8 @@ export function createStore() {
       const free = state.freePoints.get(id);
       if (free) {
         record();
-        free.pos = { ...pos };
+        // Na vista de frente tudo vive no plano z = 0.
+        free.pos = state.view === '2d' ? { x: pos.x, y: pos.y, z: 0 } : { ...pos };
         changed('point:move');
         return true;
       }
@@ -582,6 +663,22 @@ export function createStore() {
     setExperiment(experiment) {
       state.experiment = experiment;
       changed('experiment');
+    },
+
+    /**
+     * Alterna entre a vista 3D e a vista de frente (2D).
+     * As construções são limpas na troca: uma medida tomada no espaço não tem
+     * o mesmo significado no plano, e o contrário também vale.
+     */
+    setView(view) {
+      if (state.view === view) return;
+      record();
+      state.view = view === '2d' ? '2d' : '3d';
+      state.constructions = [];
+      state.freePoints.clear();
+      state.selection = [];
+      changed('view');
+      emitter.emit('view', state.view);
     },
 
     /* Desfazer e refazer. */

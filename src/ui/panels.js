@@ -165,7 +165,7 @@ export function createInspector(container, store, viewport) {
       return section('Modo livre', [
         el('p', {
           class: 'help',
-          text: 'Use a régua (R) para medir distâncias e o transferidor (T) para medir ângulos. S volta para mover a cena. Escolha um experimento na barra de cima para receber um problema pronto.',
+          text: 'Régua (R) mede distâncias, transferidor (T) mede ângulos, área (A) mede superfícies e S volta a mover a cena. O botão 2D deixa a cena de frente, para trabalhar só com base e altura.',
         }),
       ]);
     }
@@ -441,6 +441,10 @@ export function createInspector(container, store, viewport) {
         return `distância ${F.meters(m.distance)}`;
       case 'parallel':
         return `paralela a ${m.names[1]}${m.names[2]}`;
+      case 'area':
+        return `área ${F.squareMeters(m.area)} · perímetro ${F.meters(m.perimeter)}${
+          m.planarity > 0.05 ? ' · pontos fora de um plano' : ''
+        }`;
       case 'triangle':
         return `área ${F.squareMeters(m.area)} · ângulos ${F.degrees(m.angles.A, 1)} / ${F.degrees(
           m.angles.B,
@@ -455,6 +459,7 @@ export function createInspector(container, store, viewport) {
 
   const TYPE_LABEL = {
     ruler: 'régua',
+    area: 'área',
     angle: 'transferidor',
     segment: 'segmento',
     distance: 'distância',
@@ -581,6 +586,20 @@ export function createInspector(container, store, viewport) {
       }),
     ];
 
+    const sphereControls = [
+      slider({
+        label: 'Raio',
+        get: () => store.state.objects.sphere.radius,
+        min: 1,
+        max: 20,
+        step: 0.5,
+        unit: 'm',
+        disabled: hidden('sphere.radius'),
+        bind,
+        onInput: (v) => store.setObjectParam('sphere', 'radius', v),
+      }),
+    ];
+
     const observerControls = [
       slider({
         label: 'Distância X',
@@ -632,6 +651,20 @@ export function createInspector(container, store, viewport) {
         { bind },
       ),
       row(
+        'Esfera · área da superfície',
+        () =>
+          hidden('sphere.radius')
+            ? '?'
+            : F.squareMeters(store.geometry('sphere').metrics['área da superfície']),
+        { bind },
+      ),
+      row(
+        'Esfera · volume',
+        () =>
+          hidden('sphere.radius') ? '?' : F.cubicMeters(store.geometry('sphere').metrics.volume),
+        { bind },
+      ),
+      row(
         'Pirâmide · volume',
         () => (hidden('pyramid.height') ? '?' : F.cubicMeters(store.geometry('pyramid').metrics.volume)),
         { bind },
@@ -646,6 +679,8 @@ export function createInspector(container, store, viewport) {
         ...buildingControls,
         el('h4', { class: 'group', text: 'Pirâmide' }),
         ...pyramidControls,
+        el('h4', { class: 'group', text: 'Esfera' }),
+        ...sphereControls,
         el('h4', { class: 'group', text: 'Observador' }),
         ...observerControls,
         disclosure('formulas-solidos', 'Cálculos dos sólidos', metrics(), { openState }),
@@ -701,6 +736,7 @@ export function createInspector(container, store, viewport) {
     challengeAnswer = '';
     challengeResult = null;
     revealed = false;
+    store.setView(def.view === '2d' ? '2d' : '3d');
     const { focus } = def.setup(store, { challenge: mode === 'desafio' });
     store.setExperiment({ id, mode });
     applyHidden();
@@ -714,6 +750,11 @@ export function createInspector(container, store, viewport) {
     challengeAnswer = '';
     challengeResult = null;
     revealed = false;
+    // Um experimento pode ter deixado objetos fora de cena; no modo livre todos
+    // voltam.
+    for (const id of ['building', 'pyramid', 'sphere']) {
+      store.setObjectParam(id, 'hidden', false);
+    }
     store.setExperiment(null);
     store.state.hiddenValues = new Set();
     store.clearAll();
@@ -734,6 +775,8 @@ const SHORT_TITLES = {
   'elevation-height': 'Ângulo de visada',
   'pyramid-study': 'Dentro da pirâmide',
   'pyramid-shadow': 'Sombra da pirâmide',
+  'facade-area': 'Fachada 2D',
+  'sphere-volume': 'Esfera',
 };
 
 export function createTopBar(container, store, viewport, inspector) {
@@ -780,6 +823,22 @@ export function createTopBar(container, store, viewport, inspector) {
       ]),
     ]);
 
+    const flat = store.state.view === '2d';
+    const viewToggle = el('div', { class: 'switch view-switch' }, [
+      el('button', {
+        class: `chip${!flat ? ' active' : ''}`,
+        text: '3D',
+        title: 'Espaço: áreas, volumes e sombras',
+        onClick: () => store.setView('3d'),
+      }),
+      el('button', {
+        class: `chip${flat ? ' active' : ''}`,
+        text: '2D',
+        title: 'Vista de frente: base e altura no plano',
+        onClick: () => store.setView('2d'),
+      }),
+    ]);
+
     const history = store.history();
     const undoButton = el('button', {
       class: 'chip icon-chip',
@@ -813,6 +872,7 @@ export function createTopBar(container, store, viewport, inspector) {
 
     container.appendChild(
       el('div', { class: 'top-actions' }, [
+        viewToggle,
         el('div', { class: 'history-group' }, [undoButton, redoButton]),
         viewMenu,
         themeButton,
@@ -821,7 +881,7 @@ export function createTopBar(container, store, viewport, inspector) {
   }
 
   store.on('change', (payload) => {
-    if (payload.reason === 'mode' || payload.reason === 'experiment') render();
+    if (['mode', 'experiment', 'view'].includes(payload.reason)) render();
   });
   render();
   return { render };

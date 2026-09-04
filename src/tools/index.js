@@ -6,7 +6,8 @@
  *
  * Contrato:
  *   id, label, icon, hint  → identificação e texto de contexto
- *   key                    → tecla de atalho (R régua, T transferidor, S mover)
+ *   key                    → tecla de atalho (R régua, T transferidor, A área,
+ *                            S mover cena)
  *   picks                  → quantos pontos a ferramenta consome (0 = livre)
  *   surfaceClick           → true se um clique no chão/objeto cria um ponto
  *   ownPoints              → a ferramenta cria pontas próprias (cópias) mesmo ao
@@ -47,6 +48,19 @@ export const TOOLS = [
     stepHint: (i) => ['Clique no vértice do ângulo', 'Primeiro lado', 'Segundo lado'][i],
     // O estado guarda o ângulo como A → B → C, com B no vértice.
     onComplete: (store, [vertex, a, b]) => store.addConstruction('angle', [a, vertex, b]),
+  },
+  {
+    id: 'area',
+    primary: true,
+    key: 'a',
+    label: 'Área',
+    icon: '▦',
+    picks: 4,
+    createsPoints: true,
+    ownPoints: true,
+    hint: 'Quatro cantos de uma face ou de um terreno: sai a área e o perímetro.',
+    stepHint: (i) => `Canto ${i + 1} de 4`,
+    onComplete: (store, ids) => store.addConstruction('area', ids),
   },
   {
     id: 'select',

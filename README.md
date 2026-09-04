@@ -70,10 +70,29 @@ mutação no estado → rebuild() → pontos ancorados
 - iluminação com sombras projetadas, controladas por elevação e azimute solar
   (azimute 0° = Norte, 90° = Leste, sentido horário);
 - objetos: prédio (prisma retangular com fachada de pavimentos e janelas),
-  pirâmide de base quadrada em alvenaria de pedra, observador e Sol;
-  o detalhamento é textura procedural, então a geometria continua exata;
+  pirâmide de base quadrada em alvenaria de pedra, esfera apoiada no chão,
+  observador e Sol; o detalhamento é textura procedural, então a geometria
+  continua exata;
 - os vértices, o centro da base, o centro do topo, o ápice e os pontos médios das
   arestas são pontos selecionáveis.
+
+## Duas vistas
+
+O botão **3D / 2D** na barra superior troca o tipo de trabalho.
+
+No **3D** a câmera é perspectiva e a cena tem Sol, sombras e volume: é onde
+fazem sentido área de faces, volume e os problemas de sombra.
+
+No **2D** a câmera vira ortográfica de frente e trava a rotação. O que aparece é
+a silhueta no plano z = 0: o prédio é um retângulo, a pirâmide um triângulo e a
+esfera um círculo. Os cantos saem da projeção dos vértices reais, então medir
+ali dá exatamente a base e a altura do sólido. Sol, sombra e observador saem de
+cena, porque dependem da terceira dimensão, e todo ponto criado fica preso ao
+plano de desenho. Trocar de vista limpa as construções: uma medida tomada no
+espaço não significa o mesmo no plano.
+
+A esfera não tem vértices para projetar, então sua sombra vem do círculo máximo
+perpendicular ao raio de luz — a matemática exata, não uma aproximação visual.
 
 ## Interface
 
@@ -89,8 +108,10 @@ cena 3D redesenha no máximo uma vez por quadro, só quando algo mudou.
 
 ## Ferramentas
 
-À vista ficam três: **régua** (`R`), que funciona como trena, **transferidor**
-(`T`) e **mover cena** (`S`), esta última para girar e aproximar sem risco de
+À vista ficam quatro: **régua** (`R`), que funciona como trena, **transferidor**
+(`T`), **área** (`A`), que fecha quatro cantos de uma face ou de um terreno e
+devolve área e perímetro (avisando quando os pontos não são coplanares), e
+**mover cena** (`S`), esta última para girar e aproximar sem risco de
 criar medidas sem querer. Ponto, segmento, projeção, raio de sol,
 perpendicular, paralela, triângulo, plano vertical e apagar ficam em "Mais
 ferramentas", nas teclas numéricas. Todas operam sobre pontos genéricos, sem
@@ -128,6 +149,8 @@ observador no plano horizontal; `Shift`+arrastar move na vertical.
 3. **Pirâmide: seção e apótema** — plano vertical pelo centro revelando o
    triângulo retângulo `g = √(h² + (a/2)²)`.
 4. **Pirâmide: altura pela sombra** — sombra do ápice como régua.
+5. **Fachada: base e altura** — na vista 2D, `A = b × h`.
+6. **Esfera: raio e volume** — do diâmetro medido a `V = (4/3)·π·r³`.
 
 Os experimentos não entregam medidas prontas: eles preparam a cena, dizem o que
 precisa ser medido e ficam esperando. A fórmula só produz resultado quando a

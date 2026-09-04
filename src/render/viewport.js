@@ -12,6 +12,7 @@ import { createOverlay } from './overlay.js';
 import {
   angleArcPoints,
   angleSector,
+  areaPatch,
   rulerDimension,
   setLineResolution,
   lineMaterial,
@@ -43,6 +44,7 @@ const COLORS = {
   projection: 0xd6455d,
   ray: 0xe8a020,
   ruler: 0x0f766e,
+  area: 0x7c3aed,
   triangle: 0x7a5af5,
   plane: 0x2aa8b8,
   helper: 0x8a94a6,
@@ -94,8 +96,16 @@ export function createViewport(container, store) {
   scene.background = new THREE.Color(palette.sky);
   scene.fog = new THREE.Fog(palette.fog, 180, 460);
 
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
-  camera.position.set(42, 30, 52);
+  /* Duas câmeras: perspectiva no 3D e ortográfica na vista de frente, onde
+     paralelas precisam continuar paralelas para a leitura de base e altura
+     ser fiel. `camera` aponta sempre para a que está em uso. */
+  const perspective = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
+  perspective.position.set(42, 30, 52);
+  const ortho = new THREE.OrthographicCamera(-30, 30, 20, -20, -500, 1000);
+  ortho.position.set(0, 12, 60);
+
+  let camera = perspective;
+  let flatView = store.state.view === '2d';
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 6, 0);
@@ -142,6 +152,21 @@ export function createViewport(container, store) {
   gridCoarse.material.transparent = true;
   gridCoarse.material.opacity = 0.7;
   scene.add(gridCoarse);
+
+  /* Grade da vista de frente: no plano XY, com a linha do chão destacada. */
+  const flatGrid = new THREE.GridHelper(200, 200, palette.gridFine, palette.gridFine);
+  flatGrid.rotation.x = Math.PI / 2;
+  flatGrid.material.transparent = true;
+  flatGrid.material.opacity = 0.3;
+  flatGrid.visible = false;
+  scene.add(flatGrid);
+
+  const flatGridCoarse = new THREE.GridHelper(200, 20, palette.gridCoarse, palette.gridCoarse);
+  flatGridCoarse.rotation.x = Math.PI / 2;
+  flatGridCoarse.material.transparent = true;
+  flatGridCoarse.material.opacity = 0.6;
+  flatGridCoarse.visible = false;
+  scene.add(flatGridCoarse);
 
   const axes = new THREE.Group();
   const axisSpec = [
@@ -239,6 +264,25 @@ export function createViewport(container, store) {
   );
   solids.add(pyramidEdges);
 
+  /* Esfera: geometria exata, textura fosca para dar volume à leitura. */
+  const sphereMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 48, 32),
+    new THREE.MeshStandardMaterial({ color: 0xd96f4f, roughness: 0.62, metalness: 0.05 }),
+  );
+  sphereMesh.userData.objectId = 'sphere';
+  solids.add(sphereMesh);
+
+  const sphereEquator = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(
+      Array.from({ length: 64 }, (_, i) => {
+        const t = (i / 64) * Math.PI * 2;
+        return new THREE.Vector3(Math.cos(t), 0, Math.sin(t));
+      }),
+    ),
+    new THREE.LineBasicMaterial({ color: 0xffe8dd, transparent: true, opacity: 0.45 }),
+  );
+  solids.add(sphereEquator);
+
   const observerGroup = new THREE.Group();
   const observerBody = new THREE.Mesh(
     new THREE.CylinderGeometry(0.28, 0.28, 1.4, 16),
@@ -323,12 +367,21 @@ export function createViewport(container, store) {
     pyramidEdges.position.copy(pyramidMesh.position);
     pyramidEdges.rotation.copy(pyramidMesh.rotation);
 
+    const sph = store.state.objects.sphere;
+    sphereMesh.scale.setScalar(sph.radius);
+    sphereMesh.position.set(sph.position.x, sph.position.y + sph.radius, sph.position.z);
+    sphereEquator.scale.setScalar(sph.radius);
+    sphereEquator.position.copy(sphereMesh.position);
+    sphereMesh.visible = !sph.hidden;
+    sphereEquator.visible = !sph.hidden && !flatView;
+
     buildingMesh.visible = !b.hidden;
     buildingEdges.visible = !b.hidden;
     pyramidMesh.visible = !p.hidden;
     pyramidEdges.visible = !p.hidden;
 
     observerGroup.position.set(o.position.x, o.position.y, o.position.z);
+    observerGroup.visible = !flatView;
 
     const sun = store.state.sun;
     const sp = sunPosition(sun.elevation, sun.azimuth, sun.distance);
@@ -337,7 +390,7 @@ export function createViewport(container, store) {
     sunLight.target.updateMatrixWorld();
     sunLight.intensity = sun.elevation > 0 ? 1.4 + Math.sin(THREE.MathUtils.degToRad(sun.elevation)) : 0.05;
     sunMarker.position.set(sp.x, sp.y, sp.z);
-    sunMarker.visible = sun.elevation > 0;
+    sunMarker.visible = sun.elevation > 0 && !flatView;
     hemi.intensity = sun.elevation > 0 ? 0.45 : 0.15;
   }
 
@@ -388,7 +441,7 @@ export function createViewport(container, store) {
     const list = [];
 
     if (showLabels) {
-      for (const l of axisLabels) list.push(l);
+      if (!flatView) for (const l of axisLabels) list.push(l);
       // Nome do ponto só quando ele está selecionado ou sob o cursor.
       for (const p of store.allPoints()) {
         if (p.id !== hoverId && !store.state.selection.includes(p.id)) continue;
@@ -586,6 +639,22 @@ export function createViewport(container, store) {
         constructionsGroup.add(makeLine([p.pos, end.pos], lineMaterial(COLORS.plane)));
       }
 
+      if (c.type === 'area') {
+        const pts = P.map((p) => p.pos);
+        const loop = makeLoop(pts, lineMaterial(COLORS.area, { width: 4 }));
+        if (loop) constructionsGroup.add(loop);
+        const fill = areaPatch(pts, COLORS.area);
+        if (fill) constructionsGroup.add(fill);
+        if (showLabels) {
+          const centro = pts.reduce(
+            (acc, p) => ({ x: acc.x + p.x / pts.length, y: acc.y + p.y / pts.length, z: acc.z + p.z / pts.length }),
+            { x: 0, y: 0, z: 0 },
+          );
+          const aviso = m.planarity > 0.05 ? ' ⚠' : '';
+          pushLabel(list, centro, `${F.squareMeters(m.area)}${aviso}`, 'measure-label area');
+        }
+      }
+
       if (c.type === 'triangle') {
         const [a, b, cc] = P;
         const loop = makeLoop([a.pos, b.pos, cc.pos], lineMaterial(COLORS.triangle));
@@ -734,7 +803,7 @@ export function createViewport(container, store) {
   }
 
   function pickSurface() {
-    const targets = [ground, buildingMesh, pyramidMesh].filter((m) => m.visible);
+    const targets = [ground, buildingMesh, pyramidMesh, sphereMesh].filter((m) => m.visible);
     const hits = raycaster.intersectObjects(targets, true);
     if (!hits.length) return null;
     const h = hits[0];
@@ -748,6 +817,7 @@ export function createViewport(container, store) {
   function cursorPosition(screen) {
     const snap = findSnap(screen);
     if (snap) return snap.pos;
+    if (flatView) return planeIntersection(v3(0, 0, 1), v3(0, 0, 0));
     const hit = pickSurface();
     if (hit) return hit.pos;
     return planeIntersection(v3(0, 1, 0), v3(0, 0, 0));
@@ -761,7 +831,12 @@ export function createViewport(container, store) {
   function resolveClick(screen, tool) {
     const snap = findSnap(screen);
     if (snap && !tool.ownPoints && snap.id) return snap.id;
-    const pos = snap ? snap.pos : pickSurface()?.pos;
+    // Na vista de frente todo clique cai no plano de desenho z = 0.
+    const pos = snap
+      ? snap.pos
+      : flatView
+        ? planeIntersection(v3(0, 0, 1), v3(0, 0, 0))
+        : pickSurface()?.pos;
     if (!pos) return null;
     if (!tool.ownPoints && !tool.createsPoints && !tool.surfaceClick) return null;
     return store.addPoint(pos, { origin: snap?.id });
@@ -855,9 +930,13 @@ export function createViewport(container, store) {
         target = snap.pos;
       } else {
         // Plano voltado para a câmera: a ponta sobe, desce e anda de lado.
-        const camDir = new THREE.Vector3();
-        camera.getWorldDirection(camDir);
-        target = planeIntersection(normalize(v3(camDir.x, 0, camDir.z)), point.pos);
+        if (flatView) {
+          target = planeIntersection(v3(0, 0, 1), v3(0, 0, 0));
+        } else {
+          const camDir = new THREE.Vector3();
+          camera.getWorldDirection(camDir);
+          target = planeIntersection(normalize(v3(camDir.x, 0, camDir.z)), point.pos);
+        }
         if (target) target = applyAxisLock({ ...target, y: Math.max(0, target.y) }, drag.anchor);
       }
       if (target) store.movePoint(drag.id, target);
@@ -934,8 +1013,14 @@ export function createViewport(container, store) {
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     setLineResolution(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    perspective.aspect = w / h;
+    perspective.updateProjectionMatrix();
+    if (flatView) {
+      const halfH = (ortho.top - ortho.bottom) / 2;
+      ortho.left = -halfH * (w / h);
+      ortho.right = halfH * (w / h);
+      ortho.updateProjectionMatrix();
+    }
     needsRender = true;
   }
   const resizeObserver = new ResizeObserver(resize);
@@ -957,6 +1042,7 @@ export function createViewport(container, store) {
   }
   animate();
 
+  store.on('view', applyView);
   store.on('tool', () => {
     preview = null;
     refresh();
@@ -980,6 +1066,60 @@ export function createViewport(container, store) {
   onThemeChange(setTheme);
 
   /**
+   * Liga a vista de frente (2D) ou volta para o espaço (3D).
+   *
+   * Em 2D a câmera vira ortográfica e para de girar: o desenho passa a ser a
+   * projeção do sólido no plano z = 0, que é onde a silhueta e as medidas de
+   * base e altura vivem.
+   */
+  function applyView() {
+    flatView = store.state.view === '2d';
+    camera = flatView ? ortho : perspective;
+    controls.object = camera;
+    controls.enableRotate = !flatView;
+    controls.enablePan = true;
+
+    gridFine.visible = !flatView;
+    gridCoarse.visible = !flatView;
+    ground.visible = !flatView;
+    flatGrid.visible = flatView;
+    flatGridCoarse.visible = flatView;
+    axes.visible = !flatView;
+    observerGroup.visible = !flatView;
+    sunMarker.visible = !flatView && store.state.sun.elevation > 0;
+
+    if (flatView) {
+      const height = Math.max(
+        store.state.objects.building.hidden ? 0 : store.state.objects.building.height,
+        store.state.objects.pyramid.hidden ? 0 : store.state.objects.pyramid.height,
+        store.state.objects.sphere.hidden ? 0 : store.state.objects.sphere.radius * 2,
+        10,
+      );
+      controls.target.set(0, height / 2, 0);
+      ortho.position.set(0, height / 2, 80);
+      ortho.up.set(0, 1, 0);
+      frameOrtho(height * 1.6);
+    }
+    resize();
+    settleCamera();
+    refresh();
+  }
+
+  /** Ajusta a janela da câmera ortográfica para caber `worldHeight` metros. */
+  function frameOrtho(worldHeight) {
+    const w = container.clientWidth || 1;
+    const h = container.clientHeight || 1;
+    const halfH = worldHeight / 2;
+    const halfW = halfH * (w / h);
+    ortho.left = -halfW;
+    ortho.right = halfW;
+    ortho.top = halfH;
+    ortho.bottom = -halfH;
+    ortho.zoom = 1;
+    ortho.updateProjectionMatrix();
+  }
+
+  /**
    * Aplica imediatamente uma mudança de câmera.
    * Sem isto a inércia continua interpolando o enquadramento anterior e a
    * vista escolhida chega torta.
@@ -996,6 +1136,7 @@ export function createViewport(container, store) {
   return {
     refresh,
     setTheme,
+    applyView,
     setLabelsVisible(value) {
       showLabels = value;
       refresh();
@@ -1015,6 +1156,17 @@ export function createViewport(container, store) {
     focusOn(target) {
       const t = target || v3(0, 6, 0);
       const distance = target && target.distance ? target.distance : 55;
+
+      // Na vista de frente o enquadramento muda só a janela e o alvo: a direção
+      // continua sendo de frente, senão o desenho deixa de ser a silhueta.
+      if (flatView) {
+        controls.target.set(t.x, t.y, 0);
+        ortho.position.set(t.x, t.y, 80);
+        frameOrtho(Math.max(12, distance * 0.75));
+        settleCamera();
+        return;
+      }
+
       controls.target.set(t.x, t.y, t.z);
       const dir = normalize(v3(0.75, 0.55, 1));
       camera.position.set(
@@ -1025,6 +1177,7 @@ export function createViewport(container, store) {
       settleCamera();
     },
     setView(name) {
+      if (flatView) return; // a vista de frente é a própria vista
       const t = controls.target.clone();
       const d = camera.position.distanceTo(t);
       const views = {
@@ -1037,7 +1190,9 @@ export function createViewport(container, store) {
       camera.position.copy(t.clone().add(dir));
       settleCamera();
     },
-    camera,
+    get camera() {
+      return camera;
+    },
     scene,
   };
 }

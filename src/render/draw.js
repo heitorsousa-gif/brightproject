@@ -114,6 +114,32 @@ export function angleSector(vertex, arcPoints, color, opacity = 0.28) {
   return mesh;
 }
 
+/**
+ * Preenchimento translúcido de um polígono qualquer no espaço (leque de
+ * triângulos a partir do primeiro vértice), usado pela ferramenta de área.
+ */
+export function areaPatch(points, color, opacity = 0.22) {
+  if (points.length < 3) return null;
+  const positions = [];
+  for (let i = 1; i < points.length - 1; i++) {
+    for (const p of [points[0], points[i], points[i + 1]]) positions.push(p.x, p.y, p.z);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
 /** Polígono horizontal preenchido (sombras, planos do chão). */
 export function makeGroundPolygon(points, color, opacity = 0.35, y = 0.02) {
   if (points.length < 3) return null;

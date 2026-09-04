@@ -242,16 +242,18 @@ export function percentError(computed, actual) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Fecho convexo (monotone chain) de pontos no plano XZ.
- * Entrada e saída em coordenadas 3D; a coordenada Y é preservada do
- * ponto original. Usado para o contorno geométrico das sombras.
+ * Fecho convexo (monotone chain) em um plano coordenado.
+ * `axes` diz quais componentes formam o plano: ['x','z'] para o chão,
+ * ['x','y'] para a vista de frente. Os pontos devolvidos são os originais,
+ * com todas as coordenadas preservadas.
  */
-export function convexHullXZ(points) {
+export function convexHull2D(points, axes = ['x', 'z']) {
+  const [u, v] = axes;
   if (points.length < 3) return points.map((p) => ({ ...p }));
   const pts = points
     .map((p) => ({ ...p }))
-    .sort((p, q) => (p.x === q.x ? p.z - q.z : p.x - q.x));
-  const cross2 = (o, a, b) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+    .sort((p, q) => (p[u] === q[u] ? p[v] - q[v] : p[u] - q[u]));
+  const cross2 = (o, a, b) => (a[u] - o[u]) * (b[v] - o[v]) - (a[v] - o[v]) * (b[u] - o[u]);
 
   const lower = [];
   for (const p of pts) {
@@ -271,6 +273,50 @@ export function convexHullXZ(points) {
   lower.pop();
   upper.pop();
   return lower.concat(upper);
+}
+
+/** Fecho convexo no plano do chão (XZ), usado pelas sombras. */
+export const convexHullXZ = (points) => convexHull2D(points, ['x', 'z']);
+
+/** Fecho convexo na vista de frente (XY), usado pela silhueta do modo 2D. */
+export const convexHullXY = (points) => convexHull2D(points, ['x', 'y']);
+
+/**
+ * Área de um polígono qualquer no espaço, pela fórmula de Newell.
+ * Vale para polígonos planos; `planarityDeviation` mede o quanto o contorno
+ * foge de um plano, para a interface avisar quando a conta não se aplica.
+ */
+export function polygonArea3D(points) {
+  if (points.length < 3) return 0;
+  let normal = v3(0, 0, 0);
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    normal = add(normal, cross(a, b));
+  }
+  return length(normal) / 2;
+}
+
+/** Perímetro de um polígono fechado. */
+export function polygonPerimeter(points) {
+  let total = 0;
+  for (let i = 0; i < points.length; i++) {
+    total += dist3(points[i], points[(i + 1) % points.length]);
+  }
+  return total;
+}
+
+/**
+ * Maior distância dos vértices ao plano médio do polígono.
+ * Zero significa que os pontos são coplanares.
+ */
+export function planarityDeviation(points) {
+  if (points.length < 4) return 0;
+  const [a, b, c] = points;
+  const normal = cross(sub(b, a), sub(c, a));
+  if (length(normal) < EPS) return Infinity;
+  const plane = makePlane(a, normal);
+  return Math.max(...points.map((p) => Math.abs(signedDistanceToPlane(p, plane))));
 }
 
 /** Área de um polígono no plano XZ (valor absoluto, fórmula do shoelace). */

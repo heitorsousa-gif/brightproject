@@ -8,7 +8,7 @@
  * A base de todos os sólidos assenta em y = position.y (chão local).
  */
 
-import { add, rotateY, toRadians, v3 } from './vec3.js';
+import { add, cross as crossVec, normalize as normalizeVec, rotateY, toRadians, v3 } from './vec3.js';
 import { distance3D } from './geometry.js';
 
 const place = (local, position, rotationDeg) =>
@@ -140,6 +140,78 @@ export function pyramidGeometry(params) {
       'área da base': a * a,
       'área lateral': 2 * a * apothem,
       volume: (a * a * h) / 3,
+    },
+  };
+}
+
+/**
+ * Esfera apoiada no chão: o centro fica a uma altura igual ao raio.
+ * params: { radius, position, rotation (ignorado) }
+ *
+ * `silhouette(direction)` devolve o círculo máximo perpendicular a uma
+ * direção — é ele que gera a sombra exata da esfera, já que uma esfera não
+ * tem vértices para projetar.
+ */
+export function sphereGeometry(params) {
+  const { radius: r, position } = params;
+  const center = v3(position.x, position.y + r, position.z);
+
+  const anchors = [
+    { id: 'sphere:center', name: 'O', pos: center, role: 'centro' },
+    { id: 'sphere:top', name: 'T', pos: v3(center.x, center.y + r, center.z), role: 'topo' },
+    { id: 'sphere:bottom', name: 'P', pos: v3(center.x, position.y, center.z), role: 'apoio no chão' },
+    { id: 'sphere:east', name: 'E', pos: v3(center.x + r, center.y, center.z), role: 'equador (leste)' },
+    { id: 'sphere:west', name: 'W', pos: v3(center.x - r, center.y, center.z), role: 'equador (oeste)' },
+    { id: 'sphere:north', name: 'N', pos: v3(center.x, center.y, center.z - r), role: 'equador (norte)' },
+    { id: 'sphere:south', name: 'S', pos: v3(center.x, center.y, center.z + r), role: 'equador (sul)' },
+  ];
+
+  // Amostras do equador servem de "vértices" para o contorno em vista 2D.
+  const vertices = [];
+  const SAMPLES = 48;
+  for (let i = 0; i < SAMPLES; i++) {
+    const t = (i / SAMPLES) * Math.PI * 2;
+    vertices.push(v3(center.x + r * Math.cos(t), center.y + r * Math.sin(t), center.z));
+  }
+
+  return {
+    id: 'sphere',
+    kind: 'sphere',
+    center,
+    radius: r,
+    vertices,
+    edges: [],
+    anchors,
+    /** Círculo máximo perpendicular a `direction`, amostrado. */
+    silhouette(direction, samples = 48) {
+      const d = direction;
+      const len = Math.hypot(d.x, d.y, d.z);
+      if (len < 1e-12) return vertices;
+      const n = { x: d.x / len, y: d.y / len, z: d.z / len };
+      // Duas direções perpendiculares a n.
+      const helper = Math.abs(n.y) < 0.9 ? v3(0, 1, 0) : v3(1, 0, 0);
+      const u = normalizeVec(crossVec(n, helper));
+      const w = normalizeVec(crossVec(n, u));
+      const pts = [];
+      for (let i = 0; i < samples; i++) {
+        const t = (i / samples) * Math.PI * 2;
+        pts.push(
+          v3(
+            center.x + r * (u.x * Math.cos(t) + w.x * Math.sin(t)),
+            center.y + r * (u.y * Math.cos(t) + w.y * Math.sin(t)),
+            center.z + r * (u.z * Math.cos(t) + w.z * Math.sin(t)),
+          ),
+        );
+      }
+      return pts;
+    },
+    metrics: {
+      raio: r,
+      diâmetro: 2 * r,
+      'comprimento do equador': 2 * Math.PI * r,
+      'área da superfície': 4 * Math.PI * r * r,
+      'área do círculo máximo': Math.PI * r * r,
+      volume: (4 / 3) * Math.PI * r ** 3,
     },
   };
 }
