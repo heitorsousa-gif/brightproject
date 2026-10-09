@@ -385,6 +385,10 @@ class App:
                 self._post("log", line)
 
         code = devtools.run_gradle(task, on_line)
+        if devtools.last_kept:
+            self._post("log", "Arquivos que você editou foram mantidos (a versão nova ficou ao lado, com .novo): "
+                       + ", ".join(devtools.last_kept))
+            devtools.last_kept = []
         if code != 0:
             raise RuntimeError(f"{title} falhou. Marque \"Modo avançado\" para ver os detalhes.")
         return tracker

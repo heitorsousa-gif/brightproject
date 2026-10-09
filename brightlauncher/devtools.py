@@ -4,11 +4,14 @@ Tudo roda na pasta do usuário, sem privilégios de administrador.
 """
 
 import contextlib
+import hashlib
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -43,8 +46,58 @@ def user_project_dir() -> Path:
     return target
 
 
+MANIFEST = ".modelo.json"
+
+
+def _template_files(template: Path) -> dict:
+    """Arquivos do modelo embutido no executável, com o SHA-1 de cada um."""
+    files = {}
+    for path in template.rglob("*"):
+        rel = path.relative_to(template)
+        if path.is_file() and not (set(rel.parts) & _SKIP):
+            files[rel.as_posix()] = hashlib.sha1(path.read_bytes()).hexdigest()
+    return files
+
+
+def sync_template(template: Path, target: Path) -> list:
+    """Cria ou atualiza o projeto do usuário a partir do modelo do executável.
+
+    Arquivos que o usuário não editou são atualizados. Os editados ficam como estão e a
+    versão nova é salva ao lado com a extensão .novo. Retorna a lista de arquivos mantidos.
+    """
+    new = _template_files(template)
+    manifest_path = target / MANIFEST
+    if manifest_path.exists():
+        old = json.loads(manifest_path.read_text())
+    elif (target / "dev.py").exists():
+        # Projeto copiado por uma versão antiga, sem registro: guarda um backup antes de atualizar
+        backup = target.with_name(f"{target.name}-backup-{time.strftime('%Y%m%d-%H%M%S')}")
+        shutil.copytree(target, backup, ignore=lambda d, names: [n for n in names if n in _SKIP])
+        old = {}
+    else:
+        old = {}
+    kept = []
+    for rel, digest in new.items():
+        src, dst = template / rel, target / rel
+        if dst.exists():
+            current = hashlib.sha1(dst.read_bytes()).hexdigest()
+            if current == digest or old.get(rel) == digest:
+                continue  # já atualizado, ou o modelo não mudou este arquivo (pode ter edição sua)
+            if rel in old and current != old[rel]:
+                shutil.copyfile(src, dst.with_name(dst.name + ".novo"))
+                kept.append(rel)
+                continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+    if os.name != "nt":
+        gradlew = target / "gradlew"
+        gradlew.chmod(gradlew.stat().st_mode | 0o111)
+    manifest_path.write_text(json.dumps(new, indent=1))
+    return kept
+
+
 def project_dir() -> Path:
-    """Pasta do projeto de mod. No executável, é copiada para Documentos na primeira vez."""
+    """Pasta do projeto de mod. No executável, fica em Documentos e é atualizada a cada versão."""
     env = os.environ.get("BRIGHT_MOD_DIR")
     if env:
         return Path(env).expanduser()
@@ -52,16 +105,20 @@ def project_dir() -> Path:
     if repo:
         return repo
     target = user_project_dir()
-    if not (target / "dev.py").exists():
-        template = _bundled_template()
-        if template is None:
-            raise RuntimeError("Projeto de mod não encontrado.")
-        shutil.copytree(template, target, dirs_exist_ok=True,
-                        ignore=lambda d, names: [n for n in names if n in _SKIP])
-        if os.name != "nt":
-            gradlew = target / "gradlew"
-            gradlew.chmod(gradlew.stat().st_mode | 0o111)
+    template = _bundled_template()
+    if template is None:
+        if (target / "dev.py").exists():
+            return target
+        raise RuntimeError("Projeto de mod não encontrado.")
+    global _synced, last_kept
+    if not _synced:
+        last_kept = sync_template(template, target)
+        _synced = True
     return target
+
+
+_synced = False
+last_kept: list = []  # arquivos editados por você que não foram sobrescritos
 
 
 def _dev_module():
