@@ -57,6 +57,32 @@ def _data_uri(data: bytes) -> str:
     return f"data:{mime};base64," + base64.b64encode(data).decode()
 
 
+SKINS_JAVA = Path("src/client/java/br/com/brightbee/meumod/client/Skins.java")
+SKINS_DIR = Path("src/main/resources/assets/meumod/textures/entity/player")
+
+
+def _face(img, skin_id: str, nome: str) -> dict:
+    """Rosto da skin (camada da pele + chapéu/óculos) e os olhos: branco por fora, pupila escura do lado de dentro."""
+    hexa = lambda c: "#%02x%02x%02x" % c[:3]  # noqa: E731
+    base = [[img.getpixel((8 + x, 8 + y)) for x in range(8)] for y in range(8)]
+    hat = [[img.getpixel((40 + x, 8 + y)) for x in range(8)] for y in range(8)]
+    rosto = [[hexa(hat[y][x] if hat[y][x][3] else base[y][x]) for x in range(8)] for y in range(8)]
+    claro = lambda c: min(c[:3]) >= 200  # noqa: E731
+    olhos = []
+    for y in range(2, 7):
+        for x in range(8):
+            px = x + 1 if x < 4 else x - 1
+            if claro(base[y][x]) and not hat[y][x][3] and not claro(base[y][px]) and sum(base[y][px][:3]) < 360:
+                olhos.append({"x": min(x, px), "y": y, "branco": hexa(base[y][x]), "pupila": hexa(base[y][px])})
+    cores = {}
+    for y in range(2, 8):
+        for x in range(8):
+            if not hat[y][x][3]:
+                cores[hexa(base[y][x])] = cores.get(hexa(base[y][x]), 0) + 1
+    pele = max(cores, key=cores.get) if cores else rosto[5][1]
+    return {"id": skin_id, "nome": nome, "rosto": rosto, "olhos": olhos, "pele": pele}
+
+
 class Api:
     """Funções chamadas pela página (window.pywebview.api.*). Atributos privados não vão para o JS."""
 
@@ -106,6 +132,26 @@ class Api:
             uri = None
         self._images[key] = uri
         return uri
+
+    def skins(self):
+        """Rostos (8x8) das skins da turma, lidos do próprio mod, com a posição dos olhos."""
+        if Image is None:
+            return []
+        base = devtools._bundled_template() or devtools._repo_project()
+        if base is None:
+            return []
+        try:
+            java = (base / SKINS_JAVA).read_text(encoding="utf-8")
+        except OSError:
+            return []
+        out = []
+        for skin_id, nome in re.findall(r'new Opcao\("(\w+)",\s*"([^"]+)"', java):
+            try:
+                img = Image.open(base / SKINS_DIR / f"{skin_id}.png").convert("RGBA")
+            except OSError:
+                continue
+            out.append(_face(img, skin_id, nome))
+        return out
 
     def abrir(self, link):
         if isinstance(link, str) and re.match(r"https?://", link):
@@ -225,7 +271,8 @@ def main(argv=None):
     except Exception:  # noqa: BLE001 - sem informação da tela: tamanho padrão
         pass
     window = webview.create_window(NAME, url=str(WEB_DIR / "index.html"), js_api=api, width=width, height=height,
-                                   min_size=(min(900, width), min(600, height)), background_color="#062a33")
+                                   min_size=(min(900, width), min(600, height)), background_color="#062a33",
+                                   on_top=bool(autoteste))  # no autoteste fica na frente para o print
     api._window = window
     if autoteste:
         def watchdog():

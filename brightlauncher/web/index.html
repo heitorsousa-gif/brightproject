@@ -143,8 +143,7 @@ main{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0}
 
 .sanfona{display:flex;gap:10px;min-height:220px;height:100%;container-type:size}
 @container (max-height:330px){
-  .card .mais p{display:none}
-  .card.aberto h3{font-size:18px;-webkit-line-clamp:3}
+  .card.aberto h3{font-size:20px;-webkit-line-clamp:3}
   .card:not(.aberto) h3{-webkit-line-clamp:3}
 }
 .card{flex:1;min-width:0;position:relative;border-radius:18px;overflow:hidden;cursor:pointer;
@@ -161,18 +160,10 @@ main{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0}
 .selo.cat{background:var(--caju);color:#fff}
 .selo.cat.Tecnologia{background:var(--mar);color:#032a2a}
 .selo.cat.Jogos{background:var(--sun);color:#3a2000}
-.selo.fonte{background:rgba(0,0,0,.55);color:#fff}
-.card:not(.aberto) .selo.fonte{display:none}
 .card .info{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:16px 18px}
 .card h3{margin:0;font-weight:700;font-size:13px;line-height:1.2;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 2px #000;
   display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.card.aberto h3{font-family:"Bungee";font-weight:400;font-size:clamp(18px,2vw,26px);line-height:1.15}
-.card time{display:block;font-size:11px;color:#f2d3b5;margin-top:6px;letter-spacing:1px}
-.card .mais{max-height:0;opacity:0;overflow:hidden;transition:max-height .5s,opacity .4s .1s}
-.card.aberto .mais{max-height:160px;opacity:1}
-.card .mais p{margin:8px 0 12px;color:#f6e6d6;font-size:14px;max-width:62ch}
-.ler{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;color:#2a1400;
-  background:var(--sun);padding:7px 12px;border-radius:10px}
+.card.aberto h3{font-family:"Bungee";font-weight:400;font-size:clamp(20px,2.3vw,30px);line-height:1.15}
 .card:focus-visible{border-color:var(--mar)}
 .card.vazio{cursor:default;background:linear-gradient(100deg,var(--glass) 30%,rgba(255,255,255,.12) 50%,var(--glass) 70%) 0 0/300% 100%;
   animation:carrega 1.4s linear infinite}
@@ -181,9 +172,12 @@ main{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0}
 
 /* doca de jogar */
 .doca{display:grid;grid-template-columns:auto 1fr auto;gap:8px 18px;align-items:center;padding:16px 18px}
-.skin{width:64px;height:64px;border-radius:14px;background:linear-gradient(160deg,var(--caju-2),var(--caju-red));
-  display:grid;place-items:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.25)}
-.skin canvas{width:44px;height:44px;image-rendering:pixelated}
+.avatar{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;background:none;border:0;padding:0;color:inherit}
+.skin{width:72px;height:72px;border-radius:16px;background:linear-gradient(160deg,var(--caju-2),var(--caju-red));
+  display:grid;place-items:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.25);transition:transform .18s ease-in}
+.skin.vira{transform:rotateY(90deg)}
+.skin canvas{width:52px;height:52px;image-rendering:pixelated;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
+.avatar span{font-family:"Bungee";font-size:10px;letter-spacing:1px;color:var(--sun);text-shadow:0 1px 0 #000}
 .campo label{display:block;font-size:11px;font-weight:700;letter-spacing:3px;color:var(--mar);margin-bottom:6px}
 .campo input{width:100%;max-width:340px;font:600 20px "Chakra Petch",sans-serif;color:var(--fg);background:rgba(0,0,0,.28);
   border:2px solid var(--line);border-radius:12px;padding:10px 14px;outline:none;transition:border-color .2s,box-shadow .2s}
@@ -242,7 +236,7 @@ main{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0}
   .titulo-sec h2{background:var(--glass-2);padding:6px 10px;border-radius:10px}
   .card.aberto{flex:none;height:330px}
   .doca{grid-template-columns:1fr}
-  .skin{display:none}
+  .avatar{display:none}
   .campo input{max-width:none}
   .cena svg{height:40%}
 }
@@ -304,7 +298,10 @@ main{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0}
   </main>
 
   <section class="doca vidro">
-    <div class="skin" title="Sua skin"><canvas id="skin" width="8" height="8"></canvas></div>
+    <button class="avatar" id="avatar" title="As skins da turma (clique para trocar)">
+      <div class="skin" id="skinbox"><canvas id="skin" width="64" height="64"></canvas></div>
+      <span id="skinnome">CHINCHIN</span>
+    </button>
     <div class="campo">
       <label for="nome">SEU NOME NO JOGO</label>
       <input id="nome" maxlength="16" autocomplete="off" spellcheck="false" placeholder="ex.: Chinchin">
@@ -345,8 +342,42 @@ function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clear
     "..RROOOOOR......",".RROOOOOOOR.....","RROOYOOOOORR....","RROOOYYOOORR....",
     "RROOOOOOOORR....",".RROOOOOOOR.....","..RRROOORR......","....RRRR........"],
     {G:"#2f7d32",g:"#57b15b",L:"#c98a4b",R:"#c81d3a",O:"#ff6a2b",Y:"#ffd23f"},3);
-  pinta("skin",["HHHHHHHH","HHHhHHHH","SSSSSSSS","SWPSSWPS","SSSnnSSS","SBMMMMBS","SBBBBBBS",".BBBBBB."],
-    {H:"#2b1b14",h:"#4a2e20",S:"#c68a62",W:"#fff",P:"#3b2416",n:"#a86d4b",B:"#3a2a22",M:"#5a3a2a"});
+})();
+
+// ---------- avatar: skins da turma (lidas do mod) se revezando, com os olhos seguindo o mouse ----------
+const avatar=(() => {
+  const PADRAO=[{id:"chinchin",nome:"CHINCHIN",olhos:[{x:1,y:3,branco:"#ffffff",pupila:"#3b2416"},{x:5,y:3,branco:"#ffffff",pupila:"#3b2416"}],
+    rosto:["HHHHHHHH","HHHhHHHH","SSSSSSSS","SWPSSWPS","SSSnnSSS","SBMMMMBS","SBBBBBBS","BBBBBBBB"].map(l=>[...l].map(c=>
+      ({H:"#2b1b14",h:"#4a2e20",S:"#c68a62",W:"#ffffff",P:"#3b2416",n:"#a86d4b",B:"#3a2a22",M:"#5a3a2a"})[c]))}];
+  let skins=PADRAO, atual=0, piscando=false;
+  const olhar={x:.5,y:0}, cv=$("skin"), x=cv.getContext("2d"), box=$("skinbox");
+  function desenha(){
+    const s=skins[atual]; x.clearRect(0,0,64,64);
+    s.rosto.forEach((linha,yy)=>linha.forEach((cor,xx)=>{x.fillStyle=cor;x.fillRect(xx*8,yy*8,8,8);}));
+    for(const o of s.olhos){
+      const ex=o.x*8, ey=o.y*8;
+      if(piscando){x.fillStyle=s.pele||s.rosto[Math.min(7,o.y+1)][o.x];x.fillRect(ex,ey,16,8);x.fillStyle=o.pupila;x.fillRect(ex,ey+5,16,2);continue;}
+      x.fillStyle=o.branco;x.fillRect(ex,ey,16,8);
+      x.save();x.beginPath();x.rect(ex,ey,16,8);x.clip();
+      x.fillStyle=o.pupila;x.fillRect(Math.round(ex+olhar.x*8),Math.round(ey+olhar.y*3),8,8);x.restore();
+    }
+  }
+  function troca(passo=1){
+    if(skins.length<2) return;
+    box.classList.add("vira");
+    setTimeout(()=>{atual=(atual+passo+skins.length)%skins.length;$("skinnome").textContent=skins[atual].nome;desenha();box.classList.remove("vira");},180);
+  }
+  let pedido=null;
+  window.addEventListener("mousemove",e=>{
+    const r=cv.getBoundingClientRect(), dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    olhar.x=Math.max(0,Math.min(1,.5+dx/500)); olhar.y=Math.max(-1,Math.min(1,dy/300));
+    if(!pedido) pedido=requestAnimationFrame(()=>{pedido=null;desenha();});
+  });
+  $("avatar").onclick=()=>{troca();reinicia();};
+  let ciclo=null; const reinicia=()=>{clearInterval(ciclo);ciclo=setInterval(()=>troca(),4500);};
+  (function pisca(){setTimeout(()=>{piscando=true;desenha();setTimeout(()=>{piscando=false;desenha();pisca();},140);},2500+Math.random()*3500);})();
+  desenha(); reinicia();
+  return {usa(lista){if(lista&&lista.length){skins=lista;atual=0;$("skinnome").textContent=skins[0].nome;desenha();}}};
 })();
 
 // ---------- tema: dia das 6h às 17h, noite no resto (o botão troca e lembra) ----------
@@ -419,9 +450,9 @@ function montaCards(){
   s.innerHTML="";
   visiveis.forEach((n,i)=>{
     const a=document.createElement("button");a.className="card"+(i===aberto?" aberto":"");
-    a.innerHTML=`<img alt=""><div class="selos"><span class="selo cat ${esc(n.categoria)}">${esc(n.categoria)}</span><span class="selo fonte">${esc(n.fonte)}</span></div>
-      <div class="info"><h3>${esc(n.titulo)}</h3><time>${esc(n.fonte)} · ${quando(n.data)}</time>
-      <div class="mais">${n.resumo?`<p>${esc(n.resumo)}</p>`:""}<span class="ler">Ler matéria ↗</span></div></div>`;
+    a.title=`${n.fonte} · ${quando(n.data)} · clique para ler`;
+    a.innerHTML=`<img alt=""><div class="selos"><span class="selo cat ${esc(n.categoria)}">${esc(n.categoria)}</span></div>
+      <div class="info"><h3>${esc(n.titulo)}</h3></div>`;
     const img=a.querySelector("img");
     const poe=src=>{if(!src){src=pixel(noticias.indexOf(n)+1,n.categoria);img.classList.add("pixel");}
       img.onload=()=>img.classList.add("ok");img.src=src;};
@@ -483,6 +514,7 @@ $("dev").onclick=()=>{api.modo_dev();toast("Abrindo o modo desenvolvedor em outr
   $("nome").value=ini.nome||"";
   if(!ini.nome) $("nome").focus();
   montaAbas();
+  if(api.skins) api.skins().then(l=>avatar.usa(l)).catch(()=>{});
   await Promise.all([carregaClima(),carregaNoticias()]);
   const e=await api.estado(0); if(e.ocupado){$("jogar").disabled=true;$("progresso").classList.add("on");timer=setInterval(acompanha,400);}
   if(ini.autoteste){

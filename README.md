@@ -38,8 +38,10 @@ Teresina e as notícias, em cartões que se abrem ao passar o mouse, separadas e
 | Tecnologia | Tecnoblog, Canaltech e TecMundo |
 | Jogos | IGN Brasil, Eurogamer PT, GameBlast e Minecraft.net |
 
-Ofertas, links de afiliados e galerias de fotos são filtrados. Clique numa notícia aberta para
-ler no navegador. A tela é uma página HTML (`brightlauncher/web`) aberta numa janela do
+Os cartões mostram só a manchete e a categoria; clique num cartão aberto para ler a matéria no
+navegador. Ofertas, links de afiliados e galerias de fotos são filtrados. Ao lado do nome, o
+boneco reveza entre as skins da turma (lidas do próprio mod) e os olhos dele seguem o mouse;
+clique nele para trocar. A tela é uma página HTML (`brightlauncher/web`) aberta numa janela do
 WebView2, que já vem no Windows 10 e 11. Se ele faltar, o launcher abre a tela clássica.
 As fontes Bungee e Chakra Petch vão junto (licença SIL OFL, em `brightlauncher/web/fonts`).
 
