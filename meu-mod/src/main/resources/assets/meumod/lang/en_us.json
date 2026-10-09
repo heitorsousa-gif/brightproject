@@ -1,0 +1,7 @@
+{
+  "item.meumod.varinha_do_trovao": "Thunder Wand",
+  "block.meumod.bloco_brilhante": "Glowing Block",
+  "itemGroup.meumod.principal": "My Mod",
+  "commands.meumod.ola": "Hello, %s! My Mod is working.",
+  "commands.meumod.kit": "You received the My Mod kit."
+}

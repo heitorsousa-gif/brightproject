@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    " C",
+    "S "
+  ],
+  "result": {
+    "id": "meumod:varinha_do_trovao"
+  }
+}
