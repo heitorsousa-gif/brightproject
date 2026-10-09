@@ -19,7 +19,7 @@ import webbrowser
 from pathlib import Path
 from typing import Optional
 
-from . import NAME, VERSION, devtools, feeds, paths
+from . import NAME, VERSION, devtools, feeds, modmanager, paths
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 THUMB_MAX = (960, 540)
@@ -172,6 +172,7 @@ class Api:
                 return {"ok": False, "erro": "O jogo já está abrindo."}
             self._busy, self._pct, self._msg = True, 0, "Preparando"
             self._started, self._result = time.monotonic(), None
+            self._wall_start = time.time()
             self._log = []
         cfg = load_config()
         cfg["nome_jogador"] = nome
@@ -204,6 +205,14 @@ class Api:
         except Exception as e:  # noqa: BLE001 - qualquer falha vira mensagem na tela
             self._add_log(f"Erro: {e}")
             result = {"ok": False, "texto": str(e)}
+        if not result["ok"]:  # se a culpa foi de um mod, diz qual
+            try:
+                culpa = modmanager.last_game_errors()
+            except (OSError, RuntimeError):
+                culpa = None
+            if culpa and culpa["mtime"] >= self._wall_start - 5:
+                result = {"ok": False, "texto": f"O jogo não abriu. {culpa['simples']}", "mods": True}
+                self._add_log(culpa["tecnico"], True)
         with self._lock:
             self._busy, self._result = False, result
 
@@ -214,6 +223,61 @@ class Api:
             return {"ocupado": self._busy, "pct": self._pct, "msg": self._msg, "segundos": secs,
                     "log": [[d, t] for d, t in self._log[desde:]], "total": len(self._log),
                     "resultado": self._result}
+
+    # Mods e shaders (vão para o jogo do "Entre sem ter trabalho")
+    def _mods(self, fn, *args):
+        try:
+            result = fn(*args)
+        except (OSError, RuntimeError, ValueError) as e:
+            texto = str(e)
+            if isinstance(e, PermissionError) and self._busy:
+                texto = "Feche o jogo antes de remover ou trocar esse arquivo (ele está em uso)."
+            return {"erro": texto, "tecnico": f"{type(e).__name__}: {e}"}
+        if isinstance(result, dict) and self._busy:
+            result["jogo_aberto"] = True
+        return result
+
+    def mods_estado(self):
+        return self._mods(modmanager.status)
+
+    def mods_escolher(self, pasta=False):
+        import webview
+        if pasta:
+            paths = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        else:
+            paths = self._window.create_file_dialog(
+                webview.FileDialog.OPEN, allow_multiple=True,
+                file_types=("Mods, shaders e texturas (*.jar;*.zip)", "Todos os arquivos (*.*)"))
+        if not paths:
+            return None
+        return self._mods(modmanager.install, list(paths))
+
+    def mods_remover(self, tipo, nome):
+        return self._mods(modmanager.remove, tipo, nome)
+
+    def mods_shader(self, nome):
+        return self._mods(modmanager.set_shader, nome or None)
+
+    def mods_textura(self, nome, ligado):
+        return self._mods(modmanager.enable_texture, nome, bool(ligado))
+
+    def mods_iris(self):
+        return self._mods(modmanager.install_iris)
+
+    def mods_abrir_pasta(self, chave):
+        from .gui import open_folder
+        pasta = modmanager.folders().get(chave)
+        if pasta is not None:
+            open_folder(pasta)
+
+    def _drop(self, event):
+        """Arquivos arrastados para a janela (o WebView2 entrega o caminho completo só para o Python)."""
+        files = (event.get("dataTransfer") or {}).get("files") or []
+        paths = [f["pywebviewFullPath"] for f in files if f.get("pywebviewFullPath")]
+        self.marca(f"python: soltaram {len(paths)} arquivo(s)")
+        if paths:
+            result = self._mods(modmanager.install, paths)
+            self._window.evaluate_js(f"window.cajuSoltou && window.cajuSoltou({json.dumps(result)})")
 
     # Modo desenvolvedor: abre a tela clássica, que tem instâncias, conta Microsoft e o mod
     def modo_dev(self):
@@ -283,6 +347,15 @@ def main(argv=None):
     window = webview.create_window(NAME, url=str(WEB_DIR / "index.html"), js_api=api, width=width, height=height,
                                    min_size=(min(900, width), min(600, height)), background_color="#062a33")
     api._window = window
+
+    def ligar_arrastar():
+        try:
+            from webview.dom import DOMEventHandler
+            window.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True)
+            window.dom.document.events.drop += DOMEventHandler(api._drop, True, True)
+        except Exception as e:  # noqa: BLE001 - sem arrastar e soltar, os botões continuam funcionando
+            api.marca(f"python: arrastar indisponível ({e})")
+    window.events.loaded += ligar_arrastar
     if autoteste:
         def watchdog():
             time.sleep(120)

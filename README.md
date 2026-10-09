@@ -53,6 +53,28 @@ Microsoft e as ferramentas do mod. Para abrir direto nela: `CajuCraft.exe --clas
 O launcher abre o Minecraft 26.3 de teste, com o seu mod, usando esse nome. É o modo de
 desenvolvimento do Fabric: serve para mundos locais e LAN, não para servidores oficiais.
 
+### Mods e shaders
+
+O botão **MODS E SHADERS** (no alto da tela) abre uma área leve: o cenário animado pausa enquanto
+ela está aberta. É só arrastar os arquivos para a janela ou clicar em **Escolher arquivos** ou
+**Escolher uma pasta**. O CajuCraft lê cada arquivo, descobre o que ele é e coloca no lugar certo
+do jogo do "Entre sem ter trabalho":
+
+| Arquivo | Vai para | O que o CajuCraft faz sozinho |
+| --- | --- | --- |
+| Mod Fabric (`.jar`) | `run/mods` | confere a versão do Minecraft e do Fabric, baixa do Modrinth os mods que ele precisa e troca versões antigas |
+| Shader (`.zip` ou pasta) | `run/shaderpacks` | instala o Iris e o Sodium, deixa o shader ligado e arruma zip com pasta a mais |
+| Pacote de textura (`.zip`) | `run/resourcepacks` | deixa o pacote ligado |
+
+Arquivos que não servem não são instalados, e o motivo aparece em português simples: mod de Forge,
+NeoForge ou Quilt, mod de outra versão do Minecraft, arquivo corrompido, `.rar`/`.7z` sem extrair,
+`.exe` (nunca é mod), mods que não combinam entre si. O **Modo avançado** mostra também o motivo
+técnico (o trecho do `fabric.mod.json`, o erro do zip), as pastas e o erro do último jogo, lido do
+`latest.log`. Se o jogo não abrir por causa de um mod, o botão de jogar já diz qual foi.
+
+Nada é apagado: o que você remove vai para `run/removidos-pelo-cajucraft`. A área tem um guia
+curto de como baixar mods e shaders certos (Fabric, versão 26.3).
+
 Botões da linha **Meu mod** (modo desenvolvedor):
 
 - **Gerar .jar**: compila o mod.

@@ -219,6 +219,77 @@ main{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0}
   padding:10px 16px;border-radius:12px;font-size:14px;pointer-events:none}
 .toast.on{transform:translate(-50%,0);opacity:1}
 
+
+/* ---------- mods e shaders (painel leve: sem desfoque e com o cenário parado) ---------- */
+.botao-mods{height:40px;border-radius:12px;padding:0 14px;cursor:pointer;color:var(--fg);font:700 13px "Chakra Petch",sans-serif;
+  letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.botao-mods b{font-family:"Bungee";font-weight:400;font-size:14px;color:var(--sun)}
+.botao-mods:hover{border-color:var(--sun)}
+.app.modo-mods main{display:none}
+.mods{display:none;min-height:0;overflow:auto;background:var(--glass-2);border:1px solid var(--line);border-radius:18px;padding:16px 18px;
+  box-shadow:var(--shadow);-webkit-user-select:text;user-select:text}
+.app.modo-mods .mods{display:block}
+body.leve .cena *,body.leve .bandeiras i,body.leve .jogar::after{animation-play-state:paused}
+body.leve .scan{display:none}
+body.leve .vidro{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--glass-2)}
+.mods-topo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.mods-topo h2{margin:0;font-family:"Bungee";font-weight:400;font-size:20px;letter-spacing:1px}
+.mods-topo h2 em{font-style:normal;color:var(--sun)}
+.mods-topo p{margin:0;color:var(--muted);font-size:13px}
+.mods-topo .dir{margin-left:auto;display:flex;gap:10px;align-items:center}
+.btn{font:700 13px "Chakra Petch",sans-serif;color:var(--fg);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;
+  padding:7px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--sun)}
+.btn.forte{background:var(--caju);border-color:var(--caju);color:#fff}
+.btn.forte:hover{background:var(--caju-2)}
+.btn:disabled{opacity:.5;cursor:wait}
+.chave{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
+.chave input{accent-color:var(--caju)}
+.mods-grade{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+.soltar{border:2px dashed rgba(255,210,63,.55);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;
+  background:rgba(0,0,0,.18);transition:border-color .15s,background .15s}
+.soltar.ativo,body.arrastando .soltar{border-color:var(--mar);background:rgba(25,224,208,.08)}
+.soltar h3{margin:0;font-family:"Bungee";font-weight:400;font-size:17px}
+.soltar p{margin:0;color:var(--muted);font-size:13px}
+.soltar .acoes{display:flex;gap:8px;flex-wrap:wrap}
+.resultado{display:flex;flex-direction:column;gap:6px;margin-top:4px;max-height:300px;overflow:auto}
+.res{display:flex;gap:8px;font-size:13px;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.22)}
+.res i{font-style:normal;font-weight:700;width:14px;flex:none;text-align:center}
+.res .c{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.res.ok i{color:#7cdb4a} .res.aviso i{color:var(--sun)} .res.erro i{color:#ff7a5c}
+.res b{font-weight:700;overflow-wrap:anywhere}
+.res span{color:var(--muted)}
+.tec{display:none;font:11px/1.45 ui-monospace,Consolas,monospace;color:#9fe8e0;white-space:pre-wrap;overflow-wrap:anywhere}
+.mods.avancado .tec{display:block}
+.ajuda details{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:rgba(0,0,0,.18);margin-bottom:8px}
+.ajuda summary{cursor:pointer;font-weight:700;font-size:14px}
+.ajuda ol,.ajuda ul{margin:8px 0 4px;padding-left:20px;font-size:13px;line-height:1.5;color:#f3e6d8}
+.ajuda a{color:var(--mar);cursor:pointer;text-decoration:underline}
+.listas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.lista{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(0,0,0,.18);min-width:0}
+.lista h4{margin:0 0 8px;font-family:"Bungee";font-weight:400;font-size:13px;letter-spacing:1px;display:flex;gap:8px;align-items:center}
+.lista h4 small{font-family:"Chakra Petch";font-size:12px;color:var(--muted);letter-spacing:0}
+.linha{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07);font-size:13px}
+.linha:first-of-type{border-top:0}
+.linha .n{flex:1;min-width:0}
+.linha .n b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.linha .n span{color:var(--muted);font-size:12px}
+.linha .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 6px;border-radius:6px}
+.linha .x:hover{color:#ff7a5c;background:rgba(255,122,92,.12)}
+.linha input{accent-color:var(--caju)}
+.linha.ruim .n b{color:#ffb4a0}
+.vazio-lista{color:var(--muted);font-size:12px;padding:4px 0}
+.alerta{font-size:12px;border-radius:10px;padding:8px 10px;margin-bottom:8px;background:rgba(255,210,63,.12);border:1px solid rgba(255,210,63,.4)}
+.alerta .btn{margin-top:6px}
+.pastas{display:none;margin-top:14px;font-size:12px}
+.mods.avancado .pastas{display:block}
+.pastas div{display:flex;gap:8px;align-items:center;margin:4px 0}
+.pastas code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.ultimo{display:none;margin-top:14px;border-radius:12px;padding:10px 12px;background:rgba(255,90,54,.12);border:1px solid rgba(255,90,54,.45);font-size:13px}
+.ultimo.on{display:block}
+.mods .aviso-jogo{display:none;font-size:12px;color:var(--sun)}
+.mods.jogo-aberto .aviso-jogo{display:inline}
+@media (max-width:980px){.mods-grade{grid-template-columns:1fr}.listas{grid-template-columns:1fr}}
 @media (max-height:760px){
   .app{gap:10px}
   .detalhes.on{max-height:84px}
@@ -273,13 +344,14 @@ main{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0}
 <div class="scan" aria-hidden="true"></div>
 <div class="bandeiras" id="bandeiras" aria-hidden="true"></div>
 
-<div class="app">
+<div class="app" id="app">
   <header>
     <div class="logo">
       <canvas id="caju" width="16" height="16" aria-hidden="true"></canvas>
       <div><h1>CAJUCRAFT</h1><small id="versao">TEST EDITION</small></div>
     </div>
     <div class="clima" id="clima"></div>
+    <button class="botao-mods vidro" id="abre-mods" title="Instalar mods, shaders e pacotes de textura"><b>+</b>MODS E SHADERS</button>
     <button class="icone-btn vidro" id="atualizar" title="Atualizar notícias e clima">↻</button>
     <button class="icone-btn vidro" id="tema" title="Dia ou noite">☀</button>
   </header>
@@ -296,6 +368,71 @@ main{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0}
     </div>
     <div class="sanfona" id="sanfona"></div>
   </main>
+
+  <section class="mods" id="mods" aria-label="Mods e shaders">
+    <div class="mods-topo">
+      <div>
+        <h2>Mods e <em>shaders</em></h2>
+        <p>Vão para o jogo do "Entre sem ter trabalho" · Minecraft <span id="mods-versao">26.3</span> com Fabric
+          <span class="aviso-jogo"> · o jogo está aberto: as mudanças valem quando ele abrir de novo</span></p>
+      </div>
+      <div class="dir">
+        <label class="chave"><input type="checkbox" id="mods-avancado"> Modo avançado</label>
+        <button class="btn" id="fecha-mods">← Voltar às notícias</button>
+      </div>
+    </div>
+    <div class="mods-grade">
+      <div class="soltar" id="soltar">
+        <h3>Arraste aqui seus mods e shaders</h3>
+        <p>Mods são arquivos <b>.jar</b>. Shaders e pacotes de textura são <b>.zip</b>. Pode mandar vários de uma vez ou uma
+          pasta inteira: o CajuCraft descobre o que é cada um e coloca no lugar certo.</p>
+        <div class="acoes">
+          <button class="btn forte" id="mods-arquivos">Escolher arquivos</button>
+          <button class="btn" id="mods-pasta">Escolher uma pasta</button>
+        </div>
+        <div class="resultado" id="mods-resultado"></div>
+      </div>
+      <div class="ajuda">
+        <details open>
+          <summary>Como colocar um mod</summary>
+          <ol>
+            <li>Procure o mod no <a data-link="https://modrinth.com/discover/mods?g=categories:fabric&v=26.3">Modrinth</a> ou no CurseForge.</li>
+            <li>Na hora de baixar, escolha <b>Fabric</b> e a versão <b>26.3</b>. Vem um arquivo <b>.jar</b>.</li>
+            <li>Clique em <b>Escolher arquivos</b> (ou arraste o .jar para esta janela). Pronto.</li>
+          </ol>
+          <ul><li>Se o mod precisar de outro mod, o CajuCraft baixa sozinho.</li></ul>
+        </details>
+        <details>
+          <summary>Como colocar um shader</summary>
+          <ol>
+            <li>Baixe o shader no <a data-link="https://modrinth.com/discover/shaders">Modrinth</a> (Complementary e BSL são ótimos). Vem um <b>.zip</b>: não precisa extrair.</li>
+            <li>Adicione aqui do mesmo jeito.</li>
+            <li>O CajuCraft instala o Iris (o mod que faz shaders funcionarem) e já deixa o shader ligado.</li>
+          </ol>
+          <ul><li>Para trocar ou desligar, use a lista <b>Shaders</b> abaixo. No jogo: Opções › Vídeo › Pacotes de shaders.</li>
+            <li>Shader pesa no PC. Se o jogo ficar lento, escolha <b>Nenhum</b>.</li></ul>
+        </details>
+        <details>
+          <summary>Não funcionou?</summary>
+          <ul>
+            <li>Mod de <b>Forge</b> ou <b>NeoForge</b> não funciona aqui: precisa ser a versão <b>Fabric</b>.</li>
+            <li>Mod de outra versão (1.20, 1.21...) não funciona no 26.3.</li>
+            <li>Arquivo <b>.rar</b> ou <b>.7z</b>: extraia antes e adicione o que estiver dentro.</li>
+            <li>Arquivo <b>.exe</b> nunca é mod. Cuidado com sites que mandam baixar programas.</li>
+            <li>Ligue o <b>Modo avançado</b> para ver o motivo técnico de cada erro e o último erro do jogo.</li>
+            <li>Nada é apagado: o que você remove vai para a pasta "removidos-pelo-cajucraft".</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+    <div class="ultimo" id="mods-ultimo"></div>
+    <div class="listas">
+      <div class="lista"><h4>Mods <small id="n-mods"></small></h4><div id="lista-mods"></div></div>
+      <div class="lista"><h4>Shaders <small id="n-shaders"></small></h4><div id="lista-shaders"></div></div>
+      <div class="lista"><h4>Texturas <small id="n-texturas"></small></h4><div id="lista-texturas"></div></div>
+    </div>
+    <div class="pastas" id="mods-pastas"></div>
+  </section>
 
   <section class="doca vidro">
     <button class="avatar" id="avatar" title="As skins da turma (clique para trocar)">
@@ -492,7 +629,8 @@ async function acompanha(){
   $("barra").style.width=e.pct+"%"; $("pct").textContent=e.pct+"%";
   $("msg").textContent=(e.msg||"Preparando…")+(e.ocupado?`  (${relogio(e.segundos)})`:"");
   if(!e.ocupado){clearInterval(timer);timer=null;$("jogar").disabled=false;
-    if(e.resultado){$("msg").textContent=e.resultado.texto; if(!e.resultado.ok) $("erro").textContent="Algo deu errado. Marque \"Mostrar detalhes técnicos\" para ver o motivo.";}}
+    if(e.resultado){$("msg").textContent=e.resultado.texto; if(!e.resultado.ok) $("erro").textContent=e.resultado.mods
+      ?"Abra \"Mods e shaders\" para remover ou trocar o mod.":"Algo deu errado. Marque \"Mostrar detalhes técnicos\" para ver o motivo.";}}
 }
 async function jogar(){
   const nome=$("nome").value.trim(); $("erro").textContent="";
@@ -506,6 +644,96 @@ async function jogar(){
 $("jogar").onclick=jogar;
 $("nome").addEventListener("keydown",e=>{if(e.key==="Enter")jogar();});
 $("dev").onclick=()=>{api.modo_dev();toast("Abrindo o modo desenvolvedor em outra janela…");};
+
+
+// ---------- mods e shaders ----------
+const mods=(() => {
+  let aberto=false, ocupado=false;
+  const painel=$("mods");
+  const icone={ok:"✔",aviso:"!",erro:"✖"};
+  const nivel=item=>item.problemas.some(p=>p.nivel==="erro")?"erro":item.problemas.some(p=>p.nivel==="aviso")?"aviso":"ok";
+  const tipoTexto={mod:"mod",shader:"shader",textura:"pacote de textura",desconhecido:"arquivo"};
+  const problemas=ps=>ps.map(p=>`<span>${esc(p.simples)}</span>${p.tecnico?`<div class="tec">${esc(p.tecnico)}</div>`:""}`).join("");
+  function abrir(){aberto=true;$("app").classList.add("modo-mods");document.body.classList.add("leve");atualiza();}
+  function fechar(){aberto=false;$("app").classList.remove("modo-mods");document.body.classList.remove("leve");}
+  function erro(r){toast(r.erro||"Algo deu errado.");if(r.tecnico)marca(r.tecnico);}
+  function mostra(e){
+    if(!e) return;
+    if(e.erro) return erro(e);
+    painel.classList.toggle("jogo-aberto",!!e.jogo_aberto);
+    $("mods-versao").textContent=e.versao_jogo||"26.3";
+    $("n-mods").textContent=e.mods.length; $("n-shaders").textContent=e.shaders.length; $("n-texturas").textContent=e.texturas.length;
+    $("lista-mods").innerHTML=e.mods.length?e.mods.map(m=>{const nv=nivel(m);return `<div class="linha ${nv==="erro"?"ruim":""}">
+        <div class="n"><b title="${esc(m.arquivo)}">${nv==="erro"?"✖ ":""}${esc(m.nome)}</b><span>${esc(m.versao||m.arquivo)}</span>
+        ${m.problemas.length?`<div class="res ${nv}" style="margin-top:4px"><i>${icone[nv]}</i><div class="c">${problemas(m.problemas)}</div></div>`:""}</div>
+        <button class="x" title="Remover" data-rm="mod" data-nome="${esc(m.arquivo)}">×</button></div>`;}).join("")
+      :`<div class="vazio-lista">Nenhum mod ainda.</div>`;
+    let sh="";
+    if(e.shaders.length&&!e.iris) sh+=`<div class="alerta">Shaders precisam do mod Iris para funcionar.<br><button class="btn forte" id="mods-iris">Instalar Iris</button></div>`;
+    sh+=`<label class="linha"><input type="radio" name="shader" value="" ${e.shader_ativo?"":"checked"}><div class="n"><b>Nenhum</b><span>jogo mais leve</span></div></label>`;
+    sh+=e.shaders.map(n=>`<label class="linha"><input type="radio" name="shader" value="${esc(n)}" ${n===e.shader_ativo?"checked":""}>
+        <div class="n"><b title="${esc(n)}">${esc(n.replace(/\.zip$/i,""))}</b><span>${n===e.shader_ativo?"ligado":"desligado"}</span></div>
+        <button class="x" title="Remover" data-rm="shader" data-nome="${esc(n)}">×</button></label>`).join("");
+    $("lista-shaders").innerHTML=sh;
+    $("lista-texturas").innerHTML=e.texturas.length?e.texturas.map(t=>`<label class="linha"><input type="checkbox" data-tex="${esc(t.nome)}" ${t.ativo?"checked":""}>
+        <div class="n"><b title="${esc(t.nome)}">${esc(t.nome.replace(/\.zip$/i,""))}</b><span>${t.ativo?"ligado":"desligado"}</span></div>
+        <button class="x" title="Remover" data-rm="textura" data-nome="${esc(t.nome)}">×</button></label>`).join("")
+      :`<div class="vazio-lista">Nenhum pacote de textura.</div>`;
+    const u=e.ultimo_erro, ul=$("mods-ultimo");
+    ul.classList.toggle("on",!!u);
+    ul.innerHTML=u?`<b>Da última vez que o jogo abriu (${esc(u.quando)}):</b> ${esc(u.simples)}<div class="tec" style="margin-top:6px">${esc(u.tecnico)}\n${esc(u.arquivo)}</div>`:"";
+    const nomes={mods:"Mods",shaders:"Shaders",texturas:"Pacotes de textura",removidos:"Removidos",logs:"Logs do jogo"};
+    $("mods-pastas").innerHTML="<b>Pastas</b>"+Object.entries(e.pastas||{}).map(([k,v])=>
+      `<div><span style="min-width:120px">${nomes[k]||k}</span><code title="${esc(v)}">${esc(v)}</code><button class="btn" data-pasta="${esc(k)}">Abrir</button></div>`).join("");
+  }
+  function resultado(r){
+    if(!r) return;
+    if(r.erro) return erro(r);
+    const itens=r.itens||[];
+    $("mods-resultado").innerHTML=itens.length?itens.map(i=>{
+      const nv=i.instalado?(i.problemas.some(p=>p.nivel==="aviso")?"aviso":"ok"):"erro";
+      const titulo=i.instalado?`${esc(i.nome||i.arquivo)} instalado`:`${esc(i.arquivo)} não foi instalado`;
+      return `<div class="res ${nv}"><i>${icone[nv]}</i><div class="c"><b>${titulo}</b>${i.tipo!=="desconhecido"?`<span>${tipoTexto[i.tipo]}</span>`:""}${problemas(i.problemas)}</div></div>`;
+    }).join(""):`<div class="res aviso"><i>!</i><div class="c"><b>Não achei mods nem shaders aí.</b><span>Escolha arquivos .jar ou .zip.</span></div></div>`;
+    const ok=itens.filter(i=>i.instalado).length, fora=itens.length-ok;
+    toast(ok?`${ok} instalado${ok>1?"s":""}${fora?`, ${fora} não instalado${fora>1?"s":""} (veja o motivo)`:""}.`:"Nada foi instalado. Veja o motivo no painel.");
+    mostra(r.estado);
+  }
+  async function atualiza(){try{mostra(await api.mods_estado());}catch(e){toast("Não consegui ler a pasta de mods.");}}
+  async function acao(promessa,botao){
+    if(ocupado) return; ocupado=true; if(botao) botao.disabled=true;
+    try{return await promessa();}catch(e){toast("Algo deu errado: "+(e&&e.message||e));}finally{ocupado=false;if(botao)botao.disabled=false;}
+  }
+  $("abre-mods").onclick=()=>aberto?fechar():abrir();
+  $("fecha-mods").onclick=fechar;
+  $("mods-arquivos").onclick=e=>acao(async()=>resultado(await api.mods_escolher(false)),e.currentTarget);
+  $("mods-pasta").onclick=e=>acao(async()=>resultado(await api.mods_escolher(true)),e.currentTarget);
+  const av=$("mods-avancado"); av.checked=guarda.get("mods-avancado")==="1"; painel.classList.toggle("avancado",av.checked);
+  av.onchange=()=>{painel.classList.toggle("avancado",av.checked);guarda.set("mods-avancado",av.checked?"1":"0");};
+  painel.addEventListener("click",async e=>{
+    const t=e.target;
+    if(t.dataset.rm){e.preventDefault();if(!confirm(`Remover ${t.dataset.nome}? Ele vai para a pasta "removidos-pelo-cajucraft".`))return;
+      return acao(async()=>{const r=await api.mods_remover(t.dataset.rm,t.dataset.nome);r&&r.erro?erro(r):mostra(r);});}
+    if(t.dataset.pasta) return api.mods_abrir_pasta(t.dataset.pasta);
+    if(t.dataset.link){e.preventDefault();return api.abrir(t.dataset.link);}
+    if(t.id==="mods-iris") return acao(async()=>{toast("Baixando o Iris e o Sodium…");const r=await api.mods_iris();
+      if(r&&r.erro) return erro(r); toast("Iris instalado. Os shaders vão funcionar no jogo."); mostra(r.estado);},t);
+  });
+  painel.addEventListener("change",e=>{
+    const t=e.target;
+    if(t.name==="shader") acao(async()=>mostra(await api.mods_shader(t.value)));
+    if(t.dataset.tex) acao(async()=>mostra(await api.mods_textura(t.dataset.tex,t.checked)));
+  });
+  // arrastar e soltar: o Python recebe os caminhos dos arquivos e chama window.cajuSoltou
+  let contagem=0;
+  document.addEventListener("dragenter",e=>{e.preventDefault();contagem++;document.body.classList.add("arrastando");if(!aberto)abrir();});
+  document.addEventListener("dragleave",()=>{if(--contagem<=0){contagem=0;document.body.classList.remove("arrastando");}});
+  document.addEventListener("dragover",e=>e.preventDefault());
+  document.addEventListener("drop",e=>{e.preventDefault();contagem=0;document.body.classList.remove("arrastando");
+    if(!window.pywebview) toast("Arrastar arquivos funciona no CajuCraft.exe. Aqui, use os botões.");});
+  window.cajuSoltou=r=>{if(!aberto)abrir();resultado(r);};
+  return {abrir,fechar};
+})();
 
 // ---------- início ----------
 (async()=>{
@@ -526,7 +754,9 @@ $("dev").onclick=()=>{api.modo_dev();toast("Abrindo o modo desenvolvedor em outr
   if(ini.autoteste){
     await new Promise(r=>setTimeout(r,15000));
     const fontes=["Bungee","Chakra Petch"].map(f=>[f,document.fonts.check(`16px "${f}"`)]);
-    api.autoteste({ok:true,noticias:noticias.length,imagens:Object.values(imagens).filter(Boolean).length,
+    let estadoMods; try{estadoMods=await api.mods_estado();}catch(err){estadoMods={erro:String(err)};}
+    marca("mods: "+(estadoMods.erro?"erro "+estadoMods.erro:estadoMods.mods.length+" mods, pasta "+estadoMods.pastas.mods));
+    api.autoteste({ok:!estadoMods.erro,noticias:noticias.length,imagens:Object.values(imagens).filter(Boolean).length,
       fontes:Object.fromEntries(fontes),largura:innerWidth,altura:innerHeight,agente:navigator.userAgent});
   }
 })();
