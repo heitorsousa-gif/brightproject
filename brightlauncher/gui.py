@@ -1,4 +1,4 @@
-"""Interface gráfica (tkinter) do Double Eight Launcher (HH)."""
+"""Interface gráfica (tkinter) do CajuCraft."""
 
 import os
 import base64
@@ -21,7 +21,7 @@ BG = "#1e1f22"
 PANEL = "#2b2d31"
 FG = "#e6e6e6"
 MUTED = "#9a9ca3"
-ACCENT = "#3fae5a"
+ACCENT = "#e8692c"   # laranja de caju
 
 
 def open_folder(path) -> None:
@@ -250,7 +250,7 @@ class App:
         s.map("TButton", background=[("active", "#3a3c42"), ("disabled", "#26272b")])
         s.configure("Accent.TButton", background=ACCENT, foreground="white",
                     font=("TkDefaultFont", 12, "bold"), padding=(28, 10))
-        s.map("Accent.TButton", background=[("active", "#4cc46a"), ("disabled", "#2e5e3a")])
+        s.map("Accent.TButton", background=[("active", "#f2834a"), ("disabled", "#7a3f22")])
         s.configure("TCheckbutton", background=BG, foreground=FG)
         s.map("TCheckbutton", background=[("active", BG)], foreground=[("active", "#ffffff")],
               indicatorcolor=[("selected", ACCENT), ("!selected", PANEL)])
@@ -603,7 +603,7 @@ class App:
                 self._post("log", "O jogo fechou com erro. Veja crash-reports/ na pasta do jogo.")
         self._run_async(work)
 
-    # Projeto de mod (pasta meu-mod, copiada para Documentos/DoubleEight no executável)
+    # Projeto de mod (pasta meu-mod, copiada para Documentos/CajuCraft no executável)
     def _gradle(self, task: str, title: str, extra_args=None):
         self._post("log", f"{title}. Na primeira vez são baixados o Java e o Minecraft (alguns minutos).")
         self._post("status", title)

@@ -13,13 +13,16 @@ def _default_home() -> Path:
         base = Path(os.environ["APPDATA"])
     else:
         base = Path.home()
-    home, old = base / ".doubleeight", base / ".brightlauncher"
-    # Aproveita os downloads feitos quando o launcher ainda se chamava BrightLauncher
-    if old.is_dir() and not home.exists():
-        try:
-            old.rename(home)
-        except OSError:
-            return old
+    home = base / ".cajucraft"
+    # Aproveita os downloads feitos com os nomes antigos do launcher
+    if not home.exists():
+        for old in (base / ".doubleeight", base / ".brightlauncher"):
+            if old.is_dir():
+                try:
+                    old.rename(home)
+                except OSError:
+                    return old
+                break
     return home
 
 

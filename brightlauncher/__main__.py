@@ -1,4 +1,4 @@
-"""Interface de linha de comando do Double Eight Launcher (HH)."""
+"""Interface de linha de comando do CajuCraft."""
 
 import argparse
 import json

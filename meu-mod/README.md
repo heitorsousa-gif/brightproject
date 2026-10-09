@@ -32,7 +32,7 @@ Mod funcionando)`. Logs ficam em `run/logs/latest.log`.
 | `python dev.py testar` | abre o Minecraft com o mod (`testar.bat`) |
 | `python dev.py servidor` | servidor local com o mod (aceite o EULA em `run/eula.txt`) |
 | `python dev.py build` | gera `build/libs/meumod-1.0.0.jar` |
-| `python dev.py instalar [instância]` | gera o jar e copia para uma instância do Double Eight Launcher (`instalar-no-launcher.bat`) |
+| `python dev.py instalar [instância]` | gera o jar e copia para uma instância do CajuCraft (`instalar-no-launcher.bat`) |
 | `python dev.py fontes` | gera o código-fonte do Minecraft para consultar na IDE |
 | `python dev.py limpar` | apaga `build/` |
 

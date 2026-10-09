@@ -1,4 +1,4 @@
-# Double Eight Launcher (HH)
+# CajuCraft
 
 Launcher de Minecraft Java Edition feito para testar mods. Ele baixa o jogo direto dos
 servidores oficiais da Mojang, instala o Fabric Loader e entra com a sua conta Microsoft.
@@ -18,9 +18,9 @@ Precisa ter o Minecraft Java Edition comprado na conta Microsoft usada no login.
 
 Testado com Minecraft 26.3 + Fabric 0.19.5 + Fabric API e com Minecraft 1.8.9 vanilla.
 
-## Jeito mais fácil: DoubleEightLauncher.exe (Windows)
+## Jeito mais fácil: CajuCraft.exe (Windows)
 
-1. Baixe `DoubleEightLauncher.exe` na release **Double Eight Launcher (HH) (última versão)** do repositório
+1. Baixe `CajuCraft.exe` na release **CajuCraft (última versão)** do repositório
    (página *Releases* do GitHub). O executável é gerado automaticamente a cada push.
 2. Dê dois cliques. Não precisa instalar Python, Java nem ter permissão de administrador:
    tudo fica na sua pasta de usuário.
@@ -42,22 +42,22 @@ Botões da linha **Meu mod** (modo desenvolvedor):
 
 - **Gerar .jar**: compila o mod.
 - **Instalar na instância**: compila e copia o `.jar` para a instância selecionada.
-- **Abrir código**: abre a pasta do projeto (`Documentos\DoubleEight\meu-mod`).
+- **Abrir código**: abre a pasta do projeto (`Documentos\CajuCraft\meu-mod`).
 
 Na primeira vez são baixados um JDK 25 portátil, o Gradle e o Minecraft (alguns minutos).
 
 ## Mandar para um amigo
 
-É só mandar o `DoubleEightLauncher.exe`. Ele não precisa de instalação nem de administrador, e
+É só mandar o `CajuCraft.exe`. Ele não precisa de instalação nem de administrador, e
 **não mexe na pasta `.minecraft`** nem no launcher oficial de quem recebe. Tudo fica em pastas
 próprias:
 
 | Pasta | O que tem |
 | --- | --- |
-| `%APPDATA%\.doubleeight` | jogo baixado, Java, instâncias, configurações e o Gradle do launcher |
-| `Documentos\DoubleEight\meu-mod` | projeto do mod (código, JDK portátil em `.jdk` e mundos de teste em `run`) |
+| `%APPDATA%\.cajucraft` | jogo baixado, Java, instâncias, configurações e o Gradle do launcher |
+| `Documentos\CajuCraft\meu-mod` | projeto do mod (código, JDK portátil em `.jdk` e mundos de teste em `run`) |
 
-Para quem já programa: o launcher usa um Gradle próprio (`%APPDATA%\.doubleeight\gradle`), então
+Para quem já programa: o launcher usa um Gradle próprio (`%APPDATA%\.cajucraft\gradle`), então
 não altera nem lê o `~/.gradle` da pessoa, e o JDK fica dentro do projeto. Para apagar tudo, feche
 o launcher e exclua as duas pastas acima.
 
@@ -69,12 +69,12 @@ o launcher e exclua as duas pastas acima.
 
 ## Como abrir
 
-Windows: dê dois cliques em `DoubleEightLauncher.bat`.
+Windows: dê dois cliques em `CajuCraft.bat`.
 
 Linux/macOS:
 
 ```sh
-./doubleeight.sh
+./cajucraft.sh
 ```
 
 Ou direto pelo Python: `python -m brightlauncher` (sem argumentos abre a interface).
@@ -129,8 +129,8 @@ Logs ficam em `instances/<nome>/logs/launcher.log` e os do jogo em
 
 ## Onde ficam os arquivos
 
-- Windows: `%APPDATA%\.doubleeight`
-- Linux/macOS: `~/.doubleeight`
+- Windows: `%APPDATA%\.cajucraft`
+- Linux/macOS: `~/.cajucraft`
 - Para mudar: variável de ambiente `BRIGHT_HOME`.
 
 `accounts.json` guarda o token de renovação da sua conta. Não compartilhe esse arquivo.
@@ -148,4 +148,4 @@ Logs ficam em `instances/<nome>/logs/launcher.log` e os do jogo em
 | `brightlauncher/gui.py` | interface tkinter |
 | `brightlauncher/devtools.py` | botões do projeto de mod (Gradle com JDK portátil) |
 | `meu-mod/` | projeto Fabric do mod (veja `meu-mod/README.md`) |
-| `.github/workflows/build-exe.yml` | gera o `DoubleEightLauncher.exe` no GitHub Actions |
+| `.github/workflows/build-exe.yml` | gera o `CajuCraft.exe` no GitHub Actions |
