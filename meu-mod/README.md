@@ -62,13 +62,13 @@ IntelliJ IDEA Community: *File > Open* nesta pasta. Ele importa o Gradle e cria 
 "Minecraft Client" para rodar e depurar com breakpoints. Em *Settings > Build Tools > Gradle*,
 aponte o Gradle JVM para a pasta `.jdk/` criada pelo `dev.py`.
 
-## Skin personalizada
+## Skins da turma
 
-O mod troca a skin do seu personagem (só na sua tela) pela imagem
-`src/main/resources/assets/meumod/textures/entity/player/skin_personalizada.png`.
+No menu principal e na tela **Criar novo mundo** aparece o botão **Skin: NOME**. Ele abre uma tela
+com as skins CHINCHIN, UMUSHU, GARROTH, CHAPATDM e XAND e uma prévia 3D (arraste o boneco para
+girar). A escolha fica salva em `run/config/meumod-skin.txt` e vale só na sua tela.
 
-- Formato: PNG 64x64 no padrão de skin do Minecraft. Dá para editar em qualquer editor de
-  skins (por exemplo Blockbench ou um editor online) e salvar por cima desse arquivo.
-- Braços finos (estilo Alex): troque `WIDE` por `SLIM` em
-  `src/client/java/.../client/SkinPersonalizada.java`.
-- Depois de trocar, clique em **Testar mod** de novo. Aperte F5 no jogo para ver o personagem.
+- As imagens ficam em `src/main/resources/assets/meumod/textures/entity/player/<nome>.png`
+  (PNG 64x64 no padrão de skin do Minecraft; dá para editar no Blockbench ou num editor online).
+- A lista, os nomes e o tipo de braço (`WIDE` = Steve, `SLIM` = Alex) ficam em
+  `src/client/java/.../client/Skins.java`.

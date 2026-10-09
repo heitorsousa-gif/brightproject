@@ -1,6 +1,6 @@
 package br.com.brightbee.meumod.client.mixin;
 
-import br.com.brightbee.meumod.client.SkinPersonalizada;
+import br.com.brightbee.meumod.client.Skins;
 
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -17,7 +17,7 @@ public abstract class AbstractClientPlayerMixin {
 	@Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
 	private void meumod$skinPersonalizada(CallbackInfoReturnable<PlayerSkin> cir) {
 		if ((Object) this instanceof LocalPlayer) {
-			cir.setReturnValue(SkinPersonalizada.aplicar(cir.getReturnValue()));
+			cir.setReturnValue(Skins.aplicar(cir.getReturnValue()));
 		}
 	}
 }
