@@ -65,7 +65,7 @@ aponte o Gradle JVM para a pasta `.jdk/` criada pelo `dev.py`.
 ## Skins da turma
 
 No menu principal e na tela **Criar novo mundo** aparece o botão **Skin: NOME**. Ele abre uma tela
-com as skins CHINCHIN, UMUSHU, GARROTH, CHAPATDM e XAND e uma prévia 3D (arraste o boneco para
+com as skins CHINCHIN, UMUSHU, GARROTH, CHAPATDM e RACNELA e uma prévia 3D (arraste o boneco para
 girar). A escolha fica salva em `run/config/meumod-skin.txt` e vale só na sua tela.
 
 - As imagens ficam em `src/main/resources/assets/meumod/textures/entity/player/<nome>.png`
