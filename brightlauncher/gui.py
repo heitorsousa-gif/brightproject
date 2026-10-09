@@ -1,6 +1,8 @@
 """Interface gráfica (tkinter) do Double Eight Launcher (HH)."""
 
 import os
+import base64
+import io
 import json
 import queue
 import re
@@ -42,6 +44,103 @@ def load_config() -> dict:
 def save_config(cfg: dict) -> None:
     paths.CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
     paths.CONFIG_FILE.write_text(json.dumps(cfg, indent=2))
+
+
+try:  # Pillow decodifica JPEG/WebP das notícias; sem ele as notícias aparecem só com texto
+    from PIL import Image
+except ImportError:  # pragma: no cover
+    Image = None
+
+THUMB = (176, 99)
+
+
+class NewsList(tk.Frame):
+    """Lista rolável de notícias em cartões (imagem à esquerda, fonte, data e título)."""
+
+    def __init__(self, master):
+        super().__init__(master, bg=PANEL)
+        self.canvas = tk.Canvas(self, bg=PANEL, highlightthickness=0)
+        bar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.inner = tk.Frame(self.canvas, bg=PANEL)
+        self.inner.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self.window, width=e.width))
+        self.canvas.configure(yscrollcommand=bar.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        bar.pack(side="right", fill="y")
+        self.bind_all("<MouseWheel>", self._wheel)
+        self.bind_all("<Button-4>", lambda e: self.canvas.yview_scroll(-2, "units"))
+        self.bind_all("<Button-5>", lambda e: self.canvas.yview_scroll(2, "units"))
+        self.images = {}
+        self.thumbs = {}
+        self.blank = tk.PhotoImage(width=THUMB[0], height=THUMB[1])  # espaço da imagem enquanto carrega
+        self.message("Carregando notícias...")
+
+    def _wheel(self, event):
+        self.canvas.yview_scroll(int(-event.delta / 120) * 2, "units")
+
+    def message(self, text):
+        for child in self.inner.winfo_children():
+            child.destroy()
+        tk.Label(self.inner, text=text, bg=PANEL, fg=MUTED, font=("TkDefaultFont", 10),
+                 padx=12, pady=12).pack(anchor="w")
+
+    def show(self, items):
+        for child in self.inner.winfo_children():
+            child.destroy()
+        self.thumbs.clear()
+        if not items:
+            self.message("Não consegui carregar as notícias agora. Clique em Atualizar.")
+            return
+        for n in items:
+            card = tk.Frame(self.inner, bg=PANEL, cursor="hand2", padx=10, pady=8)
+            card.pack(fill="x")
+            thumb = tk.Label(card, bg="#1a1b1e", image=self.images.get(n.image, self.blank), bd=0)
+            thumb.pack(side="left")
+            if n.image:
+                self.thumbs[n.image] = thumb
+            text = tk.Frame(card, bg=PANEL)
+            text.pack(side="left", fill="both", expand=True, padx=(12, 0))
+            meta = f"{n.source.upper()}   {n.date.astimezone().strftime('%d/%m %H:%M')}"
+            tk.Label(text, text=meta, bg=PANEL, fg=ACCENT, font=("TkDefaultFont", 9, "bold"),
+                     anchor="w").pack(fill="x")
+            title = tk.Label(text, text=n.title, bg=PANEL, fg=FG, font=("TkDefaultFont", 11, "bold"),
+                             anchor="w", justify="left", wraplength=560)
+            title.pack(fill="x", pady=(4, 0))
+            for w in (card, thumb, text, title) + tuple(text.winfo_children()):
+                w.bind("<Button-1>", lambda e, url=n.link: webbrowser.open(url))
+                w.bind("<Enter>", lambda e, t=title: t.configure(fg="#ffffff", font=("TkDefaultFont", 11, "bold underline")))
+                w.bind("<Leave>", lambda e, t=title: t.configure(fg=FG, font=("TkDefaultFont", 11, "bold")))
+            tk.Frame(self.inner, bg="#3a3c42", height=1).pack(fill="x", padx=10)
+        self.canvas.yview_moveto(0)
+
+    def set_image(self, url, data: bytes):
+        """Recebe os bytes baixados e mostra a miniatura (roda na thread da interface)."""
+        if Image is None or url not in self.thumbs:
+            return
+        try:
+            img = Image.open(io.BytesIO(data)).convert("RGB")
+            # recorta no formato 16:9 e reduz para a miniatura
+            w, h = img.size
+            target = THUMB[0] / THUMB[1]
+            if w / h > target:
+                nw = int(h * target)
+                img = img.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h))
+            else:
+                nh = int(w / target)
+                img = img.crop((0, (h - nh) // 2, w, (h - nh) // 2 + nh))
+            img = img.resize(THUMB, Image.LANCZOS)
+            # entrega ao Tk como PNG (não depende da ponte PIL.ImageTk, que falha no executável)
+            buf = io.BytesIO()
+            img.save(buf, "PNG")
+            photo = tk.PhotoImage(data=base64.b64encode(buf.getvalue()))
+        except Exception:  # noqa: BLE001 - imagem quebrada não pode derrubar a tela
+            if os.environ.get("DOUBLEEIGHT_DEBUG"):
+                import traceback
+                traceback.print_exc()
+            return
+        self.images[url] = photo
+        self.thumbs[url].configure(image=photo)
 
 
 class NewInstanceDialog(tk.Toplevel):
@@ -122,6 +221,7 @@ class App:
         self.started_at = None
         self.advanced = tk.BooleanVar(value=False)
         self.player_name = tk.StringVar(value=load_config().get("nome_jogador", ""))
+        self.dev_mode = tk.BooleanVar(value=bool(load_config().get("modo_dev", False)))
         self._style()
         self._build()
         self.refresh_account()
@@ -152,6 +252,8 @@ class App:
                     font=("TkDefaultFont", 12, "bold"), padding=(28, 10))
         s.map("Accent.TButton", background=[("active", "#4cc46a"), ("disabled", "#2e5e3a")])
         s.configure("TCheckbutton", background=BG, foreground=FG)
+        s.map("TCheckbutton", background=[("active", BG)], foreground=[("active", "#ffffff")],
+              indicatorcolor=[("selected", ACCENT), ("!selected", PANEL)])
         s.configure("Horizontal.TProgressbar", background=ACCENT, troughcolor=PANEL, thickness=18)
         s.configure("Percent.TLabel", font=("TkDefaultFont", 14, "bold"))
         s.configure("TCombobox", fieldbackground=PANEL, background=PANEL, foreground=FG, arrowcolor=FG)
@@ -164,6 +266,9 @@ class App:
         s.map("TNotebook.Tab", background=[("selected", "#3a3c42")], foreground=[("selected", FG)])
         s.configure("Weather.TLabel", background=PANEL, foreground=FG, padding=(12, 6),
                     font=("TkDefaultFont", 10, "bold"))
+        s.configure("Vertical.TScrollbar", background="#3a3c42", troughcolor=PANEL, bordercolor=PANEL,
+                    arrowcolor=MUTED, lightcolor="#3a3c42", darkcolor="#3a3c42")
+        s.map("Vertical.TScrollbar", background=[("active", "#4a4c52")])
         self.root.option_add("*TCombobox*Listbox.background", PANEL)
         self.root.option_add("*TCombobox*Listbox.foreground", FG)
 
@@ -171,9 +276,12 @@ class App:
         top = ttk.Frame(self.root, padding=(16, 12, 16, 6))
         top.pack(fill="x")
         ttk.Label(top, text=NAME, style="Title.TLabel").pack(side="left")
-        self.login_btn = ttk.Button(top, text="Entrar com Microsoft", command=self.login)
+        ttk.Checkbutton(top, text="Modo desenvolvedor", variable=self.dev_mode,
+                        command=self._apply_mode).pack(side="right")
+        self.account_area = ttk.Frame(top)
+        self.login_btn = ttk.Button(self.account_area, text="Entrar com Microsoft", command=self.login)
         self.login_btn.pack(side="right")
-        self.account_lbl = ttk.Label(top, text="", style="Muted.TLabel")
+        self.account_lbl = ttk.Label(self.account_area, text="", style="Muted.TLabel")
         self.account_lbl.pack(side="right", padx=12)
 
         # Clima das cidades
@@ -189,13 +297,7 @@ class App:
         # Abas: notícias (antes de jogar) e progresso (durante downloads/abertura)
         self.tabs = ttk.Notebook(self.root)
         self.tabs.pack(fill="both", expand=True, padx=16)
-        self.news = tk.Text(self.tabs, bg=PANEL, fg=FG, relief="flat", wrap="word", cursor="arrow",
-                            font=("TkDefaultFont", 10), padx=10, pady=8, height=10)
-        self.news.tag_configure("source", foreground=ACCENT, font=("TkDefaultFont", 9, "bold"))
-        self.news.tag_configure("date", foreground=MUTED, font=("TkDefaultFont", 9))
-        self.news.tag_configure("title", foreground=FG, font=("TkDefaultFont", 10))
-        self.news.insert("end", "Carregando notícias...")
-        self.news.configure(state="disabled")
+        self.news = NewsList(self.tabs)
         self.log = tk.Text(self.tabs, bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
                            height=10, wrap="word", font=("TkDefaultFont", 10), padx=10, pady=8)
         self.log.tag_configure("detail", foreground=MUTED, font=("TkFixedFont", 9))
@@ -203,7 +305,9 @@ class App:
         self.tabs.add(self.news, text="Notícias de games")
         self.tabs.add(self.log, text="Progresso")
 
-        bar = ttk.Frame(self.root, padding=(16, 10, 16, 0))
+        # Área do modo desenvolvedor: instâncias e ferramentas do mod
+        self.dev_area = ttk.Frame(self.root)
+        bar = ttk.Frame(self.dev_area, padding=(16, 10, 16, 0))
         bar.pack(fill="x")
         ttk.Label(bar, text="Instância").pack(side="left")
         self.instance_var = tk.StringVar()
@@ -213,18 +317,18 @@ class App:
         ttk.Button(bar, text="Nova", command=lambda: NewInstanceDialog(self)).pack(side="left")
         ttk.Button(bar, text="Pasta de mods", command=self.open_mods).pack(side="left", padx=8)
         ttk.Button(bar, text="Pasta do jogo", command=self.open_game_dir).pack(side="left")
-
-        self.info_lbl = ttk.Label(self.root, text="", style="Muted.TLabel", padding=(16, 6))
+        self.info_lbl = ttk.Label(self.dev_area, text="", style="Muted.TLabel", padding=(16, 6))
         self.info_lbl.pack(fill="x")
-
-        dev = ttk.Frame(self.root, padding=(16, 0, 16, 4))
+        dev = ttk.Frame(self.dev_area, padding=(16, 0, 16, 4))
         dev.pack(fill="x")
         ttk.Label(dev, text="Meu mod").pack(side="left")
         self.dev_buttons = [
             ttk.Button(dev, text="Gerar .jar", command=self.mod_build),
             ttk.Button(dev, text="Instalar na instância", command=self.mod_install),
             ttk.Button(dev, text="Abrir código", command=self.mod_open),
+            ttk.Button(dev, text="Jogar com conta Microsoft", command=self.play),
         ]
+        self.play_btn = self.dev_buttons[3]
         for i, b in enumerate(self.dev_buttons):
             b.pack(side="left", padx=(8 if i == 0 else 0, 8))
 
@@ -234,8 +338,8 @@ class App:
         head.pack(side="top", fill="x")
         self.status_lbl = ttk.Label(head, text="Pronto", style="Muted.TLabel")
         self.status_lbl.pack(side="left")
-        ttk.Checkbutton(head, text="Modo avançado", variable=self.advanced,
-                        command=self._render_log).pack(side="right")
+        self.advanced_chk = ttk.Checkbutton(head, text="Mostrar detalhes técnicos", variable=self.advanced,
+                                            command=self._render_log)
         self.progress = ttk.Progressbar(bottom, mode="determinate", maximum=100)
         self.progress.pack(side="left", fill="x", expand=True, pady=(6, 0))
         self.percent_lbl = ttk.Label(bottom, text="", style="Percent.TLabel", width=5, anchor="e")
@@ -244,16 +348,35 @@ class App:
         # Entrada rápida: só escolher o nome e entrar
         play = ttk.Frame(self.root, padding=(16, 10, 16, 16))
         play.pack(fill="x")
-        ttk.Label(play, text="Seu nome no jogo").pack(side="left")
-        name_entry = ttk.Entry(play, textvariable=self.player_name, width=18, style="Big.TEntry",
-                               font=("TkDefaultFont", 12))
-        name_entry.pack(side="left", padx=8)
-        name_entry.bind("<Return>", lambda e: self.easy_play())
+        ttk.Label(play, text="Seu nome no jogo", font=("TkDefaultFont", 11)).pack(side="left")
+        self.name_entry = ttk.Entry(play, textvariable=self.player_name, width=18, style="Big.TEntry",
+                                    font=("TkDefaultFont", 13))
+        self.name_entry.pack(side="left", padx=10)
+        self.name_entry.bind("<Return>", lambda e: self.easy_play())
         self.easy_btn = ttk.Button(play, text="ENTRE SEM TER TRABALHO", style="Accent.TButton",
                                    command=self.easy_play)
-        self.easy_btn.pack(side="left", padx=(4, 0))
-        self.play_btn = ttk.Button(play, text="Jogar com conta Microsoft", command=self.play)
-        self.play_btn.pack(side="right")
+        self.easy_btn.pack(side="left", fill="x", expand=True, padx=(4, 0))
+        self._apply_mode()
+        if not self.player_name.get():
+            self.name_entry.focus_set()
+
+    def _apply_mode(self):
+        """Modo simples (padrão): só notícias, nome e botão. Modo desenvolvedor mostra o resto."""
+        dev = self.dev_mode.get()
+        if dev:
+            self.account_area.pack(side="right", padx=(0, 16))
+            self.dev_area.pack(fill="x", after=self.tabs)
+            self.advanced_chk.pack(side="right")
+        else:
+            self.account_area.pack_forget()
+            self.dev_area.pack_forget()
+            self.advanced_chk.pack_forget()
+            self.advanced.set(False)
+            self._render_log()
+        cfg = load_config()
+        if cfg.get("modo_dev") != dev:
+            cfg["modo_dev"] = dev
+            save_config(cfg)
 
     # Utilidades de thread: o trabalho pesado roda fora da thread da interface
     def _post(self, kind, *data):
@@ -368,21 +491,25 @@ class App:
         lbl.configure(text=f"{w.city}: {temp}  {w.text}".strip())
 
     def _on_news(self, items):
-        self.news.configure(state="normal")
-        self.news.delete("1.0", "end")
-        if not items:
-            self.news.insert("end", "Não consegui carregar as notícias agora. Clique em Atualizar.")
-        for i, n in enumerate(items):
-            tag = f"link{i}"
-            self.news.insert("end", n.source.upper() + "  ", ("source",))
-            self.news.insert("end", n.date.astimezone().strftime("%d/%m %H:%M") + "\n", ("date",))
-            self.news.insert("end", n.title + "\n\n", ("title", tag))
-            self.news.tag_bind(tag, "<Button-1>", lambda e, url=n.link: webbrowser.open(url))
-            self.news.tag_bind(tag, "<Enter>", lambda e, t=tag: (self.news.tag_configure(t, underline=True),
-                                                                 self.news.configure(cursor="hand2")))
-            self.news.tag_bind(tag, "<Leave>", lambda e, t=tag: (self.news.tag_configure(t, underline=False),
-                                                                 self.news.configure(cursor="arrow")))
-        self.news.configure(state="disabled")
+        self.news.show(items)
+        urls = [n.image for n in items if n.image and n.image not in self.news.images]
+
+        def baixar():
+            from concurrent.futures import ThreadPoolExecutor
+
+            def um(url):
+                try:
+                    self._post("news_image", url, feeds.fetch_image(url))
+                except OSError as e:
+                    if os.environ.get("DOUBLEEIGHT_DEBUG"):
+                        print("imagem:", url, e, flush=True)
+            with ThreadPoolExecutor(6) as pool:
+                list(pool.map(um, urls))
+        if Image is not None and urls:
+            threading.Thread(target=baixar, daemon=True).start()
+
+    def _on_news_image(self, url, data):
+        self.news.set_image(url, data)
 
     def easy_play(self):
         """Entrada rápida: abre o Minecraft de teste (com o mod) usando o nome escolhido."""

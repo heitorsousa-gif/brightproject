@@ -23,8 +23,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Instalar PyInstaller
-        run: pip install pyinstaller==6.11.1
+      - name: Instalar PyInstaller e Pillow
+        run: pip install pyinstaller==6.11.1 pillow==12.3.0
 
       - name: Gerar DoubleEightLauncher.exe
         run: >

@@ -27,14 +27,18 @@ Testado com Minecraft 26.3 + Fabric 0.19.5 + Fabric API e com Minecraft 1.8.9 va
 3. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações >
    Executar assim mesmo** (o aviso aparece porque o executável não tem assinatura digital paga).
 
-Na tela inicial aparecem a temperatura de Canoas e Teresina e as últimas notícias de games
-(IGN Brasil, Eurogamer PT, GameBlast e Minecraft.net). Clique numa notícia para abrir no navegador.
+Na tela inicial aparecem a temperatura de Canoas e Teresina e as últimas notícias de games, com
+imagem (IGN Brasil, Eurogamer PT, GameBlast e Minecraft.net). Ofertas, links de afiliados e
+galerias de fotos são filtrados. Clique numa notícia para abrir no navegador.
+
+A tela começa no **modo simples**: só as notícias, o campo do nome e o botão verde. Marque
+**Modo desenvolvedor** (canto de cima) para ver instâncias, login Microsoft e as ferramentas do mod.
 
 **Entre sem ter trabalho**: escreva um nome (3 a 16 letras, números ou _) e clique no botão verde.
 O launcher abre o Minecraft 26.3 de teste, com o seu mod, usando esse nome. É o modo de
 desenvolvimento do Fabric: serve para mundos locais e LAN, não para servidores oficiais.
 
-Botões da linha **Meu mod**:
+Botões da linha **Meu mod** (modo desenvolvedor):
 
 - **Gerar .jar**: compila o mod.
 - **Instalar na instância**: compila e copia o `.jar` para a instância selecionada.

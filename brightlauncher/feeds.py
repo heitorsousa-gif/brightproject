@@ -44,6 +44,40 @@ class News:
     title: str
     link: str
     date: datetime
+    image: Optional[str] = None
+
+
+# Propagandas e posts que não são notícia: ofertas de afiliados, descontos e galerias de fotos
+_AD_CATEGORIES = {"affiliation", "descontos", "ofertas", "oferta", "promoções", "promocao", "promoção",
+                  "patrocinado", "publicidade", "publieditorial", "sponsored", "deals", "slideshow"}
+_AD_TITLE = re.compile(r"mercado livre|mega oferta|prime day|black friday|cupom|desconto|promoç|"
+                       r"fica (mais|muito mais) barat|despenca de preço|menor preço|em oferta|"
+                       r"r\$ ?\d|\bpatrocinad", re.I)
+
+_NS = {"media": "http://search.yahoo.com/mrss/", "content": "http://purl.org/rss/1.0/modules/content/"}
+_IMG = re.compile(r'<img[^>]+src="([^"]+)"', re.I)
+
+
+def is_ad(title: str, categories: List[str]) -> bool:
+    if any((c or "").strip().lower() in _AD_CATEGORIES for c in categories):
+        return True
+    return bool(_AD_TITLE.search(title))
+
+
+def _image(item) -> Optional[str]:
+    enc = item.find("enclosure")
+    if enc is not None and enc.get("type", "").startswith("image") and enc.get("url"):
+        return enc.get("url")
+    for tag in ("media:content", "media:thumbnail"):
+        el = item.find(tag, _NS)
+        if el is not None and el.get("url"):
+            url = el.get("url")
+            return re.sub(r"/s72-(w\d+-h\d+-c)/", r"/\1/", url)  # Blogger: pega a versão maior
+    for text in (item.findtext("content:encoded", namespaces=_NS), item.findtext("description")):
+        m = _IMG.search(text or "")
+        if m:
+            return m.group(1)
+    return None
 
 
 def _get(url: str, timeout: int = 10) -> bytes:
@@ -102,8 +136,9 @@ def _feed(source: str, url: str, limit: int) -> List[News]:
     for item in root.iter("item"):
         title = (item.findtext("title") or "").strip()
         link = (item.findtext("link") or "").strip()
-        if title and link:
-            items.append(News(source, title, link, _parse_date(item.findtext("pubDate"))))
+        categories = [c.text for c in item.findall("category")]
+        if title and link and not is_ad(title, categories):
+            items.append(News(source, title, link, _parse_date(item.findtext("pubDate")), _image(item)))
         if len(items) >= limit:
             break
     return items
@@ -115,6 +150,10 @@ def configured_feeds() -> list:
         if custom:
             return [(f["nome"], f["url"]) for f in custom]
     return FEEDS
+
+
+def fetch_image(url: str) -> bytes:
+    return _get(url, timeout=10)
 
 
 def latest_news(limit: int = 15, per_feed: int = 8) -> List[News]:
