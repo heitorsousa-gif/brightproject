@@ -55,11 +55,12 @@ jobs:
           } catch { Write-Host "Sem print da tela: $_" }
           if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "A janela não fechou sozinha" }
           if (-not (Test-Path $res)) { throw "O autoteste não gerou resultado" }
-          Get-Content $res
-          $j = Get-Content $res -Raw | ConvertFrom-Json
+          Get-Content $res -Encoding utf8
+          $j = Get-Content $res -Raw -Encoding utf8 | ConvertFrom-Json
           if (-not $j.ok) { throw "Autoteste falhou: $($j.erro)" }
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: CajuCraft-windows
           path: |

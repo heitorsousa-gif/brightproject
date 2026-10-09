@@ -98,6 +98,8 @@ class Api:
         self._msg = ""
         self._started = None
         self._result = None     # {"ok": bool, "texto": str} quando a tarefa termina
+        self._trace = []        # passos da página (vai no relatório do autoteste)
+        self._t0 = time.monotonic()
 
     # Início, clima e notícias
     def inicio(self):
@@ -109,7 +111,9 @@ class Api:
         return [{"cidade": w.city, "temp": w.temp, "texto": w.text} for w in feeds.all_weather()]
 
     def noticias(self):
+        self.marca("python: buscando notícias")
         items = feeds.latest_news()
+        self.marca(f"python: {len(items)} notícias")
         out = []
         for i, n in enumerate(items):
             key = f"n{i}"
@@ -135,6 +139,7 @@ class Api:
 
     def skins(self):
         """Rostos (8x8) das skins da turma, lidos do próprio mod, com a posição dos olhos."""
+        self.marca("python: skins")
         if Image is None:
             return []
         base = devtools._bundled_template() or devtools._repo_project()
@@ -227,9 +232,14 @@ class Api:
         open_folder(devtools.project_dir())
 
     # Autoteste (usado na compilação do .exe para conferir que a janela abre de verdade)
+    def marca(self, texto):
+        """A página avisa por onde passou (e erros de JavaScript) para o relatório do autoteste."""
+        self._trace.append(f"{time.monotonic() - self._t0:5.1f}s {str(texto)[:300]}")
+
     def autoteste(self, relatorio):
         if not self._autoteste:
             return
+        relatorio = dict(relatorio, passos=self._trace)
         Path(self._autoteste).write_text(json.dumps(relatorio, ensure_ascii=False, indent=2), encoding="utf-8")
         threading.Timer(0.5, self._window.destroy).start()
 
@@ -271,14 +281,14 @@ def main(argv=None):
     except Exception:  # noqa: BLE001 - sem informação da tela: tamanho padrão
         pass
     window = webview.create_window(NAME, url=str(WEB_DIR / "index.html"), js_api=api, width=width, height=height,
-                                   min_size=(min(900, width), min(600, height)), background_color="#062a33",
-                                   on_top=bool(autoteste))  # no autoteste fica na frente para o print
+                                   min_size=(min(900, width), min(600, height)), background_color="#062a33")
     api._window = window
     if autoteste:
         def watchdog():
             time.sleep(120)
             if not Path(autoteste).exists():
-                Path(autoteste).write_text(json.dumps({"ok": False, "erro": "a página não respondeu"}))
+                Path(autoteste).write_text(json.dumps({"ok": False, "erro": "a página não respondeu",
+                                                       "passos": api._trace}, ensure_ascii=False, indent=2))
                 window.destroy()
         threading.Thread(target=watchdog, daemon=True).start()
     try:

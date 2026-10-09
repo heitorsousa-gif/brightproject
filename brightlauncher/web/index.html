@@ -324,6 +324,9 @@ main{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0}
 
 <script>
 "use strict";
+const marca=t=>{try{window.pywebview&&window.pywebview.api&&window.pywebview.api.marca&&window.pywebview.api.marca(t);}catch(e){}};
+window.addEventListener("error",e=>marca("erro JS: "+e.message+" @"+e.lineno));
+window.addEventListener("unhandledrejection",e=>marca("promessa rejeitada: "+(e.reason&&e.reason.message||e.reason)));
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const guarda = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -508,14 +511,17 @@ $("dev").onclick=()=>{api.modo_dev();toast("Abrindo o modo desenvolvedor em outr
 (async()=>{
   api=await pronto();
   if(!api){$("sanfona").innerHTML=`<div class="aviso vidro">Abra pelo CajuCraft.exe para ver as notícias.</div>`;return;}
+  marca("ponte pronta");
   const ini=await api.inicio();
+  marca("inicio ok");
   categorias=ini.categorias||categorias; if(aba!=="Tudo"&&!categorias.includes(aba)) aba="Tudo";
   $("versao").textContent=`TEST EDITION · ${ini.versao}`;
   $("nome").value=ini.nome||"";
   if(!ini.nome) $("nome").focus();
   montaAbas();
   if(api.skins) api.skins().then(l=>avatar.usa(l)).catch(()=>{});
-  await Promise.all([carregaClima(),carregaNoticias()]);
+  const carga=Promise.all([carregaClima(),carregaNoticias()]).then(()=>marca("clima e notícias ok"));
+  if(ini.autoteste) await Promise.race([carga,new Promise(r=>setTimeout(r,45000))]); else await carga;
   const e=await api.estado(0); if(e.ocupado){$("jogar").disabled=true;$("progresso").classList.add("on");timer=setInterval(acompanha,400);}
   if(ini.autoteste){
     await new Promise(r=>setTimeout(r,15000));
