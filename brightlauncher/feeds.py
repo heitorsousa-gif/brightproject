@@ -1,6 +1,7 @@
-"""Notícias de games (RSS) e temperatura das cidades mostradas no launcher."""
+"""Notícias (Piauí, tecnologia e jogos, por RSS) e temperatura das cidades mostradas no launcher."""
 
 import email.utils
+import html
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -13,11 +14,19 @@ from . import net, paths
 
 CITIES = [("Canoas", -29.92, -51.18), ("Teresina", -5.09, -42.80)]
 
+CATEGORIES = ["Piauí", "Tecnologia", "Jogos"]
+
+# (nome, endereço do RSS, categoria, filtro opcional no link da matéria)
 FEEDS = [
-    ("IGN Brasil", "https://br.ign.com/feed.xml"),
-    ("Eurogamer PT", "https://www.eurogamer.pt/feed"),
-    ("GameBlast", "https://www.gameblast.com.br/feeds/posts/default?alt=rss"),
-    ("Minecraft.net", "https://www.minecraft.net/en-us/feeds/community-content/rss"),
+    ("g1 Piauí", "https://g1.globo.com/rss/g1/pi/piaui/", "Piauí", None),
+    ("Portal O Dia", "https://portalodia.com/rss", "Piauí", r"/noticias/(piaui|teresina)/"),
+    ("Tecnoblog", "https://tecnoblog.net/feed/", "Tecnologia", None),
+    ("Canaltech", "https://canaltech.com.br/rss/", "Tecnologia", None),
+    ("TecMundo", "https://rss.tecmundo.com.br/feed", "Tecnologia", None),
+    ("IGN Brasil", "https://br.ign.com/feed.xml", "Jogos", None),
+    ("Eurogamer PT", "https://www.eurogamer.pt/feed", "Jogos", None),
+    ("GameBlast", "https://www.gameblast.com.br/feeds/posts/default?alt=rss", "Jogos", None),
+    ("Minecraft.net", "https://www.minecraft.net/en-us/feeds/community-content/rss", "Jogos", None),
 ]
 
 # Códigos de tempo do Open-Meteo (WMO) e símbolos do met.no em português
@@ -45,17 +54,24 @@ class News:
     link: str
     date: datetime
     image: Optional[str] = None
+    category: str = "Jogos"
+    summary: str = ""
 
 
 # Propagandas e posts que não são notícia: ofertas de afiliados, descontos e galerias de fotos
-_AD_CATEGORIES = {"affiliation", "descontos", "ofertas", "oferta", "promoções", "promocao", "promoção",
-                  "patrocinado", "publicidade", "publieditorial", "sponsored", "deals", "slideshow"}
+_AD_CATEGORIES = {"affiliation", "afiliados", "descontos", "ofertas", "oferta", "promoções", "promocao",
+                  "promoção", "patrocinado", "publieditorial", "sponsored", "deals", "slideshow",
+                  "guia de compras", "achados"}
 _AD_TITLE = re.compile(r"mercado livre|mega oferta|prime day|black friday|cupom|desconto|promoç|"
-                       r"fica (mais|muito mais) barat|despenca de preço|menor preço|em oferta|"
-                       r"r\$ ?\d|\bpatrocinad", re.I)
+                       r"fica (mais|muito mais) barat|despenca|baixa de preço|menor preço|em oferta|"
+                       r"\bofertas\b|custo-benefício|valem a pena|ganhar dinheiro com|"
+                       r"\bpor (apenas |só )?r\$ ?\d|\bpatrocinad", re.I)
 
 _NS = {"media": "http://search.yahoo.com/mrss/", "content": "http://purl.org/rss/1.0/modules/content/"}
 _IMG = re.compile(r'<img[^>]+src="([^"]+)"', re.I)
+_TAGS = re.compile(r"<[^>]+>")
+_OG_IMAGE = re.compile(r'<meta[^>]+(?:property|name)="og:image"[^>]+content="([^"]+)"'
+                       r'|<meta[^>]+content="([^"]+)"[^>]+(?:property|name)="og:image"', re.I)
 
 
 def is_ad(title: str, categories: List[str]) -> bool:
@@ -78,6 +94,16 @@ def _image(item) -> Optional[str]:
         if m:
             return m.group(1)
     return None
+
+
+def _summary(item) -> str:
+    """Linha fina da matéria (subtítulo do g1 ou começo da descrição, sem HTML)."""
+    text = item.findtext("{http://www.w3.org/2005/Atom}subtitle") or item.findtext("description") or ""
+    text = " ".join(html.unescape(_TAGS.sub(" ", text)).split())
+    text = re.sub(r"^(Foto|Imagem|Reprodução)[^.]{0,80}?\.com\s+", "", text)
+    if len(text) > 220:
+        text = text[:220].rsplit(" ", 1)[0] + "…"
+    return text
 
 
 def _get(url: str, timeout: int = 10) -> bytes:
@@ -124,21 +150,28 @@ def _parse_date(text: Optional[str]) -> datetime:
             return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
         except (TypeError, ValueError):
             try:
-                return datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+                dt = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+                return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
             except ValueError:
                 pass
     return datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
-def _feed(source: str, url: str, limit: int) -> List[News]:
-    root = ET.fromstring(_get(url))
+def _feed(source: str, url: str, limit: int, category: str = "Jogos",
+          link_filter: Optional[str] = None) -> List[News]:
+    data = _get(url)
+    end = data.rfind(b"</rss>")
+    root = ET.fromstring(data[:end + 6] if end > 0 else data)  # alguns sites deixam lixo depois do </rss>
     items = []
     for item in root.iter("item"):
-        title = (item.findtext("title") or "").strip()
+        title = " ".join(html.unescape(item.findtext("title") or "").split())
         link = (item.findtext("link") or "").strip()
         categories = [c.text for c in item.findall("category")]
+        if link_filter and not re.search(link_filter, link):
+            continue
         if title and link and not is_ad(title, categories):
-            items.append(News(source, title, link, _parse_date(item.findtext("pubDate")), _image(item)))
+            items.append(News(source, title, link, _parse_date(item.findtext("pubDate")), _image(item),
+                              category, _summary(item)))
         if len(items) >= limit:
             break
     return items
@@ -148,7 +181,7 @@ def configured_feeds() -> list:
     if paths.CONFIG_FILE.exists():
         custom = json.loads(paths.CONFIG_FILE.read_text()).get("feeds")
         if custom:
-            return [(f["nome"], f["url"]) for f in custom]
+            return [(f["nome"], f["url"], f.get("categoria", "Jogos"), f.get("filtro")) for f in custom]
     return FEEDS
 
 
@@ -156,16 +189,35 @@ def fetch_image(url: str) -> bytes:
     return _get(url, timeout=10)
 
 
-def latest_news(limit: int = 15, per_feed: int = 8) -> List[News]:
+def page_image(link: str) -> Optional[str]:
+    """Imagem de capa (og:image) da página da matéria, para feeds que não mandam imagem."""
+    page = _get(link, timeout=10)[:400_000].decode("utf-8", "replace")
+    m = _OG_IMAGE.search(page)
+    return html.unescape(m.group(1) or m.group(2)) if m else None
+
+
+def _mix(groups: List[List[News]]) -> List[News]:
+    """Intercala as categorias (uma de cada) para nenhuma tomar a tela inteira."""
+    out = []
+    for i in range(max((len(g) for g in groups), default=0)):
+        out.extend(g[i] for g in groups if i < len(g))
+    return out
+
+
+def latest_news(limit: int = 12, per_feed: int = 8) -> List[News]:
+    """Até `limit` notícias por categoria, das mais novas para as mais antigas, intercaladas."""
     feeds = configured_feeds()
 
     def safe(feed):
         try:
-            return _feed(feed[0], feed[1], per_feed)
+            return _feed(feed[0], feed[1], per_feed, *feed[2:4])
         except (OSError, ET.ParseError, ValueError):
             return []
 
     with ThreadPoolExecutor(len(feeds)) as pool:
         results = [n for batch in pool.map(safe, feeds) for n in batch]
-    results.sort(key=lambda n: n.date, reverse=True)
-    return results[:limit]
+    groups = []
+    for cat in dict.fromkeys([f[2] for f in feeds]):
+        group = sorted((n for n in results if n.category == cat), key=lambda n: n.date, reverse=True)
+        groups.append(group[:limit])
+    return _mix(groups)

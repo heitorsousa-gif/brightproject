@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CajuCraft Launcher</title>
+<style>
+@font-face{font-family:"Bungee";src:url(fonts/bungee.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Chakra Petch";src:url(fonts/chakra-petch-500.woff2) format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Chakra Petch";src:url(fonts/chakra-petch-700.woff2) format("woff2");font-weight:700;font-display:swap}
+
+/* ---------- dia: praia ao meio-dia ---------- */
+:root{
+  --sky-1:#1fb3d6; --sky-2:#8fe6ef; --sky-3:#ffe2a0;
+  --sun:#ffd23f; --sun-2:#ff9f1c;
+  --sea-1:#0aa5b8; --sea-2:#04788a;
+  --sand:#f3c77a; --sand-2:#d99a4e;
+  --palm:#12352a;
+  --grid:rgba(255,255,255,.38);
+  --bg:#062a33;
+  --glass:rgba(4,40,48,.64); --glass-2:rgba(4,40,48,.86);
+  --line:rgba(255,226,170,.3);
+  --fg:#fff8ec; --muted:#bfe3e6;
+  --caju:#ff5a36; --caju-2:#ff8a1f; --caju-red:#d92b2b;
+  --mar:#19e0d0;
+  --shade:rgba(2,22,26,.94);
+  --shadow:0 18px 50px rgba(0,30,40,.45);
+}
+/* ---------- noite: fim de tarde no litoral do Piauí ---------- */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --sky-1:#021419; --sky-2:#0b3f49; --sky-3:#e2702a;
+    --sun:#ffc24a; --sun-2:#e8592a;
+    --sea-1:#0a3b45; --sea-2:#011519;
+    --sand:#3a2814; --sand-2:#170f07;
+    --palm:#010b0d;
+    --grid:rgba(25,224,208,.42);
+    --bg:#021419;
+    --glass:rgba(2,24,30,.66); --glass-2:rgba(2,24,30,.88);
+    --line:rgba(255,170,90,.3);
+    --fg:#fff4e6; --muted:#a9cfd2;
+    --shadow:0 18px 50px rgba(0,0,0,.55);
+  }
+}
+:root[data-theme="dark"]{
+  --sky-1:#021419; --sky-2:#0b3f49; --sky-3:#e2702a;
+  --sun:#ffc24a; --sun-2:#e8592a;
+  --sea-1:#0a3b45; --sea-2:#011519;
+  --sand:#3a2814; --sand-2:#170f07;
+  --palm:#010b0d;
+  --grid:rgba(25,224,208,.42);
+  --bg:#021419;
+  --glass:rgba(2,24,30,.66); --glass-2:rgba(2,24,30,.88);
+  --line:rgba(255,170,90,.3);
+  --fg:#fff4e6; --muted:#a9cfd2;
+  --shadow:0 18px 50px rgba(0,0,0,.55);
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font-family:"Chakra Petch",system-ui,sans-serif;overflow-x:hidden;
+  -webkit-user-select:none;user-select:none}
+input{-webkit-user-select:text;user-select:text}
+button{font-family:inherit}
+
+/* ---------- cenário ---------- */
+.cena{position:fixed;inset:0;z-index:0;overflow:hidden;
+  background:linear-gradient(180deg,var(--sky-1) 0%,var(--sky-2) 42%,var(--sky-3) 62%,var(--sea-1) 62.2%,var(--sea-2) 80%);
+  transition:background .6s}
+.sol{position:absolute;left:50%;top:30%;width:min(46vw,420px);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;
+  background:linear-gradient(180deg,var(--sun) 15%,var(--sun-2) 85%);
+  -webkit-mask-image:linear-gradient(180deg,#000 0 52%,transparent 52%),repeating-linear-gradient(180deg,#000 0 14px,transparent 14px 22px);
+  mask-image:linear-gradient(180deg,#000 0 52%,transparent 52%),repeating-linear-gradient(180deg,#000 0 14px,transparent 14px 22px);
+  filter:drop-shadow(0 0 60px var(--sun-2));animation:pulsa 6s ease-in-out infinite}
+@keyframes pulsa{50%{filter:drop-shadow(0 0 90px var(--sun-2))}}
+.reflexo{position:absolute;left:50%;top:62.5%;transform:translateX(-50%);width:min(40vw,360px);height:16%;
+  background:repeating-linear-gradient(180deg,var(--sun) 0 3px,transparent 3px 11px);opacity:.45;
+  -webkit-mask-image:radial-gradient(ellipse at top,#000 20%,transparent 70%);mask-image:radial-gradient(ellipse at top,#000 20%,transparent 70%)}
+.grade{position:absolute;left:-50%;right:-50%;bottom:0;height:22%;
+  background:repeating-linear-gradient(90deg,var(--grid) 0 2px,transparent 2px 70px),
+             repeating-linear-gradient(0deg,var(--grid) 0 2px,transparent 2px 34px),
+             linear-gradient(180deg,var(--sand),var(--sand-2));
+  transform:perspective(380px) rotateX(58deg);transform-origin:bottom;animation:corre 3s linear infinite}
+@keyframes corre{to{background-position:0 0,0 34px,0 0}}
+.cena svg{position:absolute;bottom:0;height:62%;fill:var(--palm)}
+.coq-esq{left:-2%} .coq-dir{right:-2%;transform:scaleX(-1)}
+.scan{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+
+/* bandeirinhas de São João */
+.bandeiras{position:relative;z-index:2;height:26px;overflow:hidden}
+.bandeiras::before{content:"";position:absolute;left:0;right:0;top:2px;height:2px;background:var(--line)}
+.bandeiras i{position:absolute;top:2px;width:20px;height:22px;clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%);
+  animation:balanca 2.6s ease-in-out infinite;transform-origin:top}
+@keyframes balanca{50%{transform:rotate(6deg)}}
+
+/* ---------- layout ---------- */
+.app{position:relative;z-index:2;max-width:1220px;margin:0 auto;padding:10px 24px 20px;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:16px;height:calc(100vh - 26px)}
+.vidro{background:var(--glass);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);
+  border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);position:relative}
+.vidro::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(var(--caju),var(--caju)) 0 0/18px 2px no-repeat,linear-gradient(var(--caju),var(--caju)) 0 0/2px 18px no-repeat,
+             linear-gradient(var(--mar),var(--mar)) 100% 100%/18px 2px no-repeat,linear-gradient(var(--mar),var(--mar)) 100% 100%/2px 18px no-repeat}
+
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:12px}
+.logo canvas{width:46px;height:46px;image-rendering:pixelated;filter:drop-shadow(0 4px 0 rgba(0,0,0,.35))}
+.logo h1{margin:0;font-family:"Bungee",sans-serif;font-weight:400;font-size:clamp(26px,3.4vw,40px);letter-spacing:1px;line-height:1;
+  background:linear-gradient(180deg,#fff3b0 0%,var(--sun) 35%,var(--caju-2) 60%,var(--caju) 80%,var(--caju-red));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(3px 3px 0 #2a0d06) drop-shadow(0 0 18px rgba(255,120,40,.45))}
+.logo small{display:inline-block;font-weight:700;font-size:11px;letter-spacing:4px;color:var(--mar);margin-top:6px;
+  padding:2px 8px;border-radius:6px;background:var(--glass-2);text-shadow:0 0 10px var(--mar)}
+.clima{display:flex;gap:10px;margin-left:auto}
+.chip{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:14px;min-width:178px}
+.chip .t{font-family:"Bungee";font-size:26px;line-height:1;min-width:58px}
+.chip .c{font-size:12px;line-height:1.25}
+.chip .c b{display:block;font-size:13px;letter-spacing:1px;text-transform:uppercase}
+.chip .c span{color:var(--muted)}
+.termo{width:8px;height:38px;border-radius:6px;background:rgba(255,255,255,.15);position:relative;overflow:hidden}
+.termo i{position:absolute;left:0;right:0;bottom:0;border-radius:6px;transition:height 1s;
+  background:linear-gradient(0deg,var(--mar),var(--sun),var(--caju-red))}
+.icone-btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;cursor:pointer;color:var(--fg);font-size:18px;padding:0}
+.icone-btn:hover{border-color:var(--sun)}
+.icone-btn.gira{animation:gira 1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+
+/* notícias */
+main{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0}
+.titulo-sec{display:flex;align-items:center;gap:12px;text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 12px rgba(0,0,0,.5)}
+.titulo-sec h2{margin:0;font-family:"Bungee";font-weight:400;font-size:18px;letter-spacing:1px;white-space:nowrap}
+.titulo-sec h2 em{font-style:normal;color:var(--sun)}
+.abas{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;letter-spacing:1px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);
+  background:var(--glass);cursor:pointer;color:var(--fg);text-shadow:none}
+.tag:hover{border-color:var(--sun)}
+.tag[aria-pressed="true"]{background:var(--caju);border-color:var(--caju);color:#fff}
+.pager{margin-left:auto;display:flex;align-items:center;gap:8px;text-shadow:none}
+.pager button{width:32px;height:32px;border-radius:10px;cursor:pointer;color:var(--fg);font-size:16px;padding:0}
+.pager button:disabled{opacity:.35;cursor:default}
+.pager span{font-size:12px;color:var(--muted);min-width:44px;text-align:center}
+
+.sanfona{display:flex;gap:10px;min-height:240px;height:100%}
+.card{flex:1;min-width:0;position:relative;border-radius:18px;overflow:hidden;cursor:pointer;
+  border:1px solid var(--line);box-shadow:var(--shadow);background:var(--sea-2);
+  transition:flex .55s cubic-bezier(.2,.9,.2,1),border-color .3s;outline:none;padding:0;text-align:left;color:inherit}
+.card.aberto{flex:4.2;border-color:var(--sun)}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.2s ease,opacity .5s;opacity:0}
+.card img.ok{opacity:1}
+.card img.pixel{image-rendering:pixelated}
+.card.aberto img{transform:scale(1.05)}
+.card::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,0,0,.05) 15%,rgba(2,22,26,.55) 45%,var(--shade) 80%)}
+.card .selos{position:absolute;z-index:2;top:12px;left:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap}
+.selo{font-size:10px;font-weight:700;letter-spacing:2px;padding:4px 8px;border-radius:6px;text-transform:uppercase;white-space:nowrap}
+.selo.cat{background:var(--caju);color:#fff}
+.selo.cat.Tecnologia{background:var(--mar);color:#032a2a}
+.selo.cat.Jogos{background:var(--sun);color:#3a2000}
+.selo.fonte{background:rgba(0,0,0,.55);color:#fff}
+.card:not(.aberto) .selo.fonte{display:none}
+.card .info{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:16px 18px}
+.card h3{margin:0;font-weight:700;font-size:13px;line-height:1.2;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 2px #000;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.card.aberto h3{font-family:"Bungee";font-weight:400;font-size:clamp(18px,2vw,26px);line-height:1.15}
+.card time{display:block;font-size:11px;color:#f2d3b5;margin-top:6px;letter-spacing:1px}
+.card .mais{max-height:0;opacity:0;overflow:hidden;transition:max-height .5s,opacity .4s .1s}
+.card.aberto .mais{max-height:160px;opacity:1}
+.card .mais p{margin:8px 0 12px;color:#f6e6d6;font-size:14px;max-width:62ch}
+.ler{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;color:#2a1400;
+  background:var(--sun);padding:7px 12px;border-radius:10px}
+.card:focus-visible{border-color:var(--mar)}
+.card.vazio{cursor:default;background:linear-gradient(100deg,var(--glass) 30%,rgba(255,255,255,.12) 50%,var(--glass) 70%) 0 0/300% 100%;
+  animation:carrega 1.4s linear infinite}
+@keyframes carrega{to{background-position:-150% 0}}
+.aviso{flex:1;display:grid;place-items:center;text-align:center;padding:24px;border-radius:18px;color:var(--muted)}
+
+/* doca de jogar */
+.doca{display:grid;grid-template-columns:auto 1fr auto;gap:8px 18px;align-items:center;padding:16px 18px}
+.skin{width:64px;height:64px;border-radius:14px;background:linear-gradient(160deg,var(--caju-2),var(--caju-red));
+  display:grid;place-items:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.25)}
+.skin canvas{width:44px;height:44px;image-rendering:pixelated}
+.campo label{display:block;font-size:11px;font-weight:700;letter-spacing:3px;color:var(--mar);margin-bottom:6px}
+.campo input{width:100%;max-width:340px;font:600 20px "Chakra Petch",sans-serif;color:var(--fg);background:rgba(0,0,0,.28);
+  border:2px solid var(--line);border-radius:12px;padding:10px 14px;outline:none;transition:border-color .2s,box-shadow .2s}
+.campo input:focus{border-color:var(--sun);box-shadow:0 0 0 4px rgba(255,200,60,.18)}
+.campo .erro{color:#ffb4a0;font-size:12px;min-height:16px;margin-top:4px}
+.jogar{position:relative;overflow:hidden;font-family:"Bungee";font-size:clamp(17px,1.9vw,24px);line-height:1;color:#2a0d06;
+  border:0;border-radius:16px;padding:20px 30px;cursor:pointer;
+  background:linear-gradient(180deg,#ffe36b 0%,var(--sun) 30%,var(--caju-2) 65%,var(--caju) 100%);
+  box-shadow:0 6px 0 #9c2a12,0 14px 30px rgba(255,90,54,.45);transition:transform .12s,box-shadow .12s}
+.jogar small{display:block;font:700 11px "Chakra Petch",sans-serif;letter-spacing:3px;margin-top:6px;opacity:.8}
+.jogar:hover{transform:translateY(-2px);box-shadow:0 8px 0 #9c2a12,0 20px 40px rgba(255,90,54,.6)}
+.jogar:active{transform:translateY(4px);box-shadow:0 2px 0 #9c2a12,0 8px 20px rgba(255,90,54,.4)}
+.jogar::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.65),transparent);transform:skewX(-20deg);animation:brilho 3.2s ease-in-out infinite}
+@keyframes brilho{60%,100%{left:130%}}
+.jogar:disabled{filter:saturate(.5) brightness(.85);cursor:wait;transform:none}
+.progresso{grid-column:1/-1;display:none}
+.progresso.on{display:block}
+.barra{height:18px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid var(--line);overflow:hidden;position:relative}
+.barra i{position:absolute;inset:0 auto 0 0;width:0;border-radius:10px;
+  background:repeating-linear-gradient(-45deg,rgba(255,255,255,.18) 0 10px,transparent 10px 20px),
+             linear-gradient(90deg,var(--mar),var(--sun) 55%,var(--caju) 85%,var(--caju-red));
+  background-size:28px 28px,100% 100%;animation:listra 1s linear infinite;transition:width .4s}
+@keyframes listra{to{background-position:28px 0,0 0}}
+.prog-txt{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:14px}
+.prog-txt b{font-family:"Bungee";font-weight:400;color:var(--sun);white-space:nowrap}
+.prog-txt span{color:var(--muted)}
+.detalhes{margin-top:10px;font:12px/1.5 ui-monospace,Consolas,monospace;color:#9fe8e0;max-height:0;overflow:hidden;
+  background:rgba(0,0,0,.4);border-radius:10px;transition:max-height .3s,padding .3s;white-space:pre-wrap;
+  -webkit-user-select:text;user-select:text}
+.detalhes.on{max-height:130px;overflow:auto;padding:8px 12px}
+.detalhes .simples{color:#fff4e6}
+.rodape{grid-column:1/-1;display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.rodape label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.rodape input{accent-color:var(--caju)}
+.rodape .dev{margin-left:auto;background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12px}
+.rodape .dev:hover{color:var(--fg);border-color:var(--sun)}
+.toast{position:fixed;z-index:9;left:50%;bottom:24px;transform:translate(-50%,40px);opacity:0;transition:.3s;
+  padding:10px 16px;border-radius:12px;font-size:14px;pointer-events:none}
+.toast.on{transform:translate(-50%,0);opacity:1}
+
+@media (max-width:820px){
+  .app{padding:8px 16px 16px;height:auto;min-height:calc(100vh - 26px)}
+  .clima{margin-left:0;width:100%}
+  .chip{flex:1;min-width:0}
+  .titulo-sec{flex-wrap:wrap}
+  .sanfona{flex-direction:column;min-height:0}
+  .card{flex:none;height:124px}
+  .card:not(.aberto)::before{background:rgba(2,22,26,.74)}
+  .card:not(.aberto) h3{-webkit-line-clamp:2}
+  .titulo-sec h2{background:var(--glass-2);padding:6px 10px;border-radius:10px}
+  .card.aberto{flex:none;height:330px}
+  .doca{grid-template-columns:1fr}
+  .skin{display:none}
+  .campo input{max-width:none}
+  .cena svg{height:40%}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="cena" aria-hidden="true">
+  <div class="sol"></div>
+  <div class="reflexo"></div>
+  <div class="grade"></div>
+  <svg class="coq-esq" viewBox="0 0 300 500" preserveAspectRatio="xMinYMax meet">
+    <path d="M118 500 C120 400 132 300 158 200 l10 3 C146 300 136 400 140 500Z"/>
+    <path d="M160 200 C120 160 70 160 20 190 C70 170 110 180 150 208Z"/>
+    <path d="M160 200 C130 140 80 120 40 120 C90 135 125 160 152 205Z"/>
+    <path d="M162 198 C170 140 210 110 260 110 C215 125 185 150 168 202Z"/>
+    <path d="M163 200 C210 170 260 180 295 215 C255 190 210 190 168 207Z"/>
+    <path d="M160 202 C150 160 160 120 185 90 C172 125 168 160 166 204Z"/>
+    <circle cx="154" cy="212" r="8"/><circle cx="168" cy="214" r="7"/>
+    <path d="M30 500 v-120 a14 14 0 0 1 28 0 v120Z M8 440 v-40 a10 10 0 0 1 20 0 v40 h6 v20 h-26Z M58 430 h10 v-50 a10 10 0 0 1 20 0 v70 h-30Z"/>
+  </svg>
+  <svg class="coq-dir" viewBox="0 0 300 500" preserveAspectRatio="xMinYMax meet">
+    <path d="M90 500 C95 420 110 330 140 250 l10 3 C124 330 112 420 112 500Z"/>
+    <path d="M142 250 C100 215 55 215 10 245 C55 225 95 232 133 258Z"/>
+    <path d="M142 250 C115 195 70 180 30 182 C80 195 112 215 135 255Z"/>
+    <path d="M144 248 C155 195 195 168 245 170 C200 182 170 205 150 252Z"/>
+    <path d="M145 250 C190 225 240 235 275 270 C235 245 190 242 150 257Z"/>
+    <path d="M200 500 C205 450 215 410 235 370 l8 3 C226 410 218 450 216 500Z"/>
+    <path d="M236 370 C210 350 180 352 160 368 C185 358 210 362 232 376Z"/>
+    <path d="M238 368 C250 340 275 330 298 334 C275 342 255 355 242 374Z"/>
+  </svg>
+</div>
+<div class="scan" aria-hidden="true"></div>
+<div class="bandeiras" id="bandeiras" aria-hidden="true"></div>
+
+<div class="app">
+  <header>
+    <div class="logo">
+      <canvas id="caju" width="16" height="16" aria-hidden="true"></canvas>
+      <div><h1>CAJUCRAFT</h1><small id="versao">TEST EDITION</small></div>
+    </div>
+    <div class="clima" id="clima"></div>
+    <button class="icone-btn vidro" id="atualizar" title="Atualizar notícias e clima">↻</button>
+    <button class="icone-btn vidro" id="tema" title="Dia ou noite">☀</button>
+  </header>
+
+  <main>
+    <div class="titulo-sec">
+      <h2>Notícias <em>quentinhas</em></h2>
+      <div class="abas" id="abas"></div>
+      <div class="pager">
+        <button class="vidro" id="ant" title="Anteriores">‹</button>
+        <span id="pagina"></span>
+        <button class="vidro" id="prox" title="Próximas">›</button>
+      </div>
+    </div>
+    <div class="sanfona" id="sanfona"></div>
+  </main>
+
+  <section class="doca vidro">
+    <div class="skin" title="Sua skin"><canvas id="skin" width="8" height="8"></canvas></div>
+    <div class="campo">
+      <label for="nome">SEU NOME NO JOGO</label>
+      <input id="nome" maxlength="16" autocomplete="off" spellcheck="false" placeholder="ex.: Chinchin">
+      <div class="erro" id="erro"></div>
+    </div>
+    <button class="jogar" id="jogar">ENTRE SEM TER TRABALHO<small>É SÓ CLICAR E ESPERAR</small></button>
+    <div class="progresso" id="progresso">
+      <div class="barra"><i id="barra"></i></div>
+      <div class="prog-txt"><span id="msg">Preparando…</span><b id="pct">0%</b></div>
+      <div class="detalhes" id="detalhes"></div>
+    </div>
+    <div class="rodape">
+      <label><input type="checkbox" id="vertec"> Mostrar detalhes técnicos</label>
+      <span>Seus arquivos do .minecraft ficam intactos</span>
+      <button class="dev" id="dev">Modo desenvolvedor</button>
+    </div>
+  </section>
+</div>
+<div class="toast vidro" id="toast"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const guarda = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),3500);}
+
+// ---------- enfeites ----------
+(() => {
+  const cores=["#ff5a36","#ffd23f","#19e0d0","#d92b2b","#7cdb4a","#ff8a1f","#2f8cff"];
+  const b=$("bandeiras");
+  for(let i=0;i<110;i++){const e=document.createElement("i");e.style.left=(i*26+3)+"px";
+    e.style.background=cores[i%cores.length];e.style.animationDelay=(i%7*.18)+"s";b.appendChild(e);}
+  const pinta=(id,m,c,dx=0)=>{const x=$(id).getContext("2d");
+    m.forEach((l,y)=>[...l].forEach((ch,i)=>{if(c[ch]){x.fillStyle=c[ch];x.fillRect(i+dx,y,1,1);}}));};
+  pinta("caju",["......GG........",".....GGg........","....GGg.........","....Lg..........",
+    "...LLLL.........","..LLLLLL........","..LLLLLLL.......","..LLLLLLL.......",
+    "..RROOOOOR......",".RROOOOOOOR.....","RROOYOOOOORR....","RROOOYYOOORR....",
+    "RROOOOOOOORR....",".RROOOOOOOR.....","..RRROOORR......","....RRRR........"],
+    {G:"#2f7d32",g:"#57b15b",L:"#c98a4b",R:"#c81d3a",O:"#ff6a2b",Y:"#ffd23f"},3);
+  pinta("skin",["HHHHHHHH","HHHhHHHH","SSSSSSSS","SWPSSWPS","SSSnnSSS","SBMMMMBS","SBBBBBBS",".BBBBBB."],
+    {H:"#2b1b14",h:"#4a2e20",S:"#c68a62",W:"#fff",P:"#3b2416",n:"#a86d4b",B:"#3a2a22",M:"#5a3a2a"});
+})();
+
+// ---------- tema: dia das 6h às 17h, noite no resto (o botão troca e lembra) ----------
+const raiz=document.documentElement;
+function aplicaTema(t){raiz.dataset.theme=t;$("tema").textContent=t==="dark"?"☾":"☀";}
+aplicaTema(guarda.get("tema") || ((h=>h>=6&&h<17)(new Date().getHours()) ? "light" : "dark"));
+$("tema").onclick=()=>{const t=raiz.dataset.theme==="dark"?"light":"dark";aplicaTema(t);guarda.set("tema",t);};
+
+// ---------- ponte com o Python (ou dados de demonstração fora do launcher) ----------
+let api=null;
+function pronto(){return new Promise(res=>{
+  if(window.pywebview&&window.pywebview.api) return res(window.pywebview.api);
+  window.addEventListener("pywebviewready",()=>res(window.pywebview.api),{once:true});
+  setTimeout(()=>{ if(!(window.pywebview&&window.pywebview.api)){
+    const s=document.createElement("script");s.src="demo.js";
+    s.onload=()=>res(window.CAJU_DEMO_API);s.onerror=()=>res(null);document.head.appendChild(s);} },1500);
+});}
+
+// ---------- clima ----------
+const frase=t=>t>=35?"calor de rachar":t>=30?"quente":t>=24?"agradável":t>=17?"fresquinho":"frio";
+function mostraClima(lista){
+  $("clima").innerHTML=lista.map(c=>{
+    const ok=typeof c.temp==="number", t=ok?Math.round(c.temp):null;
+    return `<div class="chip vidro"><div class="termo"><i style="height:${ok?Math.min(100,Math.max(10,(t-5)/38*100)):0}%"></i></div>
+      <div class="t">${ok?t+"°":"--"}</div>
+      <div class="c"><b>${esc(c.cidade)}</b>${esc(c.texto||"")}<br><span>${ok?frase(t):"tentando de novo já já"}</span></div></div>`;}).join("");
+}
+async function carregaClima(){
+  mostraClima([{cidade:"Canoas",texto:"carregando…"},{cidade:"Teresina",texto:"carregando…"}]);
+  try{mostraClima(await api.clima());}catch(e){mostraClima([{cidade:"Canoas",texto:"sem conexão"},{cidade:"Teresina",texto:"sem conexão"}]);}
+}
+
+// ---------- notícias ----------
+const POR_PAGINA=6;
+let noticias=[], categorias=["Piauí","Tecnologia","Jogos"], aba=guarda.get("aba")||"Tudo", pagina=0, aberto=0;
+const imagens={};
+function quando(iso){
+  const d=new Date(iso), m=Math.round((Date.now()-d)/60000);
+  if(!isFinite(m)) return "";
+  if(m<1) return "agora"; if(m<60) return `há ${m} min`;
+  const h=Math.round(m/60); if(h<24) return `há ${h} hora${h>1?"s":""}`;
+  const dd=Math.round(h/24); return dd===1?"ontem":`há ${dd} dias`;
+}
+function pixel(seed,cat){
+  const pal={"Piauí":["#ff8a1f","#ffd23f","#3f8f3a"],"Tecnologia":["#0b3f49","#19e0d0","#2a6f7a"],"Jogos":["#1fb3d6","#ffe2a0","#5fae3e"]}[cat]||["#1fb3d6","#ffe2a0","#5fae3e"];
+  const W=96,H=54,cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");
+  let s=seed*9301+49297;const r=()=>(s=(s*9301+49297)%233280)/233280;
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,pal[0]);g.addColorStop(.7,pal[1]);x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle="#fff6";x.beginPath();x.arc(20+r()*56,12+r()*8,6+r()*4,0,7);x.fill();
+  let h=34+r()*6;
+  for(let i=0;i<W;i+=3){h+=(r()-.5)*5;h=Math.max(26,Math.min(44,h));const y=Math.round(h/3)*3;
+    x.fillStyle=pal[2];x.fillRect(i,y,3,3);x.fillStyle="#6b4226";x.fillRect(i,y+3,3,H);
+    if(r()>.93){x.fillStyle="#5b3a1e";x.fillRect(i,y-12,3,12);x.fillStyle="#2f7d32";x.fillRect(i-3,y-18,9,6);}}
+  return cv.toDataURL();
+}
+function filtradas(){return aba==="Tudo"?noticias:noticias.filter(n=>n.categoria===aba);}
+function montaAbas(){
+  $("abas").innerHTML=["Tudo",...categorias].map(c=>`<button class="tag" aria-pressed="${aba===c}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+}
+function esqueleto(){$("sanfona").innerHTML=Array.from({length:POR_PAGINA},(_,i)=>`<div class="card vazio${i===0?" aberto":""}"></div>`).join("");}
+function montaCards(){
+  const lista=filtradas(), paginas=Math.max(1,Math.ceil(lista.length/POR_PAGINA));
+  pagina=Math.min(pagina,paginas-1);
+  $("pagina").textContent=`${pagina+1} / ${paginas}`;
+  $("ant").disabled=pagina===0; $("prox").disabled=pagina>=paginas-1;
+  const s=$("sanfona");
+  if(!lista.length){s.innerHTML=`<div class="aviso vidro">Não consegui carregar as notícias agora.<br>Clique em ↻ para tentar de novo.</div>`;return;}
+  const visiveis=lista.slice(pagina*POR_PAGINA,(pagina+1)*POR_PAGINA);
+  aberto=Math.min(aberto,visiveis.length-1);
+  s.innerHTML="";
+  visiveis.forEach((n,i)=>{
+    const a=document.createElement("button");a.className="card"+(i===aberto?" aberto":"");
+    a.innerHTML=`<img alt=""><div class="selos"><span class="selo cat ${esc(n.categoria)}">${esc(n.categoria)}</span><span class="selo fonte">${esc(n.fonte)}</span></div>
+      <div class="info"><h3>${esc(n.titulo)}</h3><time>${esc(n.fonte)} · ${quando(n.data)}</time>
+      <div class="mais">${n.resumo?`<p>${esc(n.resumo)}</p>`:""}<span class="ler">Ler matéria ↗</span></div></div>`;
+    const img=a.querySelector("img");
+    const poe=src=>{if(!src){src=pixel(noticias.indexOf(n)+1,n.categoria);img.classList.add("pixel");}
+      img.onload=()=>img.classList.add("ok");img.src=src;};
+    if(n.id in imagens) poe(imagens[n.id]);
+    else api.imagem(n.id).then(src=>{imagens[n.id]=src;poe(src);}).catch(()=>poe(null));
+    const abre=()=>{aberto=i;s.querySelectorAll(".card").forEach(c=>c.classList.toggle("aberto",c===a));};
+    a.addEventListener("mouseenter",abre);a.addEventListener("focus",abre);
+    a.addEventListener("click",()=>{ if(a.classList.contains("aberto")) api.abrir(n.link); else abre(); });
+    s.appendChild(a);
+  });
+}
+$("abas").addEventListener("click",e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;
+  aba=c;guarda.set("aba",c);pagina=0;aberto=0;montaAbas();montaCards();});
+$("ant").onclick=()=>{pagina--;aberto=0;montaCards();};
+$("prox").onclick=()=>{pagina++;aberto=0;montaCards();};
+async function carregaNoticias(){
+  esqueleto();
+  try{noticias=await api.noticias();}catch(e){noticias=[];}
+  montaCards();
+}
+$("atualizar").onclick=async()=>{const b=$("atualizar");if(b.classList.contains("gira"))return;
+  b.classList.add("gira");await Promise.all([carregaClima(),carregaNoticias()]);b.classList.remove("gira");};
+
+// ---------- jogar ----------
+let lidos=0, timer=null;
+$("vertec").onchange=()=>$("detalhes").classList.toggle("on",$("vertec").checked);
+function relogio(s){return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;}
+async function acompanha(){
+  let e; try{e=await api.estado(lidos);}catch(err){return;}
+  const d=$("detalhes"), embaixo=d.scrollTop+d.clientHeight>=d.scrollHeight-4;
+  for(const [tec,txt] of e.log){const l=document.createElement("div");if(!tec)l.className="simples";l.textContent=txt;d.appendChild(l);}
+  lidos=e.total; while(d.childNodes.length>600) d.removeChild(d.firstChild);
+  if(embaixo) d.scrollTop=d.scrollHeight;
+  $("barra").style.width=e.pct+"%"; $("pct").textContent=e.pct+"%";
+  $("msg").textContent=(e.msg||"Preparando…")+(e.ocupado?`  (${relogio(e.segundos)})`:"");
+  if(!e.ocupado){clearInterval(timer);timer=null;$("jogar").disabled=false;
+    if(e.resultado){$("msg").textContent=e.resultado.texto; if(!e.resultado.ok) $("erro").textContent="Algo deu errado. Marque \"Mostrar detalhes técnicos\" para ver o motivo.";}}
+}
+async function jogar(){
+  const nome=$("nome").value.trim(); $("erro").textContent="";
+  if(!/^[A-Za-z0-9_]{3,16}$/.test(nome)){$("erro").textContent="Use de 3 a 16 letras, números ou _ (sem espaço e sem acento).";$("nome").focus();return;}
+  const r=await api.jogar(nome);
+  if(!r.ok){$("erro").textContent=r.erro;return;}
+  $("jogar").disabled=true; $("progresso").classList.add("on"); $("detalhes").textContent=""; lidos=0;
+  $("barra").style.width="0"; $("pct").textContent="0%";
+  if(!timer) timer=setInterval(acompanha,400);
+}
+$("jogar").onclick=jogar;
+$("nome").addEventListener("keydown",e=>{if(e.key==="Enter")jogar();});
+$("dev").onclick=()=>{api.modo_dev();toast("Abrindo o modo desenvolvedor em outra janela…");};
+
+// ---------- início ----------
+(async()=>{
+  api=await pronto();
+  if(!api){$("sanfona").innerHTML=`<div class="aviso vidro">Abra pelo CajuCraft.exe para ver as notícias.</div>`;return;}
+  const ini=await api.inicio();
+  categorias=ini.categorias||categorias; if(aba!=="Tudo"&&!categorias.includes(aba)) aba="Tudo";
+  $("versao").textContent=`TEST EDITION · ${ini.versao}`;
+  $("nome").value=ini.nome||"";
+  if(!ini.nome) $("nome").focus();
+  montaAbas();
+  await Promise.all([carregaClima(),carregaNoticias()]);
+  const e=await api.estado(0); if(e.ocupado){$("jogar").disabled=true;$("progresso").classList.add("on");timer=setInterval(acompanha,400);}
+  if(ini.autoteste){
+    await new Promise(r=>setTimeout(r,15000));
+    const fontes=["Bungee","Chakra Petch"].map(f=>[f,document.fonts.check(`16px "${f}"`)]);
+    api.autoteste({ok:true,noticias:noticias.length,imagens:Object.values(imagens).filter(Boolean).length,
+      fontes:Object.fromEntries(fontes),largura:innerWidth,altura:innerHeight,agente:navigator.userAgent});
+  }
+})();
+</script>
+</body>
+</html>

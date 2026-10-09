@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import paths
+from . import paths, progress
 
 PROJECT_NAME = "meu-mod"
 _SKIP = {".jdk", "build", "run", ".gradle", "__pycache__", ".idea"}
@@ -193,3 +193,39 @@ def run_gradle(task: str, on_line: Callable[[str], None], extra_args: Optional[l
 def install_jar(on_line: Callable[[str], None], instance_name: str = "") -> None:
     dev = _dev_module()
     _call(on_line, dev.install_to_launcher, instance_name)
+
+
+def gradle_with_progress(task: str, title: str, log: Callable[..., None], step: Callable[[int, str], None],
+                         extra_args: Optional[list] = None) -> "progress.GradleTracker":
+    """Roda uma tarefa do Gradle traduzindo a saída em etapas, com até 3 tentativas se a rede falhar.
+
+    log(texto, detalhe=False) recebe as mensagens; step(porcentagem, mensagem) recebe as etapas.
+    """
+    global last_kept
+    log(f"{title}. Na primeira vez são baixados o Java e o Minecraft (alguns minutos).")
+    for tentativa in range(3):
+        tracker = progress.GradleTracker(task)
+        rede = []
+
+        def on_line(line: str):
+            log(line, True)
+            if progress.is_network_error(line):
+                rede.append(line)
+            etapa = tracker.feed(line)
+            if etapa:
+                step(etapa.percent, etapa.message)
+            elif progress.is_problem(line):
+                log(line)
+
+        code = run_gradle(task, on_line, extra_args)
+        if code == 0 or not rede or tentativa == 2:
+            break
+        log("Falha de conexão ao baixar arquivos. Tentando de novo em 15 segundos...")
+        time.sleep(15)
+    if last_kept:
+        log("Arquivos que você editou foram mantidos (a versão nova ficou ao lado, com .novo): "
+            + ", ".join(last_kept))
+        last_kept = []
+    if code != 0:
+        raise RuntimeError(f"{title} falhou. Marque \"Mostrar detalhes técnicos\" para ver o motivo.")
+    return tracker

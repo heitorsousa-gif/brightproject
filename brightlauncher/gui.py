@@ -3,7 +3,6 @@
 import os
 import base64
 import io
-import json
 import queue
 import re
 import subprocess
@@ -16,6 +15,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 from . import NAME, VERSION, auth, devtools, fabric, feeds, instances, launch, paths, progress, versions
+from .webui import load_config, save_config
 
 BG = "#1e1f22"
 PANEL = "#2b2d31"
@@ -32,18 +32,6 @@ def open_folder(path) -> None:
         subprocess.Popen(["open", str(path)])
     else:
         subprocess.Popen(["xdg-open", str(path)])
-
-
-def load_config() -> dict:
-    try:
-        return json.loads(paths.CONFIG_FILE.read_text())
-    except (OSError, ValueError):
-        return {}
-
-
-def save_config(cfg: dict) -> None:
-    paths.CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
-    paths.CONFIG_FILE.write_text(json.dumps(cfg, indent=2))
 
 
 try:  # Pillow decodifica JPEG/WebP das notícias; sem ele as notícias aparecem só com texto
@@ -302,7 +290,7 @@ class App:
                            height=10, wrap="word", font=("TkDefaultFont", 10), padx=10, pady=8)
         self.log.tag_configure("detail", foreground=MUTED, font=("TkFixedFont", 9))
         self.log.configure(state="disabled")
-        self.tabs.add(self.news, text="Notícias de games")
+        self.tabs.add(self.news, text="Notícias")
         self.tabs.add(self.log, text="Progresso")
 
         # Área do modo desenvolvedor: instâncias e ferramentas do mod
@@ -482,7 +470,7 @@ class App:
         def work():
             for w in feeds.all_weather():
                 self._post("weather", w)
-            self._post("news", feeds.latest_news())
+            self._post("news", feeds.latest_news(6))
         threading.Thread(target=work, daemon=True).start()
 
     def _on_weather(self, w):
@@ -605,34 +593,9 @@ class App:
 
     # Projeto de mod (pasta meu-mod, copiada para Documentos/CajuCraft no executável)
     def _gradle(self, task: str, title: str, extra_args=None):
-        self._post("log", f"{title}. Na primeira vez são baixados o Java e o Minecraft (alguns minutos).")
         self._post("status", title)
-        for tentativa in range(3):
-            tracker = progress.GradleTracker(task)
-            rede = []
-
-            def on_line(line: str):
-                self._post("log", line, True)
-                if progress.is_network_error(line):
-                    rede.append(line)
-                step = tracker.feed(line)
-                if step:
-                    self._post("step", step.percent, step.message)
-                elif progress.is_problem(line):
-                    self._post("log", line)
-
-            code = devtools.run_gradle(task, on_line, extra_args)
-            if code == 0 or not rede or tentativa == 2:
-                break
-            self._post("log", "Falha de conexão ao baixar arquivos. Tentando de novo em 15 segundos...")
-            time.sleep(15)
-        if devtools.last_kept:
-            self._post("log", "Arquivos que você editou foram mantidos (a versão nova ficou ao lado, com .novo): "
-                       + ", ".join(devtools.last_kept))
-            devtools.last_kept = []
-        if code != 0:
-            raise RuntimeError(f"{title} falhou. Marque \"Modo avançado\" para ver os detalhes.")
-        return tracker
+        return devtools.gradle_with_progress(task, title, lambda text, detail=False: self._post("log", text, detail),
+                                             lambda pct, msg: self._post("step", pct, msg), extra_args)
 
     def mod_build(self):
         def work():

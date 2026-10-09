@@ -106,8 +106,8 @@ def cmd_config(args):
 
 
 def cmd_gui(args):
-    from . import gui
-    gui.main()
+    from . import webui
+    webui.main(["--classico"] if getattr(args, "classico", False) else [])
 
 
 def main(argv=None):
@@ -160,6 +160,7 @@ def main(argv=None):
     s.set_defaults(func=cmd_config)
 
     s = sub.add_parser("gui", help="abre a interface gráfica")
+    s.add_argument("--classico", action="store_true", help="usa a tela clássica (tkinter)")
     s.set_defaults(func=cmd_gui)
 
     args = p.parse_args(argv)

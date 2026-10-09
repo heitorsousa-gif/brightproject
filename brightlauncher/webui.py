@@ -1,0 +1,244 @@
+"""Tela principal do CajuCraft em HTML, numa janela nativa (pywebview + WebView2 no Windows).
+
+A página fica em brightlauncher/web e conversa com a classe Api abaixo. Se a janela web não abrir
+(sem pywebview ou sem o WebView2), o launcher abre a tela clássica em tkinter.
+Opções: --classico abre direto a tela clássica; --autoteste <arquivo> abre, confere e fecha sozinho.
+"""
+
+import base64
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import webbrowser
+from pathlib import Path
+from typing import Optional
+
+from . import NAME, VERSION, devtools, feeds, paths
+
+WEB_DIR = Path(__file__).resolve().parent / "web"
+THUMB_MAX = (960, 540)
+
+try:  # reduz as imagens das notícias; sem Pillow elas vão no tamanho original
+    from PIL import Image
+except ImportError:  # pragma: no cover
+    Image = None
+
+
+def load_config() -> dict:
+    try:
+        return json.loads(paths.CONFIG_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_config(cfg: dict) -> None:
+    paths.CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    paths.CONFIG_FILE.write_text(json.dumps(cfg, indent=2))
+
+
+def _data_uri(data: bytes) -> str:
+    if Image is not None:
+        try:
+            img = Image.open(io.BytesIO(data)).convert("RGB")
+            img.thumbnail(THUMB_MAX)
+            buf = io.BytesIO()
+            img.save(buf, "JPEG", quality=84)
+            return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+        except Exception:  # noqa: BLE001 - formato que o Pillow não lê: manda o original
+            pass
+    mime = ("image/png" if data[:4] == b"\x89PNG" else "image/webp" if data[8:12] == b"WEBP"
+            else "image/gif" if data[:3] == b"GIF" else "image/jpeg")
+    return f"data:{mime};base64," + base64.b64encode(data).decode()
+
+
+class Api:
+    """Funções chamadas pela página (window.pywebview.api.*). Atributos privados não vão para o JS."""
+
+    def __init__(self, autoteste: Optional[str] = None):
+        self._window = None
+        self._autoteste = autoteste
+        self._news = {}
+        self._images = {}
+        self._lock = threading.Lock()
+        self._log = []          # (detalhe técnico?, texto)
+        self._busy = False
+        self._pct = 0
+        self._msg = ""
+        self._started = None
+        self._result = None     # {"ok": bool, "texto": str} quando a tarefa termina
+
+    # Início, clima e notícias
+    def inicio(self):
+        cfg = load_config()
+        return {"nome": cfg.get("nome_jogador", ""), "versao": VERSION, "app": NAME,
+                "categorias": feeds.CATEGORIES, "autoteste": bool(self._autoteste)}
+
+    def clima(self):
+        return [{"cidade": w.city, "temp": w.temp, "texto": w.text} for w in feeds.all_weather()]
+
+    def noticias(self):
+        items = feeds.latest_news()
+        out = []
+        for i, n in enumerate(items):
+            key = f"n{i}"
+            self._news[key] = n
+            out.append({"id": key, "fonte": n.source, "categoria": n.category, "titulo": n.title,
+                        "resumo": n.summary, "link": n.link, "data": n.date.isoformat()})
+        return out
+
+    def imagem(self, key):
+        """Miniatura da notícia como data URI (baixada aqui para não depender do site deixar)."""
+        if key in self._images:
+            return self._images[key]
+        n = self._news.get(key)
+        if n is None:
+            return None
+        try:
+            url = n.image or feeds.page_image(n.link)
+            uri = _data_uri(feeds.fetch_image(url)) if url else None
+        except (OSError, ValueError):
+            uri = None
+        self._images[key] = uri
+        return uri
+
+    def abrir(self, link):
+        if isinstance(link, str) and re.match(r"https?://", link):
+            webbrowser.open(link)
+
+    # Jogar
+    def jogar(self, nome):
+        nome = (nome or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", nome):
+            return {"ok": False, "erro": "Use de 3 a 16 letras, números ou _ (sem espaço e sem acento)."}
+        with self._lock:
+            if self._busy:
+                return {"ok": False, "erro": "O jogo já está abrindo."}
+            self._busy, self._pct, self._msg = True, 0, "Preparando"
+            self._started, self._result = time.monotonic(), None
+            self._log = []
+        cfg = load_config()
+        cfg["nome_jogador"] = nome
+        save_config(cfg)
+        threading.Thread(target=self._play, args=(nome,), daemon=True).start()
+        return {"ok": True}
+
+    def _add_log(self, text, detail=False):
+        with self._lock:
+            self._log.append((bool(detail), text))
+            if len(self._log) > 4000:
+                del self._log[:1000]
+
+    def _step(self, pct, msg):
+        with self._lock:
+            novo = msg.split(" (")[0] != self._msg.split(" (")[0]
+            self._pct, self._msg = pct, msg
+        if novo:  # registra só quando a etapa muda (não a cada MB baixado)
+            self._add_log(f"• {msg}")
+
+    def _play(self, nome):
+        try:
+            title = f"Abrindo o Minecraft como {nome}"
+            self._step(0, title)
+            tracker = devtools.gradle_with_progress("runClient", title, self._add_log, self._step,
+                                                    [f"-Pdev_username={nome}"])
+            text = "Minecraft fechado. Até a próxima!" if tracker.finished else \
+                "O Minecraft fechou antes de terminar de abrir. Veja os detalhes técnicos."
+            result = {"ok": tracker.finished, "texto": text}
+        except Exception as e:  # noqa: BLE001 - qualquer falha vira mensagem na tela
+            self._add_log(f"Erro: {e}")
+            result = {"ok": False, "texto": str(e)}
+        with self._lock:
+            self._busy, self._result = False, result
+
+    def estado(self, desde=0):
+        with self._lock:
+            desde = max(0, min(int(desde or 0), len(self._log)))
+            secs = int(time.monotonic() - self._started) if self._started else 0
+            return {"ocupado": self._busy, "pct": self._pct, "msg": self._msg, "segundos": secs,
+                    "log": [[d, t] for d, t in self._log[desde:]], "total": len(self._log),
+                    "resultado": self._result}
+
+    # Modo desenvolvedor: abre a tela clássica, que tem instâncias, conta Microsoft e o mod
+    def modo_dev(self):
+        cfg = load_config()
+        cfg["modo_dev"] = True
+        save_config(cfg)
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable, "--classico"]
+        else:
+            cmd = [sys.executable, "-m", "brightlauncher.webui", "--classico"]
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        subprocess.Popen(cmd, cwd=str(Path(__file__).resolve().parent.parent), creationflags=flags)
+
+    def pasta_mod(self):
+        from .gui import open_folder
+        open_folder(devtools.project_dir())
+
+    # Autoteste (usado na compilação do .exe para conferir que a janela abre de verdade)
+    def autoteste(self, relatorio):
+        if not self._autoteste:
+            return
+        Path(self._autoteste).write_text(json.dumps(relatorio, ensure_ascii=False, indent=2), encoding="utf-8")
+        threading.Timer(0.5, self._window.destroy).start()
+
+
+def _classic():
+    from .gui import main as tk_main
+    tk_main()
+
+
+def _log_failure(exc: BaseException) -> None:
+    try:
+        paths.HOME.mkdir(parents=True, exist_ok=True)
+        (paths.HOME / "tela-web-erro.log").write_text(
+            "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    paths.HOME.mkdir(parents=True, exist_ok=True)
+    if "--classico" in args or os.environ.get("CAJUCRAFT_CLASSICO"):
+        return _classic()
+    autoteste = None
+    if "--autoteste" in args:
+        i = args.index("--autoteste")
+        autoteste = args[i + 1] if i + 1 < len(args) else str(paths.HOME / "autoteste.json")
+    try:
+        import webview
+    except Exception as e:  # noqa: BLE001 - sem pywebview: tela clássica
+        _log_failure(e)
+        return _classic()
+
+    api = Api(autoteste)
+    window = webview.create_window(NAME, url=str(WEB_DIR / "index.html"), js_api=api, width=1200, height=780,
+                                   min_size=(900, 640), background_color="#062a33")
+    api._window = window
+    if autoteste:
+        def watchdog():
+            time.sleep(120)
+            if not Path(autoteste).exists():
+                Path(autoteste).write_text(json.dumps({"ok": False, "erro": "a página não respondeu"}))
+                window.destroy()
+        threading.Thread(target=watchdog, daemon=True).start()
+    try:
+        webview.start(gui="edgechromium" if sys.platform == "win32" else None, http_server=True,
+                      private_mode=False, storage_path=str(paths.HOME / "webview"))
+    except Exception as e:  # noqa: BLE001 - WebView2 ausente ou quebrado: tela clássica
+        _log_failure(e)
+        if autoteste:
+            Path(autoteste).write_text(json.dumps({"ok": False, "erro": repr(e)}))
+            return None
+        return _classic()
+    return None
+
+
+if __name__ == "__main__":
+    main()

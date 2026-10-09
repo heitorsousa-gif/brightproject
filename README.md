@@ -27,14 +27,27 @@ Testado com Minecraft 26.3 + Fabric 0.19.5 + Fabric API e com Minecraft 1.8.9 va
 3. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações >
    Executar assim mesmo** (o aviso aparece porque o executável não tem assinatura digital paga).
 
-Na tela inicial aparecem a temperatura de Canoas e Teresina e as últimas notícias de games, com
-imagem (IGN Brasil, Eurogamer PT, GameBlast e Minecraft.net). Ofertas, links de afiliados e
-galerias de fotos são filtrados. Clique numa notícia para abrir no navegador.
+A tela inicial tem clima de praia nordestina com cara de jogo: sol listrado, coqueiros,
+bandeirinhas de São João e uma grade neon na areia. De dia ela fica azul turquesa e à noite
+vira fim de tarde no litoral (o botão ☀/☾ troca). Em cima ficam a temperatura de Canoas e
+Teresina e as notícias, em cartões que se abrem ao passar o mouse, separadas em abas:
 
-A tela começa no **modo simples**: só as notícias, o campo do nome e o botão verde. Marque
-**Modo desenvolvedor** (canto de cima) para ver instâncias, login Microsoft e as ferramentas do mod.
+| Aba | Fontes |
+| --- | --- |
+| Piauí | g1 Piauí e Portal O Dia (só matérias do Piauí e de Teresina) |
+| Tecnologia | Tecnoblog, Canaltech e TecMundo |
+| Jogos | IGN Brasil, Eurogamer PT, GameBlast e Minecraft.net |
 
-**Entre sem ter trabalho**: escreva um nome (3 a 16 letras, números ou _) e clique no botão verde.
+Ofertas, links de afiliados e galerias de fotos são filtrados. Clique numa notícia aberta para
+ler no navegador. A tela é uma página HTML (`brightlauncher/web`) aberta numa janela do
+WebView2, que já vem no Windows 10 e 11. Se ele faltar, o launcher abre a tela clássica.
+As fontes Bungee e Chakra Petch vão junto (licença SIL OFL, em `brightlauncher/web/fonts`).
+
+A tela começa no **modo simples**: só as notícias, o campo do nome e o botão. O botão
+**Modo desenvolvedor** (embaixo, à direita) abre a tela clássica com instâncias, login
+Microsoft e as ferramentas do mod. Para abrir direto nela: `CajuCraft.exe --classico`.
+
+**Entre sem ter trabalho**: escreva um nome (3 a 16 letras, números ou _) e clique no botão laranja.
 O launcher abre o Minecraft 26.3 de teste, com o seu mod, usando esse nome. É o modo de
 desenvolvimento do Fabric: serve para mundos locais e LAN, não para servidores oficiais.
 
@@ -65,6 +78,7 @@ o launcher e exclua as duas pastas acima.
 
 - Python 3.9 ou mais novo. No Windows, o instalador do python.org já inclui o tkinter
   usado pela interface. No Linux pode ser preciso instalar `python3-tk`.
+- Opcional: `pip install pywebview` para a tela nova (sem ele abre a tela clássica).
 - Nada mais: o Java é baixado automaticamente.
 
 ## Como abrir

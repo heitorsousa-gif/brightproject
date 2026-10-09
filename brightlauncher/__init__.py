@@ -7,4 +7,4 @@ instala o Fabric Loader e autentica com conta Microsoft.
 NAME = "CajuCraft"
 # Versão do nome sem espaços, usada em User-Agent e na marca enviada ao jogo
 SLUG = "CajuCraft"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
