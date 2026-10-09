@@ -18,7 +18,25 @@ Precisa ter o Minecraft Java Edition comprado na conta Microsoft usada no login.
 
 Testado com Minecraft 26.3 + Fabric 0.19.5 + Fabric API e com Minecraft 1.8.9 vanilla.
 
-## Requisitos
+## Jeito mais fácil: BrightMods.exe (Windows)
+
+1. Baixe `BrightMods.exe` na release **BrightMods (última versão)** do repositório
+   (página *Releases* do GitHub). O executável é gerado automaticamente a cada push.
+2. Dê dois cliques. Não precisa instalar Python, Java nem ter permissão de administrador:
+   tudo fica na sua pasta de usuário.
+3. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações >
+   Executar assim mesmo** (o aviso aparece porque o executável não tem assinatura digital paga).
+
+Botões da linha **Meu mod**:
+
+- **Testar mod (sem login)**: abre o Minecraft 26.3 com o seu mod, para testes locais.
+- **Gerar .jar**: compila o mod.
+- **Instalar na instância**: compila e copia o `.jar` para a instância selecionada.
+- **Abrir código**: abre a pasta do projeto (`Documentos\BrightMods\meu-mod`).
+
+Na primeira vez, o teste baixa um JDK 25 portátil e os arquivos do Minecraft (alguns minutos).
+
+## Requisitos (para rodar pelo código-fonte)
 
 - Python 3.9 ou mais novo. No Windows, o instalador do python.org já inclui o tkinter
   usado pela interface. No Linux pode ser preciso instalar `python3-tk`.
@@ -103,3 +121,6 @@ Logs ficam em `instances/<nome>/logs/launcher.log` e os do jogo em
 | `brightlauncher/auth.py` | Microsoft > Xbox Live > XSTS > Minecraft |
 | `brightlauncher/launch.py` | regras, argumentos e execução |
 | `brightlauncher/gui.py` | interface tkinter |
+| `brightlauncher/devtools.py` | botões do projeto de mod (Gradle com JDK portátil) |
+| `meu-mod/` | projeto Fabric do mod (veja `meu-mod/README.md`) |
+| `.github/workflows/build-exe.yml` | gera o `BrightMods.exe` no GitHub Actions |

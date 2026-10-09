@@ -148,7 +148,8 @@ def install_to_launcher(instance_name: str = "") -> None:
         old.unlink()
     shutil.copy2(jar, inst.mods_dir / jar.name)
     print(f"{jar.name} copiado para a instância '{inst.name}' ({inst.mods_dir})")
-    print("Lembre de colocar também o Fabric API nessa pasta (https://modrinth.com/mod/fabric-api).")
+    if not any(inst.mods_dir.glob("fabric-api-*.jar")) and not (inst.mods_dir / "fabric-api.jar").exists():
+        print("Falta o Fabric API nessa pasta: https://modrinth.com/mod/fabric-api")
 
 
 COMMANDS = {

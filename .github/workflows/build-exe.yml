@@ -1,0 +1,46 @@
+name: Gerar executável
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar PyInstaller
+        run: pip install pyinstaller==6.11.1
+
+      - name: Gerar BrightMods.exe
+        run: >
+          pyinstaller --noconfirm --onefile --windowed --name BrightMods
+          --icon assets/BrightMods.ico
+          --add-data "meu-mod;meu-mod"
+          --collect-submodules brightlauncher
+          BrightMods.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BrightMods-windows
+          path: dist/BrightMods.exe
+
+      - name: Publicar na release "ultima-versao"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ultima-versao --yes --cleanup-tag || true
+          gh release create ultima-versao dist/BrightMods.exe \
+            --target "${{ github.sha }}" --prerelease \
+            --title "BrightMods (última versão)" \
+            --notes "Executável gerado automaticamente a partir de ${{ github.ref_name }} (${{ github.sha }}). Baixe BrightMods.exe e dê dois cliques. Não precisa de administrador."

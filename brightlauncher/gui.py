@@ -9,7 +9,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import messagebox, ttk
 
-from . import NAME, VERSION, auth, fabric, instances, launch, paths, versions
+from . import NAME, VERSION, auth, devtools, fabric, instances, launch, paths, versions
 
 BG = "#1e1f22"
 PANEL = "#2b2d31"
@@ -81,6 +81,11 @@ class NewInstanceDialog(tk.Toplevel):
         except (ValueError, OSError) as e:
             messagebox.showerror(NAME, str(e), parent=self)
             return
+        if loader == "fabric":
+            try:
+                fabric.install_fabric_api(game, inst.mods_dir)
+            except OSError as e:
+                messagebox.showwarning(NAME, f"Não consegui baixar o Fabric API: {e}", parent=self)
         self.destroy()
         self.app.refresh_instances(select=inst.name)
 
@@ -89,7 +94,7 @@ class App:
     def __init__(self):
         self.root = tk.Tk()
         self.root.title(f"{NAME} {VERSION}")
-        self.root.geometry("760x520")
+        self.root.geometry("860x580")
         self.root.minsize(640, 440)
         self.root.configure(bg=BG)
         self.events: "queue.Queue" = queue.Queue()
@@ -144,6 +149,18 @@ class App:
         self.info_lbl = ttk.Label(self.root, text="", style="Muted.TLabel", padding=(16, 8))
         self.info_lbl.pack(fill="x")
 
+        dev = ttk.Frame(self.root, padding=(16, 0, 16, 8))
+        dev.pack(fill="x")
+        ttk.Label(dev, text="Meu mod").pack(side="left")
+        self.dev_buttons = [
+            ttk.Button(dev, text="Testar mod (sem login)", command=self.mod_test),
+            ttk.Button(dev, text="Gerar .jar", command=self.mod_build),
+            ttk.Button(dev, text="Instalar na instância", command=self.mod_install),
+            ttk.Button(dev, text="Abrir código", command=self.mod_open),
+        ]
+        for i, b in enumerate(self.dev_buttons):
+            b.pack(side="left", padx=(8 if i == 0 else 0, 8))
+
         self.log = tk.Text(self.root, bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
                            height=12, wrap="word", font=("TkFixedFont", 9))
         self.log.pack(fill="both", expand=True, padx=16)
@@ -187,8 +204,8 @@ class App:
 
     def _on_done(self):
         self.busy = False
-        self.play_btn.configure(state="normal")
-        self.login_btn.configure(state="normal")
+        for b in [self.play_btn, self.login_btn] + self.dev_buttons[:3]:
+            b.configure(state="normal")
         self.refresh_account()
         self.show_instance()
 
@@ -209,8 +226,8 @@ class App:
         if self.busy:
             return
         self.busy = True
-        self.play_btn.configure(state="disabled")
-        self.login_btn.configure(state="disabled")
+        for b in [self.play_btn, self.login_btn] + self.dev_buttons[:3]:
+            b.configure(state="disabled")
 
         def wrapper():
             try:
@@ -296,6 +313,43 @@ class App:
             if code != 0:
                 self._post("log", "O jogo fechou com erro. Veja crash-reports/ na pasta do jogo.")
         self._run_async(work)
+
+    # Projeto de mod (pasta meu-mod, copiada para Documentos/BrightMods no executável)
+    def _gradle(self, task: str, title: str):
+        self._post("log", f"{title}... (a primeira vez baixa o JDK e o Minecraft, pode levar alguns minutos)")
+        self._post("status", title)
+        code = devtools.run_gradle(task, lambda line: self._post("log", line))
+        if code != 0:
+            raise RuntimeError(f"{title} falhou (código {code}). Veja o log acima.")
+        return code
+
+    def mod_test(self):
+        def work():
+            self._gradle("runClient", "Abrindo o Minecraft com o seu mod")
+            self._post("status", "Pronto")
+        self._run_async(work)
+
+    def mod_build(self):
+        def work():
+            self._gradle("build", "Gerando o .jar")
+            self._post("log", f"Jar em: {devtools.project_dir() / 'build' / 'libs'}")
+            self._post("status", "Pronto")
+        self._run_async(work)
+
+    def mod_install(self):
+        name = self.instance_var.get()
+
+        def work():
+            self._gradle("build", "Gerando o .jar")
+            devtools.install_jar(lambda line: self._post("log", line), name)
+            self._post("status", "Pronto")
+        self._run_async(work)
+
+    def mod_open(self):
+        try:
+            open_folder(devtools.project_dir())
+        except (RuntimeError, OSError) as e:
+            messagebox.showerror(NAME, str(e))
 
     def run(self):
         self.root.mainloop()

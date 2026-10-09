@@ -33,6 +33,12 @@ def cmd_create(args):
                             memory_mb=args.memory)
     print(f"Instância '{inst.name}' criada: Minecraft {game_version} ({args.loader}"
           f"{' ' + loader_version if loader_version else ''})")
+    if args.loader == "fabric":
+        try:
+            jar = fabric.install_fabric_api(game_version, inst.mods_dir)
+            print(f"Fabric API instalado: {jar}" if jar else "Fabric API ainda não existe para esta versão.")
+        except OSError as e:
+            print(f"Não consegui baixar o Fabric API ({e}). Baixe em https://modrinth.com/mod/fabric-api")
     print(f"Coloque seus mods em: {inst.mods_dir}")
 
 
