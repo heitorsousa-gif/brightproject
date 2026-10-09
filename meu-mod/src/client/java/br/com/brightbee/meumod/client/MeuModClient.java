@@ -19,6 +19,7 @@ public class MeuModClient implements ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register((client, screen, largura, altura) -> {
 			int y;
 			if (screen instanceof TitleScreen) {
+				TereCraftInstalador.verificar(client.gameDirectory.toPath());
 				y = altura / 4 + 48;
 			} else if (screen instanceof CreateWorldScreen) {
 				y = altura / 2 - 10;
