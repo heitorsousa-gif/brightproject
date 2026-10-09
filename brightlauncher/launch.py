@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
-from . import NAME, VERSION, fabric, install, java, paths, rules, versions
+from . import SLUG, VERSION, fabric, install, java, paths, rules, versions
 from .install import Progress
 from .instances import Instance
 
@@ -92,7 +92,7 @@ def build_command(inst: Instance, prep: Prepared, account: dict) -> List[str]:
         "library_directory": str(paths.LIBRARIES),
         "classpath_separator": os.pathsep,
         "classpath": cp,
-        "launcher_name": NAME,
+        "launcher_name": SLUG,
         "launcher_version": VERSION,
         "resolution_width": inst.width or 854,
         "resolution_height": inst.height or 480,

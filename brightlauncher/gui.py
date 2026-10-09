@@ -1,4 +1,4 @@
-"""Interface gráfica (tkinter) do BrightLauncher."""
+"""Interface gráfica (tkinter) do Double Eight Launcher (HH)."""
 
 import os
 import queue
@@ -8,6 +8,7 @@ import threading
 import time
 import tkinter as tk
 import webbrowser
+from pathlib import Path
 from tkinter import messagebox, ttk
 
 from . import NAME, VERSION, auth, devtools, fabric, instances, launch, paths, progress, versions
@@ -95,6 +96,7 @@ class App:
     def __init__(self):
         self.root = tk.Tk()
         self.root.title(f"{NAME} {VERSION}")
+        self._set_icon()
         self.root.geometry("860x580")
         self.root.minsize(640, 440)
         self.root.configure(bg=BG)
@@ -110,6 +112,16 @@ class App:
         self.refresh_account()
         self.refresh_instances()
         self.root.after(100, self._drain)
+
+    def _set_icon(self):
+        base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+        icon = base / "assets" / "icon.png"
+        if icon.exists():
+            try:
+                self._icon = tk.PhotoImage(file=str(icon))
+                self.root.iconphoto(True, self._icon)
+            except tk.TclError:
+                pass
 
     def _style(self):
         s = ttk.Style(self.root)
@@ -358,7 +370,7 @@ class App:
                 self._post("log", "O jogo fechou com erro. Veja crash-reports/ na pasta do jogo.")
         self._run_async(work)
 
-    # Projeto de mod (pasta meu-mod, copiada para Documentos/BrightMods no executável)
+    # Projeto de mod (pasta meu-mod, copiada para Documentos/DoubleEight no executável)
     def _gradle(self, task: str, title: str):
         self._post("log", f"{title}. Na primeira vez são baixados o Java e o Minecraft (alguns minutos).")
         self._post("status", title)

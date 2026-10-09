@@ -1,4 +1,4 @@
-# BrightLauncher
+# Double Eight Launcher (HH)
 
 Launcher de Minecraft Java Edition feito para testar mods. Ele baixa o jogo direto dos
 servidores oficiais da Mojang, instala o Fabric Loader e entra com a sua conta Microsoft.
@@ -18,9 +18,9 @@ Precisa ter o Minecraft Java Edition comprado na conta Microsoft usada no login.
 
 Testado com Minecraft 26.3 + Fabric 0.19.5 + Fabric API e com Minecraft 1.8.9 vanilla.
 
-## Jeito mais fácil: BrightMods.exe (Windows)
+## Jeito mais fácil: DoubleEightLauncher.exe (Windows)
 
-1. Baixe `BrightMods.exe` na release **BrightMods (última versão)** do repositório
+1. Baixe `DoubleEightLauncher.exe` na release **Double Eight Launcher (HH) (última versão)** do repositório
    (página *Releases* do GitHub). O executável é gerado automaticamente a cada push.
 2. Dê dois cliques. Não precisa instalar Python, Java nem ter permissão de administrador:
    tudo fica na sua pasta de usuário.
@@ -32,7 +32,7 @@ Botões da linha **Meu mod**:
 - **Testar mod (sem login)**: abre o Minecraft 26.3 com o seu mod, para testes locais.
 - **Gerar .jar**: compila o mod.
 - **Instalar na instância**: compila e copia o `.jar` para a instância selecionada.
-- **Abrir código**: abre a pasta do projeto (`Documentos\BrightMods\meu-mod`).
+- **Abrir código**: abre a pasta do projeto (`Documentos\DoubleEight\meu-mod`).
 
 Na primeira vez, o teste baixa um JDK 25 portátil e os arquivos do Minecraft (alguns minutos).
 
@@ -44,12 +44,12 @@ Na primeira vez, o teste baixa um JDK 25 portátil e os arquivos do Minecraft (a
 
 ## Como abrir
 
-Windows: dê dois cliques em `BrightLauncher.bat`.
+Windows: dê dois cliques em `DoubleEightLauncher.bat`.
 
 Linux/macOS:
 
 ```sh
-./brightlauncher.sh
+./doubleeight.sh
 ```
 
 Ou direto pelo Python: `python -m brightlauncher` (sem argumentos abre a interface).
@@ -104,8 +104,8 @@ Logs ficam em `instances/<nome>/logs/launcher.log` e os do jogo em
 
 ## Onde ficam os arquivos
 
-- Windows: `%APPDATA%\.brightlauncher`
-- Linux/macOS: `~/.brightlauncher`
+- Windows: `%APPDATA%\.doubleeight`
+- Linux/macOS: `~/.doubleeight`
 - Para mudar: variável de ambiente `BRIGHT_HOME`.
 
 `accounts.json` guarda o token de renovação da sua conta. Não compartilhe esse arquivo.
@@ -123,4 +123,4 @@ Logs ficam em `instances/<nome>/logs/launcher.log` e os do jogo em
 | `brightlauncher/gui.py` | interface tkinter |
 | `brightlauncher/devtools.py` | botões do projeto de mod (Gradle com JDK portátil) |
 | `meu-mod/` | projeto Fabric do mod (veja `meu-mod/README.md`) |
-| `.github/workflows/build-exe.yml` | gera o `BrightMods.exe` no GitHub Actions |
+| `.github/workflows/build-exe.yml` | gera o `DoubleEightLauncher.exe` no GitHub Actions |

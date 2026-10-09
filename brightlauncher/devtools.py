@@ -30,7 +30,17 @@ def _repo_project() -> Optional[Path]:
 
 def user_project_dir() -> Path:
     docs = Path.home() / "Documents"
-    return (docs if docs.exists() else Path.home()) / "BrightMods" / PROJECT_NAME
+    base = docs if docs.exists() else Path.home()
+    target, old = base / "DoubleEight" / PROJECT_NAME, base / "BrightMods" / PROJECT_NAME
+    # Aproveita o projeto (e o Java já baixado) da época do nome BrightMods
+    if (old / "dev.py").exists() and not target.exists():
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            old.rename(target)
+            old.parent.rmdir()  # remove a pasta BrightMods se ficou vazia
+        except OSError:
+            return old if (old / "dev.py").exists() else target
+    return target
 
 
 def project_dir() -> Path:

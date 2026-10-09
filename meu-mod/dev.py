@@ -7,7 +7,7 @@ e roda as tarefas do Gradle com ele.
     python dev.py testar      abre o Minecraft com o seu mod (sem login, só para testes)
     python dev.py servidor    abre um servidor dedicado local com o mod
     python dev.py build       gera o .jar do mod em build/libs/
-    python dev.py instalar    gera o .jar e copia para uma instância do BrightLauncher
+    python dev.py instalar    gera o .jar e copia para uma instância do Double Eight Launcher
     python dev.py fontes      gera o código-fonte do Minecraft para consulta na IDE
     python dev.py limpar      apaga arquivos gerados
 """
@@ -136,10 +136,10 @@ def install_to_launcher(instance_name: str = "") -> None:
     try:
         from brightlauncher import instances
     except ImportError:
-        raise SystemExit("Não achei o BrightLauncher na pasta acima deste projeto.")
+        raise SystemExit("Não achei o Double Eight Launcher na pasta acima deste projeto.")
     available = instances.list_all()
     if not available:
-        raise SystemExit("Nenhuma instância no BrightLauncher. Crie uma antes (botão 'Nova').")
+        raise SystemExit("Nenhuma instância no Double Eight Launcher. Crie uma antes (botão 'Nova').")
     inst = instances.load(instance_name) if instance_name else available[0]
     jar = built_jar()
     inst.mods_dir.mkdir(parents=True, exist_ok=True)

@@ -21,18 +21,19 @@ jobs:
       - name: Instalar PyInstaller
         run: pip install pyinstaller==6.11.1
 
-      - name: Gerar BrightMods.exe
+      - name: Gerar DoubleEightLauncher.exe
         run: >
-          pyinstaller --noconfirm --onefile --windowed --name BrightMods
-          --icon assets/BrightMods.ico
+          pyinstaller --noconfirm --onefile --windowed --name DoubleEightLauncher
+          --icon assets/DoubleEightLauncher.ico
           --add-data "meu-mod;meu-mod"
+          --add-data "assets/icon.png;assets"
           --collect-submodules brightlauncher
-          BrightMods.py
+          DoubleEightLauncher.py
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BrightMods-windows
-          path: dist/BrightMods.exe
+          name: DoubleEightLauncher-windows
+          path: dist/DoubleEightLauncher.exe
 
       - name: Publicar na release "ultima-versao"
         shell: bash
@@ -40,7 +41,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete ultima-versao --yes --cleanup-tag || true
-          gh release create ultima-versao dist/BrightMods.exe \
+          gh release create ultima-versao dist/DoubleEightLauncher.exe \
             --target "${{ github.sha }}" --prerelease \
-            --title "BrightMods (última versão)" \
-            --notes "Executável gerado automaticamente a partir de ${{ github.ref_name }} (${{ github.sha }}). Baixe BrightMods.exe e dê dois cliques. Não precisa de administrador."
+            --title "Double Eight Launcher (HH) (última versão)" \
+            --notes "Executável gerado automaticamente a partir de ${{ github.ref_name }} (${{ github.sha }}). Baixe DoubleEightLauncher.exe e dê dois cliques. Não precisa de administrador."

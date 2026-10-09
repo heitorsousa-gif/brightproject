@@ -14,9 +14,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
-from . import NAME, VERSION
+from . import SLUG, VERSION
 
-USER_AGENT = f"{NAME}/{VERSION}"
+USER_AGENT = f"{SLUG}/{VERSION}"
 TIMEOUT = 60
 
 

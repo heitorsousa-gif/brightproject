@@ -10,8 +10,17 @@ def _default_home() -> Path:
     if env:
         return Path(env).expanduser().resolve()
     if sys.platform == "win32" and os.environ.get("APPDATA"):
-        return Path(os.environ["APPDATA"]) / ".brightlauncher"
-    return Path.home() / ".brightlauncher"
+        base = Path(os.environ["APPDATA"])
+    else:
+        base = Path.home()
+    home, old = base / ".doubleeight", base / ".brightlauncher"
+    # Aproveita os downloads feitos quando o launcher ainda se chamava BrightLauncher
+    if old.is_dir() and not home.exists():
+        try:
+            old.rename(home)
+        except OSError:
+            return old
+    return home
 
 
 HOME = _default_home()

@@ -1,4 +1,4 @@
-"""Interface de linha de comando do BrightLauncher."""
+"""Interface de linha de comando do Double Eight Launcher (HH)."""
 
 import argparse
 import json
