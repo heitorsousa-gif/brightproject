@@ -3,7 +3,7 @@
   "id": "meumod",
   "version": "${version}",
   "name": "Meu Mod",
-  "description": "Mod de testes: Varinha do Trovão, Bloco Brilhante e comando /meumod.",
+  "description": "Mod de testes: skin personalizada, Varinha do Trovão, Bloco Brilhante e comando /meumod.",
   "authors": [
     "Heitor"
   ],
@@ -19,7 +19,11 @@
     ]
   },
   "mixins": [
-    "meumod.mixins.json"
+    "meumod.mixins.json",
+    {
+      "config": "meumod.client.mixins.json",
+      "environment": "client"
+    }
   ],
   "depends": {
     "fabricloader": ">=0.19.5",

@@ -61,3 +61,14 @@ Para um item novo: registre em `ModItems`, crie `assets/meumod/items/<id>.json`,
 IntelliJ IDEA Community: *File > Open* nesta pasta. Ele importa o Gradle e cria a configuração
 "Minecraft Client" para rodar e depurar com breakpoints. Em *Settings > Build Tools > Gradle*,
 aponte o Gradle JVM para a pasta `.jdk/` criada pelo `dev.py`.
+
+## Skin personalizada
+
+O mod troca a skin do seu personagem (só na sua tela) pela imagem
+`src/main/resources/assets/meumod/textures/entity/player/skin_personalizada.png`.
+
+- Formato: PNG 64x64 no padrão de skin do Minecraft. Dá para editar em qualquer editor de
+  skins (por exemplo Blockbench ou um editor online) e salvar por cima desse arquivo.
+- Braços finos (estilo Alex): troque `WIDE` por `SLIM` em
+  `src/client/java/.../client/SkinPersonalizada.java`.
+- Depois de trocar, clique em **Testar mod** de novo. Aperte F5 no jogo para ver o personagem.
