@@ -57,6 +57,8 @@ def _data_uri(data: bytes) -> str:
     return f"data:{mime};base64," + base64.b64encode(data).decode()
 
 
+# Filtros da janela de escolher arquivos (o pywebview não aceita vírgula nem acento fora de \w no nome)
+FILE_TYPES = ("Mods shaders e texturas (*.jar;*.zip)", "Todos os arquivos (*.*)")
 SKINS_JAVA = Path("src/client/java/br/com/brightbee/meumod/client/Skins.java")
 SKINS_DIR = Path("src/main/resources/assets/meumod/textures/entity/player")
 
@@ -242,12 +244,15 @@ class Api:
 
     def mods_escolher(self, pasta=False):
         import webview
-        if pasta:
-            paths = self._window.create_file_dialog(webview.FileDialog.FOLDER)
-        else:
-            paths = self._window.create_file_dialog(
-                webview.FileDialog.OPEN, allow_multiple=True,
-                file_types=("Mods, shaders e texturas (*.jar;*.zip)", "Todos os arquivos (*.*)"))
+        try:
+            if pasta:
+                paths = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+            else:
+                paths = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
+                                                        file_types=FILE_TYPES)
+        except Exception as e:  # noqa: BLE001 - a janela de escolher arquivo falhou: explica na tela
+            return {"erro": "Não consegui abrir a janela de escolher arquivos. Arraste os arquivos para cá.",
+                    "tecnico": f"{type(e).__name__}: {e}"}
         if not paths:
             return None
         return self._mods(modmanager.install, list(paths))
