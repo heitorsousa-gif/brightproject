@@ -30,7 +30,8 @@ public final class Skins {
 			new Opcao("umushu", "UMUSHU", PlayerModelType.WIDE),
 			new Opcao("garroth", "GARROTH", PlayerModelType.SLIM),
 			new Opcao("chapatdm", "CHAPATDM", PlayerModelType.WIDE),
-			new Opcao("racnela", "RACNELA", PlayerModelType.WIDE));
+			new Opcao("racnela", "RACNELA", PlayerModelType.WIDE),
+			new Opcao("lesionardo", "LESIONARDO", PlayerModelType.WIDE));
 
 	private static Opcao atual;
 
