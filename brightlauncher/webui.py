@@ -218,8 +218,14 @@ def main(argv=None):
         return _classic()
 
     api = Api(autoteste)
-    window = webview.create_window(NAME, url=str(WEB_DIR / "index.html"), js_api=api, width=1200, height=780,
-                                   min_size=(900, 640), background_color="#062a33")
+    width, height = 1200, 780
+    try:  # cabe em telas pequenas (notebook 1366x768) sem esconder o botão atrás da barra de tarefas
+        screen = webview.screens[0]
+        width, height = min(width, screen.width - 40), min(height, screen.height - 90)
+    except Exception:  # noqa: BLE001 - sem informação da tela: tamanho padrão
+        pass
+    window = webview.create_window(NAME, url=str(WEB_DIR / "index.html"), js_api=api, width=width, height=height,
+                                   min_size=(min(900, width), min(600, height)), background_color="#062a33")
     api._window = window
     if autoteste:
         def watchdog():
