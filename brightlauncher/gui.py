@@ -5,11 +5,12 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 import webbrowser
 from tkinter import messagebox, ttk
 
-from . import NAME, VERSION, auth, devtools, fabric, instances, launch, paths, versions
+from . import NAME, VERSION, auth, devtools, fabric, instances, launch, paths, progress, versions
 
 BG = "#1e1f22"
 PANEL = "#2b2d31"
@@ -99,6 +100,11 @@ class App:
         self.root.configure(bg=BG)
         self.events: "queue.Queue" = queue.Queue()
         self.busy = False
+        self.entries = []          # (detalhe técnico?, texto)
+        self.step_text = "Pronto"
+        self.step_percent = 0
+        self.started_at = None
+        self.advanced = tk.BooleanVar(value=False)
         self._style()
         self._build()
         self.refresh_account()
@@ -118,7 +124,8 @@ class App:
                     font=("TkDefaultFont", 12, "bold"), padding=(28, 10))
         s.map("Accent.TButton", background=[("active", "#4cc46a"), ("disabled", "#2e5e3a")])
         s.configure("TCheckbutton", background=BG, foreground=FG)
-        s.configure("Horizontal.TProgressbar", background=ACCENT, troughcolor=PANEL)
+        s.configure("Horizontal.TProgressbar", background=ACCENT, troughcolor=PANEL, thickness=18)
+        s.configure("Percent.TLabel", font=("TkDefaultFont", 14, "bold"))
         s.configure("TCombobox", fieldbackground=PANEL, background=PANEL, foreground=FG, arrowcolor=FG)
         s.map("TCombobox", fieldbackground=[("readonly", PANEL)], foreground=[("readonly", FG)],
               selectbackground=[("readonly", PANEL)], selectforeground=[("readonly", FG)])
@@ -162,16 +169,23 @@ class App:
             b.pack(side="left", padx=(8 if i == 0 else 0, 8))
 
         self.log = tk.Text(self.root, bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
-                           height=12, wrap="word", font=("TkFixedFont", 9))
+                           height=12, wrap="word", font=("TkDefaultFont", 10))
         self.log.pack(fill="both", expand=True, padx=16)
+        self.log.tag_configure("detail", foreground=MUTED, font=("TkFixedFont", 9))
         self.log.configure(state="disabled")
 
         bottom = ttk.Frame(self.root, padding=16)
         bottom.pack(fill="x")
-        self.status_lbl = ttk.Label(bottom, text="Pronto", style="Muted.TLabel")
-        self.status_lbl.pack(side="top", anchor="w")
-        self.progress = ttk.Progressbar(bottom, mode="determinate")
-        self.progress.pack(side="left", fill="x", expand=True, pady=(4, 0))
+        head = ttk.Frame(bottom)
+        head.pack(side="top", fill="x")
+        self.status_lbl = ttk.Label(head, text="Pronto", style="Muted.TLabel")
+        self.status_lbl.pack(side="left")
+        ttk.Checkbutton(head, text="Modo avançado", variable=self.advanced,
+                        command=self._render_log).pack(side="right")
+        self.progress = ttk.Progressbar(bottom, mode="determinate", maximum=100)
+        self.progress.pack(side="left", fill="x", expand=True, pady=(6, 0))
+        self.percent_lbl = ttk.Label(bottom, text="", style="Percent.TLabel", width=5, anchor="e")
+        self.percent_lbl.pack(side="left", padx=(8, 0), pady=(6, 0))
         self.play_btn = ttk.Button(bottom, text="JOGAR", style="Accent.TButton", command=self.play)
         self.play_btn.pack(side="right", padx=(16, 0))
 
@@ -186,24 +200,51 @@ class App:
                 getattr(self, f"_on_{kind}")(*data)
         except queue.Empty:
             pass
-        self.root.after(100, self._drain)
+        self._show_status()
+        self.root.after(200, self._drain)
 
-    def _on_log(self, text):
+    def _on_log(self, text, detail=False):
+        self.entries.append((detail, text))
+        if len(self.entries) > 5000:
+            del self.entries[:1000]
+        if detail and not self.advanced.get():
+            return
         self.log.configure(state="normal")
-        self.log.insert("end", text + "\n")
+        self.log.insert("end", text + "\n", ("detail",) if detail else ())
         self.log.see("end")
         self.log.configure(state="disabled")
 
-    def _on_progress(self, label, done, total):
-        self.status_lbl.configure(text=f"{label}: {done}/{total}")
-        self.progress["maximum"] = max(total, 1)
-        self.progress["value"] = done
+    def _render_log(self):
+        show_all = self.advanced.get()
+        self.log.configure(state="normal")
+        self.log.delete("1.0", "end")
+        for detail, text in self.entries:
+            if show_all or not detail:
+                self.log.insert("end", text + "\n", ("detail",) if detail else ())
+        self.log.see("end")
+        self.log.configure(state="disabled")
+
+    def _on_step(self, percent, text):
+        # Registra no log só quando a etapa muda (não a cada MB baixado)
+        if text.split(" (")[0] != self.step_text.split(" (")[0]:
+            self._on_log(f"• {text}")
+        self.step_percent, self.step_text = percent, text
+        self.progress["value"] = percent
 
     def _on_status(self, text):
+        self.step_text = text
+
+    def _show_status(self):
+        text = self.step_text
+        if self.busy and self.started_at:
+            secs = int(time.monotonic() - self.started_at)
+            text += f"   ({secs // 60}:{secs % 60:02d})"
         self.status_lbl.configure(text=text)
+        self.percent_lbl.configure(text=f"{self.step_percent}%" if self.busy or self.step_percent else "")
 
     def _on_done(self):
         self.busy = False
+        self.started_at = None
         for b in [self.play_btn, self.login_btn] + self.dev_buttons[:3]:
             b.configure(state="normal")
         self.refresh_account()
@@ -219,13 +260,16 @@ class App:
         except tk.TclError:
             pass
         self._on_log(f"Abra {uri} e digite o código {code} (já copiado).")
-        self._on_status(f"Aguardando login... código {code}")
+        self._on_status(f"Aguardando login, código {code}")
         webbrowser.open(uri)
 
     def _run_async(self, target):
         if self.busy:
             return
         self.busy = True
+        self.started_at = time.monotonic()
+        self.step_percent = 0
+        self.progress["value"] = 0
         for b in [self.play_btn, self.login_btn] + self.dev_buttons[:3]:
             b.configure(state="disabled")
 
@@ -234,7 +278,7 @@ class App:
                 target()
             except Exception as e:  # noqa: BLE001 - mostrar qualquer falha ao usuário
                 self._post("log", f"Erro: {e}")
-                self._post("status", "Erro")
+                self._post("status", "Algo deu errado. Marque \"Modo avançado\" para ver os detalhes.")
                 self._post("error", str(e))
             finally:
                 self._post("done")
@@ -301,14 +345,14 @@ class App:
         def work():
             account = auth.active_account()
             self._post("log", f"Preparando {inst.name} (Minecraft {inst.game_version})...")
-            prep = launch.prepare(inst, lambda l, d, t: self._post("progress", l, d, t))
+            prep = launch.prepare(inst, lambda l, d, t: self._post("step", *progress.launch_step(l, d, t)))
             cmd = launch.build_command(inst, prep, account)
             log_file = inst.dir / "logs" / "launcher.log"
             proc = launch.run(inst, cmd, log_file)
-            self._post("status", "Jogo aberto")
-            self._post("log", f"Minecraft iniciado (log em {log_file})")
+            self._post("step", 100, "Minecraft iniciado! A janela abre em instantes.")
+            self._post("log", f"Log do jogo: {log_file}", True)
             code = proc.wait()
-            self._post("log", f"Minecraft fechou (código {code})")
+            self._post("log", "Minecraft fechado.")
             self._post("status", "Pronto")
             if code != 0:
                 self._post("log", "O jogo fechou com erro. Veja crash-reports/ na pasta do jogo.")
@@ -316,16 +360,27 @@ class App:
 
     # Projeto de mod (pasta meu-mod, copiada para Documentos/BrightMods no executável)
     def _gradle(self, task: str, title: str):
-        self._post("log", f"{title}... (a primeira vez baixa o JDK e o Minecraft, pode levar alguns minutos)")
+        self._post("log", f"{title}. Na primeira vez são baixados o Java e o Minecraft (alguns minutos).")
         self._post("status", title)
-        code = devtools.run_gradle(task, lambda line: self._post("log", line))
+        tracker = progress.GradleTracker(task)
+
+        def on_line(line: str):
+            self._post("log", line, True)
+            step = tracker.feed(line)
+            if step:
+                self._post("step", step.percent, step.message)
+            elif progress.is_problem(line):
+                self._post("log", line)
+
+        code = devtools.run_gradle(task, on_line)
         if code != 0:
-            raise RuntimeError(f"{title} falhou (código {code}). Veja o log acima.")
-        return code
+            raise RuntimeError(f"{title} falhou. Marque \"Modo avançado\" para ver os detalhes.")
+        return tracker
 
     def mod_test(self):
         def work():
-            self._gradle("runClient", "Abrindo o Minecraft com o seu mod")
+            tracker = self._gradle("runClient", "Abrindo o Minecraft")
+            self._post("log", "Minecraft fechado." if tracker.finished else "O Minecraft fechou antes de terminar de abrir.")
             self._post("status", "Pronto")
         self._run_async(work)
 
