@@ -94,6 +94,12 @@ def sync_template(template: Path, target: Path) -> list:
                 continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dst)
+    # arquivos que saíram do modelo: remove se você não os editou
+    for rel, digest in old.items():
+        if rel not in new:
+            path = target / rel
+            if path.is_file() and hashlib.sha1(path.read_bytes()).hexdigest() == digest:
+                path.unlink()
     if os.name != "nt":
         gradlew = target / "gradlew"
         gradlew.chmod(gradlew.stat().st_mode | 0o111)
