@@ -15,6 +15,8 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
+from . import paths
+
 PROJECT_NAME = "meu-mod"
 _SKIP = {".jdk", "build", "run", ".gradle", "__pycache__", ".idea"}
 
@@ -159,17 +161,19 @@ def _call(on_line: Callable[[str], None], fn, *args):
         raise RuntimeError(str(e.code)) from None
 
 
-def run_gradle(task: str, on_line: Callable[[str], None]) -> int:
+def run_gradle(task: str, on_line: Callable[[str], None], extra_args: Optional[list] = None) -> int:
     """Roda uma tarefa do Gradle com o JDK portátil, enviando a saída linha a linha."""
     dev = _dev_module()
     java_home = _call(on_line, dev.ensure_jdk)
     root = project_dir()
     wrapper = root / ("gradlew.bat" if os.name == "nt" else "gradlew")
-    env = dict(os.environ, JAVA_HOME=str(java_home))
+    # Gradle com pasta própria dentro da pasta do launcher: não usa nem altera o ~/.gradle de quem
+    # já programa (nem é afetado pelas configurações dele)
+    env = dict(os.environ, JAVA_HOME=str(java_home), GRADLE_USER_HOME=str(paths.HOME / "gradle"))
     kwargs = {}
     if os.name == "nt":
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    proc = subprocess.Popen([str(wrapper), task, "--console=plain"], cwd=root, env=env,
+    proc = subprocess.Popen([str(wrapper), task, "--console=plain", *(extra_args or [])], cwd=root, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                             text=True, encoding="utf-8", errors="replace", **kwargs)
     for line in proc.stdout:

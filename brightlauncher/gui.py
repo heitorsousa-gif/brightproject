@@ -1,7 +1,9 @@
 """Interface gráfica (tkinter) do Double Eight Launcher (HH)."""
 
 import os
+import json
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -11,7 +13,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import messagebox, ttk
 
-from . import NAME, VERSION, auth, devtools, fabric, instances, launch, paths, progress, versions
+from . import NAME, VERSION, auth, devtools, fabric, feeds, instances, launch, paths, progress, versions
 
 BG = "#1e1f22"
 PANEL = "#2b2d31"
@@ -28,6 +30,18 @@ def open_folder(path) -> None:
         subprocess.Popen(["open", str(path)])
     else:
         subprocess.Popen(["xdg-open", str(path)])
+
+
+def load_config() -> dict:
+    try:
+        return json.loads(paths.CONFIG_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_config(cfg: dict) -> None:
+    paths.CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    paths.CONFIG_FILE.write_text(json.dumps(cfg, indent=2))
 
 
 class NewInstanceDialog(tk.Toplevel):
@@ -97,8 +111,8 @@ class App:
         self.root = tk.Tk()
         self.root.title(f"{NAME} {VERSION}")
         self._set_icon()
-        self.root.geometry("860x580")
-        self.root.minsize(640, 440)
+        self.root.geometry("920x720")
+        self.root.minsize(760, 600)
         self.root.configure(bg=BG)
         self.events: "queue.Queue" = queue.Queue()
         self.busy = False
@@ -107,10 +121,12 @@ class App:
         self.step_percent = 0
         self.started_at = None
         self.advanced = tk.BooleanVar(value=False)
+        self.player_name = tk.StringVar(value=load_config().get("nome_jogador", ""))
         self._style()
         self._build()
         self.refresh_account()
         self.refresh_instances()
+        self.refresh_home()
         self.root.after(100, self._drain)
 
     def _set_icon(self):
@@ -141,12 +157,18 @@ class App:
         s.configure("TCombobox", fieldbackground=PANEL, background=PANEL, foreground=FG, arrowcolor=FG)
         s.map("TCombobox", fieldbackground=[("readonly", PANEL)], foreground=[("readonly", FG)],
               selectbackground=[("readonly", PANEL)], selectforeground=[("readonly", FG)])
-        s.configure("TEntry", foreground=FG, insertcolor=FG)
+        s.configure("TEntry", foreground=FG, insertcolor=FG, padding=6)
+        s.configure("Big.TEntry", padding=8)
+        s.configure("TNotebook", background=BG, borderwidth=0)
+        s.configure("TNotebook.Tab", background=PANEL, foreground=MUTED, padding=(14, 6))
+        s.map("TNotebook.Tab", background=[("selected", "#3a3c42")], foreground=[("selected", FG)])
+        s.configure("Weather.TLabel", background=PANEL, foreground=FG, padding=(12, 6),
+                    font=("TkDefaultFont", 10, "bold"))
         self.root.option_add("*TCombobox*Listbox.background", PANEL)
         self.root.option_add("*TCombobox*Listbox.foreground", FG)
 
     def _build(self):
-        top = ttk.Frame(self.root, padding=(16, 12))
+        top = ttk.Frame(self.root, padding=(16, 12, 16, 6))
         top.pack(fill="x")
         ttk.Label(top, text=NAME, style="Title.TLabel").pack(side="left")
         self.login_btn = ttk.Button(top, text="Entrar com Microsoft", command=self.login)
@@ -154,25 +176,51 @@ class App:
         self.account_lbl = ttk.Label(top, text="", style="Muted.TLabel")
         self.account_lbl.pack(side="right", padx=12)
 
-        bar = ttk.Frame(self.root, padding=(16, 0))
+        # Clima das cidades
+        clima = ttk.Frame(self.root, padding=(16, 0, 16, 8))
+        clima.pack(fill="x")
+        self.weather_lbls = []
+        for city, _, _ in feeds.CITIES:
+            lbl = ttk.Label(clima, text=f"{city}: carregando...", style="Weather.TLabel")
+            lbl.pack(side="left", padx=(0, 8))
+            self.weather_lbls.append(lbl)
+        ttk.Button(clima, text="Atualizar", command=self.refresh_home).pack(side="right")
+
+        # Abas: notícias (antes de jogar) e progresso (durante downloads/abertura)
+        self.tabs = ttk.Notebook(self.root)
+        self.tabs.pack(fill="both", expand=True, padx=16)
+        self.news = tk.Text(self.tabs, bg=PANEL, fg=FG, relief="flat", wrap="word", cursor="arrow",
+                            font=("TkDefaultFont", 10), padx=10, pady=8, height=10)
+        self.news.tag_configure("source", foreground=ACCENT, font=("TkDefaultFont", 9, "bold"))
+        self.news.tag_configure("date", foreground=MUTED, font=("TkDefaultFont", 9))
+        self.news.tag_configure("title", foreground=FG, font=("TkDefaultFont", 10))
+        self.news.insert("end", "Carregando notícias...")
+        self.news.configure(state="disabled")
+        self.log = tk.Text(self.tabs, bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
+                           height=10, wrap="word", font=("TkDefaultFont", 10), padx=10, pady=8)
+        self.log.tag_configure("detail", foreground=MUTED, font=("TkFixedFont", 9))
+        self.log.configure(state="disabled")
+        self.tabs.add(self.news, text="Notícias de games")
+        self.tabs.add(self.log, text="Progresso")
+
+        bar = ttk.Frame(self.root, padding=(16, 10, 16, 0))
         bar.pack(fill="x")
         ttk.Label(bar, text="Instância").pack(side="left")
         self.instance_var = tk.StringVar()
-        self.instance_box = ttk.Combobox(bar, textvariable=self.instance_var, state="readonly", width=24)
+        self.instance_box = ttk.Combobox(bar, textvariable=self.instance_var, state="readonly", width=22)
         self.instance_box.pack(side="left", padx=8)
         self.instance_box.bind("<<ComboboxSelected>>", lambda e: self.show_instance())
         ttk.Button(bar, text="Nova", command=lambda: NewInstanceDialog(self)).pack(side="left")
         ttk.Button(bar, text="Pasta de mods", command=self.open_mods).pack(side="left", padx=8)
         ttk.Button(bar, text="Pasta do jogo", command=self.open_game_dir).pack(side="left")
 
-        self.info_lbl = ttk.Label(self.root, text="", style="Muted.TLabel", padding=(16, 8))
+        self.info_lbl = ttk.Label(self.root, text="", style="Muted.TLabel", padding=(16, 6))
         self.info_lbl.pack(fill="x")
 
-        dev = ttk.Frame(self.root, padding=(16, 0, 16, 8))
+        dev = ttk.Frame(self.root, padding=(16, 0, 16, 4))
         dev.pack(fill="x")
         ttk.Label(dev, text="Meu mod").pack(side="left")
         self.dev_buttons = [
-            ttk.Button(dev, text="Testar mod (sem login)", command=self.mod_test),
             ttk.Button(dev, text="Gerar .jar", command=self.mod_build),
             ttk.Button(dev, text="Instalar na instância", command=self.mod_install),
             ttk.Button(dev, text="Abrir código", command=self.mod_open),
@@ -180,13 +228,7 @@ class App:
         for i, b in enumerate(self.dev_buttons):
             b.pack(side="left", padx=(8 if i == 0 else 0, 8))
 
-        self.log = tk.Text(self.root, bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
-                           height=12, wrap="word", font=("TkDefaultFont", 10))
-        self.log.pack(fill="both", expand=True, padx=16)
-        self.log.tag_configure("detail", foreground=MUTED, font=("TkFixedFont", 9))
-        self.log.configure(state="disabled")
-
-        bottom = ttk.Frame(self.root, padding=16)
+        bottom = ttk.Frame(self.root, padding=(16, 8, 16, 4))
         bottom.pack(fill="x")
         head = ttk.Frame(bottom)
         head.pack(side="top", fill="x")
@@ -198,8 +240,20 @@ class App:
         self.progress.pack(side="left", fill="x", expand=True, pady=(6, 0))
         self.percent_lbl = ttk.Label(bottom, text="", style="Percent.TLabel", width=5, anchor="e")
         self.percent_lbl.pack(side="left", padx=(8, 0), pady=(6, 0))
-        self.play_btn = ttk.Button(bottom, text="JOGAR", style="Accent.TButton", command=self.play)
-        self.play_btn.pack(side="right", padx=(16, 0))
+
+        # Entrada rápida: só escolher o nome e entrar
+        play = ttk.Frame(self.root, padding=(16, 10, 16, 16))
+        play.pack(fill="x")
+        ttk.Label(play, text="Seu nome no jogo").pack(side="left")
+        name_entry = ttk.Entry(play, textvariable=self.player_name, width=18, style="Big.TEntry",
+                               font=("TkDefaultFont", 12))
+        name_entry.pack(side="left", padx=8)
+        name_entry.bind("<Return>", lambda e: self.easy_play())
+        self.easy_btn = ttk.Button(play, text="ENTRE SEM TER TRABALHO", style="Accent.TButton",
+                                   command=self.easy_play)
+        self.easy_btn.pack(side="left", padx=(4, 0))
+        self.play_btn = ttk.Button(play, text="Jogar com conta Microsoft", command=self.play)
+        self.play_btn.pack(side="right")
 
     # Utilidades de thread: o trabalho pesado roda fora da thread da interface
     def _post(self, kind, *data):
@@ -257,7 +311,7 @@ class App:
     def _on_done(self):
         self.busy = False
         self.started_at = None
-        for b in [self.play_btn, self.login_btn] + self.dev_buttons[:3]:
+        for b in self._task_buttons():
             b.configure(state="normal")
         self.refresh_account()
         self.show_instance()
@@ -282,7 +336,8 @@ class App:
         self.started_at = time.monotonic()
         self.step_percent = 0
         self.progress["value"] = 0
-        for b in [self.play_btn, self.login_btn] + self.dev_buttons[:3]:
+        self.tabs.select(self.log)
+        for b in self._task_buttons():
             b.configure(state="disabled")
 
         def wrapper():
@@ -295,6 +350,57 @@ class App:
             finally:
                 self._post("done")
         threading.Thread(target=wrapper, daemon=True).start()
+
+    def _task_buttons(self):
+        return [self.play_btn, self.easy_btn, self.login_btn] + self.dev_buttons[:2]
+
+    # Notícias e clima (rodam em segundo plano para não travar a janela)
+    def refresh_home(self):
+        def work():
+            for w in feeds.all_weather():
+                self._post("weather", w)
+            self._post("news", feeds.latest_news())
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_weather(self, w):
+        lbl = self.weather_lbls[[c[0] for c in feeds.CITIES].index(w.city)]
+        temp = f"{w.temp:.0f}°C" if w.temp is not None else "--"
+        lbl.configure(text=f"{w.city}: {temp}  {w.text}".strip())
+
+    def _on_news(self, items):
+        self.news.configure(state="normal")
+        self.news.delete("1.0", "end")
+        if not items:
+            self.news.insert("end", "Não consegui carregar as notícias agora. Clique em Atualizar.")
+        for i, n in enumerate(items):
+            tag = f"link{i}"
+            self.news.insert("end", n.source.upper() + "  ", ("source",))
+            self.news.insert("end", n.date.astimezone().strftime("%d/%m %H:%M") + "\n", ("date",))
+            self.news.insert("end", n.title + "\n\n", ("title", tag))
+            self.news.tag_bind(tag, "<Button-1>", lambda e, url=n.link: webbrowser.open(url))
+            self.news.tag_bind(tag, "<Enter>", lambda e, t=tag: (self.news.tag_configure(t, underline=True),
+                                                                 self.news.configure(cursor="hand2")))
+            self.news.tag_bind(tag, "<Leave>", lambda e, t=tag: (self.news.tag_configure(t, underline=False),
+                                                                 self.news.configure(cursor="arrow")))
+        self.news.configure(state="disabled")
+
+    def easy_play(self):
+        """Entrada rápida: abre o Minecraft de teste (com o mod) usando o nome escolhido."""
+        name = self.player_name.get().strip()
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", name):
+            messagebox.showinfo(NAME, "Escolha um nome de 3 a 16 caracteres, só com letras, números e _ "
+                                      "(sem espaço nem acento).")
+            return
+        cfg = load_config()
+        cfg["nome_jogador"] = name
+        save_config(cfg)
+
+        def work():
+            tracker = self._gradle("runClient", f"Abrindo o Minecraft como {name}",
+                                   [f"-Pdev_username={name}"])
+            self._post("log", "Minecraft fechado." if tracker.finished else "O Minecraft fechou antes de terminar de abrir.")
+            self._post("status", "Pronto")
+        self._run_async(work)
 
     # Ações
     def refresh_account(self):
@@ -371,20 +477,28 @@ class App:
         self._run_async(work)
 
     # Projeto de mod (pasta meu-mod, copiada para Documentos/DoubleEight no executável)
-    def _gradle(self, task: str, title: str):
+    def _gradle(self, task: str, title: str, extra_args=None):
         self._post("log", f"{title}. Na primeira vez são baixados o Java e o Minecraft (alguns minutos).")
         self._post("status", title)
-        tracker = progress.GradleTracker(task)
+        for tentativa in range(3):
+            tracker = progress.GradleTracker(task)
+            rede = []
 
-        def on_line(line: str):
-            self._post("log", line, True)
-            step = tracker.feed(line)
-            if step:
-                self._post("step", step.percent, step.message)
-            elif progress.is_problem(line):
-                self._post("log", line)
+            def on_line(line: str):
+                self._post("log", line, True)
+                if progress.is_network_error(line):
+                    rede.append(line)
+                step = tracker.feed(line)
+                if step:
+                    self._post("step", step.percent, step.message)
+                elif progress.is_problem(line):
+                    self._post("log", line)
 
-        code = devtools.run_gradle(task, on_line)
+            code = devtools.run_gradle(task, on_line, extra_args)
+            if code == 0 or not rede or tentativa == 2:
+                break
+            self._post("log", "Falha de conexão ao baixar arquivos. Tentando de novo em 15 segundos...")
+            time.sleep(15)
         if devtools.last_kept:
             self._post("log", "Arquivos que você editou foram mantidos (a versão nova ficou ao lado, com .novo): "
                        + ", ".join(devtools.last_kept))
@@ -392,13 +506,6 @@ class App:
         if code != 0:
             raise RuntimeError(f"{title} falhou. Marque \"Modo avançado\" para ver os detalhes.")
         return tracker
-
-    def mod_test(self):
-        def work():
-            tracker = self._gradle("runClient", "Abrindo o Minecraft")
-            self._post("log", "Minecraft fechado." if tracker.finished else "O Minecraft fechou antes de terminar de abrir.")
-            self._post("status", "Pronto")
-        self._run_async(work)
 
     def mod_build(self):
         def work():

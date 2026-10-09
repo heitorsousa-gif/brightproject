@@ -27,14 +27,35 @@ Testado com Minecraft 26.3 + Fabric 0.19.5 + Fabric API e com Minecraft 1.8.9 va
 3. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações >
    Executar assim mesmo** (o aviso aparece porque o executável não tem assinatura digital paga).
 
+Na tela inicial aparecem a temperatura de Canoas e Teresina e as últimas notícias de games
+(IGN Brasil, Eurogamer PT, GameBlast e Minecraft.net). Clique numa notícia para abrir no navegador.
+
+**Entre sem ter trabalho**: escreva um nome (3 a 16 letras, números ou _) e clique no botão verde.
+O launcher abre o Minecraft 26.3 de teste, com o seu mod, usando esse nome. É o modo de
+desenvolvimento do Fabric: serve para mundos locais e LAN, não para servidores oficiais.
+
 Botões da linha **Meu mod**:
 
-- **Testar mod (sem login)**: abre o Minecraft 26.3 com o seu mod, para testes locais.
 - **Gerar .jar**: compila o mod.
 - **Instalar na instância**: compila e copia o `.jar` para a instância selecionada.
 - **Abrir código**: abre a pasta do projeto (`Documentos\DoubleEight\meu-mod`).
 
-Na primeira vez, o teste baixa um JDK 25 portátil e os arquivos do Minecraft (alguns minutos).
+Na primeira vez são baixados um JDK 25 portátil, o Gradle e o Minecraft (alguns minutos).
+
+## Mandar para um amigo
+
+É só mandar o `DoubleEightLauncher.exe`. Ele não precisa de instalação nem de administrador, e
+**não mexe na pasta `.minecraft`** nem no launcher oficial de quem recebe. Tudo fica em pastas
+próprias:
+
+| Pasta | O que tem |
+| --- | --- |
+| `%APPDATA%\.doubleeight` | jogo baixado, Java, instâncias, configurações e o Gradle do launcher |
+| `Documentos\DoubleEight\meu-mod` | projeto do mod (código, JDK portátil em `.jdk` e mundos de teste em `run`) |
+
+Para quem já programa: o launcher usa um Gradle próprio (`%APPDATA%\.doubleeight\gradle`), então
+não altera nem lê o `~/.gradle` da pessoa, e o JDK fica dentro do projeto. Para apagar tudo, feche
+o launcher e exclua as duas pastas acima.
 
 ## Requisitos (para rodar pelo código-fonte)
 

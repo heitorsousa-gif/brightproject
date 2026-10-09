@@ -78,6 +78,13 @@ class GradleTracker:
         return step
 
 
+_NETWORK = re.compile(r"status code (429|5\d\d)|Could not GET|Connection reset|timed out|UnknownHost", re.I)
+
+
+def is_network_error(line: str) -> bool:
+    return bool(_NETWORK.search(line))
+
+
 def is_problem(line: str) -> bool:
     return bool(_PROBLEM.search(line))
 
