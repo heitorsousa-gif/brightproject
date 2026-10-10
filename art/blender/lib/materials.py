@@ -4,6 +4,7 @@ Tudo é gerado por nós, sem texturas externas, e pode ser "assado" para
 mapas de textura antes de exportar para o Unity (ver bake.py).
 """
 import bpy
+from mathutils import Vector
 
 _cache = {}
 
@@ -107,6 +108,31 @@ class N:
             self.link(normal, b.inputs['Normal'])
         return b.outputs['Normal']
 
+    def vmath(self, op, a, b=None):
+        m = self.add('ShaderNodeVectorMath', operation=op)
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (tuple, list)):
+                m.inputs[i].default_value = v
+            else:
+                self.link(v, m.inputs[i])
+        return m.outputs['Value' if op in ('LENGTH', 'DOT_PRODUCT', 'DISTANCE') else 'Vector']
+
+    def smooth(self, value, lo, hi, invert=False):
+        """0 abaixo de lo, 1 acima de hi (suave); invert troca os lados."""
+        m = self.add('ShaderNodeMapRange', interpolation_type='SMOOTHSTEP')
+        self.set(m, 'Value', value)
+        m.inputs['From Min'].default_value = lo
+        m.inputs['From Max'].default_value = hi
+        m.inputs['To Min'].default_value = 1.0 if invert else 0.0
+        m.inputs['To Max'].default_value = 0.0 if invert else 1.0
+        return m.outputs['Result']
+
+    def attr(self, name):
+        a = self.add('ShaderNodeAttribute', attribute_name=name)
+        return a.outputs['Vector']
+
     def principled(self, **inputs):
         p = self.nodes.get('Principled BSDF')
         for k, v in inputs.items():
@@ -169,7 +195,8 @@ def eye(name='Olho'):
     return m
 
 
-def plaid(colors=((0.32, 0.07, 0.05), (0.12, 0.05, 0.04), (0.72, 0.62, 0.5)), scale=14.0, name='Xadrez', dirt=0.5, fade=0.35):
+def plaid(colors=((0.32, 0.07, 0.05), (0.12, 0.05, 0.04), (0.72, 0.62, 0.5)), scale=14.0, name='Xadrez', dirt=0.5, fade=0.35,
+          sheen=0.4):
     """Flanela xadrez desbotada (inspirada no figurino de referência)."""
     m, n = new_material(name)
     if n is None:
@@ -192,7 +219,7 @@ def plaid(colors=((0.32, 0.07, 0.05), (0.12, 0.05, 0.04), (0.72, 0.62, 0.5)), sc
     col = n.mix(col, (0.55, 0.5, 0.42), n.math('MULTIPLY', fade_n, fade))
     grime = n.ramp(n.noise(co, scale=6, detail=8), [(0.45, (0, 0, 0)), (0.75, (1, 1, 1))])
     col = n.mix(col, (0.12, 0.1, 0.07), n.math('MULTIPLY', grime, dirt))
-    n.principled(**{'Base Color': col, 'Roughness': 0.9, 'Sheen Weight': 0.4, 'Sheen Roughness': 0.6,
+    n.principled(**{'Base Color': col, 'Roughness': 0.9, 'Sheen Weight': sheen, 'Sheen Roughness': 0.6,
                     'Normal': n.bump(weave, 0.15, 0.001)})
     return m
 
@@ -410,8 +437,10 @@ def orelhao_shell(name='OrelhaoCasca', color=(0.75, 0.25, 0.04)):
     return m
 
 
-def flat(color=(0.03, 0.03, 0.03), name='Chapado', rough=0.8, var=0.25, speck_color=None, speck=0.0, scale=30.0):
-    """Cor pintada fosca (estilo low-poly), com variação suave e pintas opcionais (grisalho)."""
+def flat(color=(0.03, 0.03, 0.03), name='Chapado', rough=0.8, var=0.25, speck_color=None, speck=0.0, scale=30.0,
+         mud=None, mud_z=0.4):
+    """Cor pintada fosca (estilo low-poly), com variação suave e pintas opcionais (grisalho).
+    mud: cor de lama que sobe do chão até mud_z (em metros, no espaço do objeto), com borda irregular."""
     m, n = new_material(name)
     if n is None:
         return m
@@ -420,6 +449,12 @@ def flat(color=(0.03, 0.03, 0.03), name='Chapado', rough=0.8, var=0.25, speck_co
     if speck_color and speck > 0:
         mask = n.ramp(n.noise(co, scale, 2), [(1 - speck - 0.02, (0, 0, 0)), (1 - speck, (1, 1, 1))])
         col = n.mix(col, speck_color, mask)
+    if mud:
+        z = n.math('ADD', n.sep(co)[2], n.math('MULTIPLY', n.math('SUBTRACT', n.noise(co, 7, 3), 0.5), mud_z * 0.6))
+        mask = n.smooth(z, mud_z * 0.75, mud_z, invert=True)
+        splat = n.smooth(n.noise(co, 18, 2), 0.55, 0.62)
+        mask = n.math('MAXIMUM', mask, n.math('MULTIPLY', splat, n.smooth(z, mud_z, mud_z * 1.6, invert=True)))
+        col = n.mix(col, mud, n.math('MULTIPLY', mask, 0.85))
     n.principled(**{'Base Color': col, 'Roughness': rough, 'Specular IOR Level': 0.3})
     return m
 
@@ -438,6 +473,86 @@ def stripes(colors=((0.3, 0.03, 0.03), (0.35, 0.3, 0.22)), width=0.06, name='Lis
     grime = n.ramp(n.noise(co, 5, 6), [(0.45, (0, 0, 0)), (0.75, (1, 1, 1))])
     col = n.mix(col, (0.06, 0.045, 0.03), n.math('MULTIPLY', grime, dirt))
     n.principled(**{'Base Color': col, 'Roughness': 0.85})
+    return m
+
+
+def skin_lp(color=(0.12, 0.06, 0.035), name='PeleLP', lm=None, age=0.0, rough=0.62):
+    """Pele pintada para personagem low-poly: manchas, poros, bochechas e nariz corados,
+    lábios, olheiras e (com idade) rugas da testa, pés de galinha e bigode chinês.
+
+    Usa o atributo 'RestCo' (posição de repouso gravada no corpo antes do facetado),
+    então o desenho não escorrega quando o esqueleto mexe. lm: pontos do rosto em metros
+    {'eye_l','eye_r','nose','mouth','mouth_l','mouth_r','wing_l','wing_r'}."""
+    m, n = new_material(name)
+    if n is None:
+        return m
+    P = n.attr('RestCo')
+    r, g, b = color
+
+    def sphere(c, rad, scale=(1, 1, 1)):
+        d = n.vmath('MULTIPLY', n.vmath('SUBTRACT', P, tuple(c)), tuple(1 / max(s, 1e-4) for s in scale))
+        return n.smooth(n.vmath('LENGTH', d), rad * 0.35, rad, invert=True)
+
+    def segment(a, bb, width):
+        a = tuple(a)
+        ab = tuple(bb[i] - a[i] for i in range(3))
+        ab2 = sum(v * v for v in ab)
+        ap = n.vmath('SUBTRACT', P, a)
+        t = n.math('DIVIDE', n.vmath('DOT_PRODUCT', ap, ab), ab2, clamp=False)
+        t = n.math('MINIMUM', n.math('MAXIMUM', t, 0.0), 1.0)
+        proj = n.vmath('SCALE', ab)
+        n.link(t, proj.node.inputs['Scale'])
+        d = n.vmath('LENGTH', n.vmath('SUBTRACT', ap, proj))
+        return n.smooth(d, width * 0.2, width, invert=True)
+
+    # base: manchas grandes e poros finos
+    col = n.mix(color, (r * 0.78, g * 0.72, b * 0.7), n.smooth(n.noise(P, 9, 3), 0.42, 0.62))
+    col = n.mix(col, (r * 1.18, g * 1.08, b * 1.0), n.math('MULTIPLY', n.smooth(n.noise(P, 26, 4), 0.5, 0.7), 0.55))
+    pores = n.smooth(n.noise(P, 420, 2, 0.6), 0.48, 0.7)
+    col = n.mix(col, (r * 0.82, g * 0.78, b * 0.78), n.math('MULTIPLY', pores, 0.5))
+    if lm:
+        red = (min(1, r * 1.3), g * 0.86, b * 0.76)
+        eye_l, eye_r = Vector(lm['eye_l']), Vector(lm['eye_r'])
+        for e, sx in ((eye_l, 1), (eye_r, -1)):
+            cheek = e + Vector((sx * 0.016, -0.012, -0.036))
+            col = n.mix(col, red, n.math('MULTIPLY', sphere(cheek, 1.0, (0.026, 0.03, 0.02)), 0.32))
+            # olheira: logo abaixo e em volta do olho
+            socket = e + Vector((0, -0.006, -0.009))
+            col = n.mix(col, (r * 0.62, g * 0.52, b * 0.58), n.math('MULTIPLY', sphere(socket, 1.0, (0.022, 0.03, 0.011)), 0.45 + 0.35 * age))
+        col = n.mix(col, red, n.math('MULTIPLY', sphere(lm['nose'], 1.0, (0.016, 0.02, 0.016)), 0.45))
+        lips = sphere(lm['mouth'], 1.0, (0.026, 0.02, 0.0085))
+        col = n.mix(col, (r * 0.85, g * 0.52, b * 0.5), n.math('MULTIPLY', lips, 0.75))
+        if age > 0:
+            line = (r * 0.5, g * 0.4, b * 0.38)
+            sep = n.sep(P)
+            # testa: linhas horizontais onduladas
+            wav = n.math('ADD', sep[2], n.math('MULTIPLY', n.noise(P, 40, 1), 0.004))
+            rows = n.math('SINE', n.math('MULTIPLY', wav, 2 * 3.14159 / 0.0105))
+            fore_lines = n.smooth(rows, 0.82, 0.97)
+            ez = (eye_l.z + eye_r.z) / 2
+            fmask = n.math('MULTIPLY', n.smooth(sep[2], ez + 0.032, ez + 0.042),
+                           n.smooth(sep[2], ez + 0.07, ez + 0.085, invert=True))
+            fmask = n.math('MULTIPLY', fmask, n.smooth(n.math('ABSOLUTE', sep[0]), 0.035, 0.055, invert=True))
+            fmask = n.math('MULTIPLY', fmask, n.smooth(sep[1], eye_l.y - 0.005, eye_l.y + 0.02, invert=True))
+            col = n.mix(col, line, n.math('MULTIPLY', n.math('MULTIPLY', fore_lines, fmask), 0.75 * age))
+            # pés de galinha: raios a partir do canto de fora de cada olho
+            for e, sx in ((eye_l, 1), (eye_r, -1)):
+                corner = e + Vector((sx * 0.024, 0, -0.002))
+                d = n.vmath('SUBTRACT', P, tuple(corner))
+                ds = n.sep(d)
+                ang = n.math('ARCTAN2', ds[2], n.math('MULTIPLY', ds[0], sx))
+                rays = n.smooth(n.math('SINE', n.math('MULTIPLY', ang, 13.0)), 0.75, 0.95)
+                dist = n.vmath('LENGTH', d)
+                ring = n.math('MULTIPLY', n.smooth(dist, 0.004, 0.008), n.smooth(dist, 0.016, 0.024, invert=True))
+                side = n.smooth(n.math('MULTIPLY', ds[0], sx), -0.001, 0.003)
+                k = n.math('MULTIPLY', n.math('MULTIPLY', rays, ring), side)
+                col = n.mix(col, line, n.math('MULTIPLY', k, 0.7 * age))
+            # bigode chinês: da asa do nariz ao canto da boca, um pouco para fora
+            for wing, corner, sx in ((lm['wing_l'], lm['mouth_l'], 1), (lm['wing_r'], lm['mouth_r'], -1)):
+                a = Vector(wing) + Vector((sx * 0.006, 0, 0))
+                bb = Vector(corner) + Vector((sx * 0.008, 0, -0.008))
+                col = n.mix(col, line, n.math('MULTIPLY', segment(a, bb, 0.0035), 0.8 * age))
+    n.principled(**{'Base Color': col, 'Roughness': rough, 'Specular IOR Level': 0.3})
     return m
 
 

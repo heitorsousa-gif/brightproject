@@ -40,7 +40,7 @@ rnd = random.Random(2032)
 
 human = mhuman.build_human(
     'Jaci', gender=0.0, age=15, muscle=0.58, weight=0.38, height=0.72,
-    race={'african': 0.4, 'asian': 0.35, 'caucasian': 0.25},
+    race={'african': 0.2, 'asian': 0.6, 'caucasian': 0.2},
     details={
         'eyebrows/eyebrows-angle-up': 0.2,
         'nose/nose-scale-horiz-decr|incr': 0.25,
@@ -48,10 +48,21 @@ human = mhuman.build_human(
         'mouth/mouth-lowerlip-volume-decr|incr': 0.25,
         'chin/chin-prominent-decr|incr': 0.15,
         'cheek/l-cheek-bones-decr|incr': 0.3, 'cheek/r-cheek-bones-decr|incr': 0.3,
-        'eyes/l-eye-scale-decr|incr': 0.25, 'eyes/r-eye-scale-decr|incr': 0.25,
+        'eyes/l-eye-scale-decr|incr': -0.05, 'eyes/r-eye-scale-decr|incr': -0.05,
+        # olhos um pouco puxados: canto de fora mais alto, pálpebra mais baixa
+        'eyes/l-eye-corner2-up': 0.7, 'eyes/r-eye-corner2-up': 0.7,
+        'eyes/l-eye-height2-decr': 0.6, 'eyes/r-eye-height2-decr': 0.6,
+        'eyes/l-eye-eyefold-down': 0.3, 'eyes/r-eye-eyefold-down': 0.3,
+        'eyes/l-eye-epicanthus-in': 0.5, 'eyes/r-eye-epicanthus-in': 0.5,
         'armslegs/l-hand-scale-decr|incr': 0.3, 'armslegs/r-hand-scale-decr|incr': 0.3,
         'armslegs/l-foot-scale-decr|incr': 0.3, 'armslegs/r-foot-scale-decr|incr': 0.3,
         'armslegs/l-lowerleg-muscle-decr|incr': 0.4, 'armslegs/r-lowerleg-muscle-decr|incr': 0.4,
+    },
+    # cara de repouso: atenta e desconfiada
+    expression={
+        'eye-left-slit': 0.3, 'eye-right-slit': 0.3,
+        'eyebrows-left-down': 0.18, 'eyebrows-right-down': 0.12,
+        'mouth-compression': 0.12,
     },
 )
 body, rig = human['body'], human['rig']
@@ -63,7 +74,8 @@ eye_y = float(J['eye.L____head'][1])
 top = float(V[:, 2].max())
 head_c = Vector((0.0, float(V[V[:, 2] > top - 0.1][:, 1].mean()), top - 0.11))
 
-body.data.materials.append(M.get('flat', color=(0.11, 0.05, 0.028), name='PeleJaci', rough=0.68, var=0.18))
+S.store_rest(body)
+body.data.materials.append(M.skin_lp(color=(0.12, 0.058, 0.03), name='PeleJaci', lm=S.face_landmarks(J, V), age=0.0))
 human['eyes'].data.materials.append(M.get('eye'))
 human['teeth'].data.materials.append(M.get('plastic', color=(0.5, 0.45, 0.36), name='DentesLP', dirt=0.1))
 
@@ -77,7 +89,7 @@ cordao_m = M.get('flat', color=(0.045, 0.032, 0.02), name='CordaoEscuro', rough=
 borracha_m = M.get('flat', color=(0.02, 0.018, 0.016), name='BorrachaBaladeira', rough=0.6)
 corda_m = M.get('flat', color=(0.25, 0.19, 0.11), name='CordaClara', rough=0.95, var=0.2)
 pano_m = M.get('flat', color=(0.3, 0.035, 0.03), name='PanoVermelho', rough=0.9, var=0.25)
-cabelo_m = M.get('flat', color=(0.012, 0.01, 0.009), name='CabeloJaci', rough=0.7, var=0.3)
+cabelo_m = M.get('flat', color=(0.011, 0.01, 0.011), name='CabeloJaci', rough=0.55, var=0.55)
 conta_m = M.get('flat', color=(0.38, 0.33, 0.25), name='Contas', rough=0.5)
 
 
@@ -308,52 +320,102 @@ if part == 'corpo':
     S.bind_rigid(flatten(outfit._mesh_object('BaladeiraElastico', bm, borracha_m, coll)), rig, 'spine05')
     S.bind_rigid(sling, rig, 'spine05')
 
-# --- cabelo: touca de cachos presa num coque com pano vermelho ------------------
-hair_blobs = []
-for v in body.data.vertices:
-    co, n = v.co, v.normal
-    if (co - head_c).length > 0.16:
-        continue
-    if co.z < eye_z + 0.05 and co.y < eye_y + 0.06:
-        continue  # testa e rosto livres
-    if co.z < eye_z - 0.06:
-        continue
-    if rnd.random() > 0.45:
-        continue
-    hair_blobs.append((co + n * 0.004, 0.011 + 0.005 * rnd.random(), (1, 1, 0.8)))
-bun_c = Vector((head_c.x, head_c.y + 0.07, top - 0.02))
-for k in range(26):
-    d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 1))).normalized() * 0.045
-    hair_blobs.append((bun_c + d, 0.022 + 0.01 * rnd.random()))
-hair = S.blob_mesh('Cabelo', hair_blobs, cabelo_m, coll, voxel=0.005, smooth=3, ratio=0.3, seed=11)
-S.bind_rigid(hair, rig, 'head')
+# --- cabelo liso, preto, franja reta; preso na nuca com o pano vermelho ----------
+import hair as H  # noqa: E402
+
+ring = V[(np.abs(V[:, 2] - eye_z - 0.02) < 0.01) & (np.abs(V[:, 0]) < 0.02)]
+hair_c = Vector((0.0, float(ring[:, 1].min() + ring[:, 1].max()) / 2, eye_z + 0.015))
+scalp = H.Scalp(V[V[:, 2] > eye_z - 0.1], hair_c, radius=0.17)
+fringe_z = eye_z + 0.04
+nape_z = eye_z - 0.085
+
+
+def back_y(z):
+    sel = V[(np.abs(V[:, 0]) < 0.04) & (np.abs(V[:, 2] - z) < 0.015)]
+    return float(sel[:, 1].max()) if len(sel) else head_c.y
+
+
+nape = Vector((0.0, back_y(nape_z) + 0.018, nape_z))
+locks = []
+# franja: corte reto um dedo acima das sobrancelhas, caindo um pouco nas laterais
+for k, x in enumerate(np.linspace(-0.066, 0.066, 13)):
+    x = float(x)
+    zc = fringe_z - 0.012 * (abs(x) / 0.066) ** 2
+    tip = S.surface_point(V, x, zc) or Vector((x, eye_y - 0.02, zc))
+    start = Vector((x * 0.25, 0.02, 1.0))
+    mid = Vector((x * 4, -1.0, 1.1))
+    pts, nrm = scalp.path([start, mid, tip - hair_c], lift=0.004 + 0.0015 * (k % 2), steps=5)
+    locks.append(H.lock(f'Franja{k}', pts, nrm, [0.017] * len(pts), 0.004, cabelo_m, coll, taper_tip=False))
+# laterais e trás: do topo, por cima da orelha, até o nó na nuca
+for side in (-1, 1):
+    for k, phi in enumerate(np.linspace(62, 174, 12)):
+        phi = float(phi)
+        start = H.az(side * phi, 3.2) + Vector((0, 0.15, 0))
+        mid = H.az(side * phi, 0.25 if phi < 110 else -0.2)
+        end = nape + Vector((side * 0.012, 0, 0)) - hair_c
+        pts, nrm = scalp.path([start, mid, end], lift=0.004 + 0.002 * (k % 3), steps=5)
+        w = [0.026 - 0.01 * (i / (len(pts) - 1)) for i in range(len(pts))]
+        locks.append(H.lock(f'Mecha{side}_{k}', pts, nrm, w, 0.0045, cabelo_m, coll))
+# rabo: cai reto pelas costas até a altura das escápulas
+tail_end = reg['chest'] - 0.06
+for k, dx in enumerate(np.linspace(-0.018, 0.018, 5)):
+    st = nape + Vector((float(dx), 0.004 * (k % 2), 0.0))
+    # abaixo do pescoço o rabo passa por fora da camisa
+    gap = lambda z, k=k: back_y(z) + (0.014 if z > reg['neck'] else 0.048) + 0.004 * (k % 2)
+    pts, nrm = H.hanging(st, Vector((0, 1, 0)), tail_end - 0.02 * (k % 2), gap, 0.0, steps=9,
+                         sway=(float(dx) * 0.6, float(dx) * 4))
+    pts, nrm = [st] + pts, [Vector((0, 1, 0))] + nrm
+    w = [0.026 - 0.012 * (i / (len(pts) - 1)) for i in range(len(pts))]
+    locks.append(H.lock(f'Rabo{k}', pts, nrm, w, 0.006, cabelo_m, coll))
+# touca rente ao couro cabeludo (tapa a pele entre as mechas)
+touca = outfit.garment(human, 'ToucaCabelo',
+                       lambda c: (c - head_c).length < 0.16 and c.z > nape_z - 0.01
+                       and not (c.y < eye_y + 0.075 and c.z < fringe_z + 0.012),
+                       offset=0.004, thickness=0.002, mat=cabelo_m, subdiv=0, wrinkle=0.0, smooth_iter=3)
+S.facet(touca, ratio=0.35)
+
+# mechas: peso na cabeça, o rabo passa para a parte alta das costas abaixo da nuca
+for ob in locks:
+    ob.parent = rig
+    vh = ob.vertex_groups.new(name='head')
+    vs = ob.vertex_groups.new(name='spine01')
+    for v in ob.data.vertices:
+        t = max(0.0, min(1.0, (nape.z - v.co.z) / 0.08))
+        vh.add([v.index], 1.0 - t, 'REPLACE')
+        vs.add([v.index], t, 'REPLACE')
+    ob.modifiers.new('Armature', 'ARMATURE').object = rig
+
+# pano vermelho amarrando o rabo
 bm = bmesh.new()
-bmesh.ops.create_cone(bm, cap_ends=False, segments=10, radius1=0.05, radius2=0.045, depth=0.035)
-bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-35), 3, 'X'))
-bmesh.ops.translate(bm, vec=bun_c + Vector((0, -0.012, -0.03)), verts=bm.verts)
-band = outfit._mesh_object('PanoCoque', bm, pano_m, coll)
+bmesh.ops.create_cone(bm, cap_ends=False, segments=8, radius1=0.024, radius2=0.022, depth=0.03)
+bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-15), 3, 'X'))
+bmesh.ops.translate(bm, vec=nape + Vector((0, 0.006, -0.025)), verts=bm.verts)
+band = outfit._mesh_object('PanoRabo', bm, pano_m, coll)
 band.modifiers.new('Espessura', 'SOLIDIFY').thickness = 0.008
-flatten(band)
-S.bind_rigid(band, rig, 'head')
-for k, (dx, dz, ry) in enumerate(((0.03, -0.06, 0.4), (0.045, -0.075, 0.9))):
+S.bake_mesh(band, keep_types=())
+S.bind_rigid(flatten(band), rig, 'head')
+for k, (dx, ry) in enumerate(((0.02, 0.35), (0.032, 0.8))):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(0.025, 0.006, 0.07), verts=bm.verts)
+    bmesh.ops.scale(bm, vec=(0.022, 0.005, 0.075), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=(0, 0, -0.035), verts=bm.verts)
     bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(ry, 3, 'Y'))
-    bmesh.ops.translate(bm, vec=bun_c + Vector((dx, 0.03, dz)), verts=bm.verts)
-    S.bind_rigid(flatten(outfit._mesh_object(f'PontaPano{k}', bm, pano_m, coll)), rig, 'head')
+    bmesh.ops.translate(bm, vec=nape + Vector((dx, 0.03, -0.03)), verts=bm.verts)
+    S.bind_rigid(flatten(outfit._mesh_object(f'PontaPano{k}', bm, pano_m, coll)), rig, 'spine01')
 
-# sobrancelhas
-brow_blobs = []
+# sobrancelhas: fita fina e contínua, mais grossa perto do nariz
 for side in (-1, 1):
-    for t in np.linspace(0, 1, 10):
-        x = side * (0.013 + float(t) * 0.038)
-        z = eye_z + 0.02 + 0.004 * math.sin(math.pi * t) - 0.003 * t
+    pts, nrm = [], []
+    for t in np.linspace(0, 1, 9):
+        t = float(t)
+        x = side * (0.012 + t * 0.04)
+        z = eye_z + 0.021 + 0.003 * math.sin(math.pi * t) - 0.003 * t
         p = S.surface_point(V, x, z)
         if p is not None:
-            brow_blobs.append((p + Vector((0, -0.0045, 0)), 0.0065 * (1 - 0.3 * t), (1.6, 0.8, 0.7)))
-brows = S.blob_mesh('Sobrancelhas', brow_blobs, cabelo_m, coll, voxel=0.0025, smooth=4, ratio=0.6, seed=13)
-S.bind_rigid(brows, rig, 'head')
+            pts.append(p + Vector((0, -0.0012, 0)))
+            nrm.append((p - hair_c).normalized())
+    w = [0.0062 - 0.003 * (i / (len(pts) - 1)) for i in range(len(pts))]
+    S.bind_rigid(H.lock(f'Sobrancelha{side}', pts, nrm, w, 0.0012, cabelo_m, coll), rig, 'head')
 
 S.facet(body, ratio=0.3)
 

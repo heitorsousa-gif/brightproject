@@ -1,8 +1,9 @@
 """Exportação para jogo (Unreal): junta as peças num único mesh esquelético,
-assa as cores dos materiais procedurais em cores de vértice e salva FBX."""
+assa as cores dos materiais procedurais (em cores de vértice e numa textura) e salva FBX."""
 import os
 
 import bpy
+from mathutils import Vector
 
 
 def _children(ob):
@@ -57,6 +58,72 @@ def bake_vertex_colors(ob, samples=4):
     return attr
 
 
+def bake_texture(ob, path, size=2048, head_group='head', head_scale=2.2, samples=4):
+    """Assa a cor difusa numa textura (atlas) com UV nova; o rosto ganha mais espaço.
+
+    Os materiais continuam lendo a UV original (ex.: o xadrez); a textura usa a 'Atlas',
+    que vira a única UV do objeto no fim (canal 0 na Unreal)."""
+    me = ob.data
+    orig_uv = [l.name for l in me.uv_layers]
+    render_uv = next((l.name for l in me.uv_layers if l.active_render), orig_uv[0] if orig_uv else None)
+    atlas = me.uv_layers.new(name='Atlas')
+    me.uv_layers.active = atlas
+    if render_uv is not None:
+        me.uv_layers[render_uv].active_render = True
+
+    # cabeça maior só durante o desdobramento: as ilhas dela saem maiores no atlas
+    gi = ob.vertex_groups[head_group].index if head_group in ob.vertex_groups else None
+    saved = [v.co.copy() for v in me.vertices]
+    if gi is not None:
+        head = [v for v in me.vertices if any(g.group == gi and g.weight > 0.5 for g in v.groups)]
+        if head:
+            c = sum((v.co for v in head), Vector()) / len(head)
+            for v in head:
+                v.co = c + (v.co - c) * head_scale
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    for poly in me.polygons:
+        poly.select = True
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.008, area_weight=0.0, scale_to_bounds=True)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for v, co in zip(me.vertices, saved):
+        v.co = co
+
+    img = bpy.data.images.new(os.path.splitext(os.path.basename(path))[0], size, size, alpha=False)
+    added = []
+    for mat in me.materials:
+        if mat is None or not mat.use_nodes:
+            continue
+        node = mat.node_tree.nodes.new('ShaderNodeTexImage')
+        node.image = img
+        mat.node_tree.nodes.active = node
+        added.append((mat, node))
+    scene = bpy.context.scene
+    prev = scene.cycles.samples
+    scene.cycles.samples = samples
+    bk = scene.render.bake
+    bk.target = 'IMAGE_TEXTURES'
+    bk.use_pass_direct = bk.use_pass_indirect = False
+    bk.use_pass_color = True
+    bk.margin = 8
+    with bpy.context.temp_override(active_object=ob, object=ob, selected_objects=[ob], selected_editable_objects=[ob]):
+        bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}, target='IMAGE_TEXTURES', margin=6)
+    scene.cycles.samples = prev
+    for mat, node in added:
+        mat.node_tree.nodes.remove(node)
+    img.filepath_raw = path
+    img.file_format = 'PNG'
+    img.save()
+    for name in orig_uv:
+        me.uv_layers.remove(me.uv_layers[name])
+    me.uv_layers['Atlas'].active_render = True
+    print(f'[export] textura {path} ({size}px)')
+    return img
+
+
 def _ue_bone_map():
     """Nomes do esqueleto MakeHuman -> padrão do Manny (UE5), para retarget fácil."""
     m = {'root': 'pelvis', 'spine05': 'spine_01', 'spine04': 'spine_02', 'spine03': 'spine_03',
@@ -106,7 +173,7 @@ def to_ue_skeleton(rig):
         bpy.ops.object.mode_set(mode='OBJECT')
 
 
-def export_character_fbx(rig, path, exclude=('Cajado',), bake_colors=True, ue_names=True, mesh_name=None):
+def export_character_fbx(rig, path, exclude=('Cajado',), bake_colors=True, ue_names=True, mesh_name=None, texture=2048):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     coll = bpy.context.scene.collection
     rig.rotation_euler = (0, 0, 0)
@@ -135,6 +202,11 @@ def export_character_fbx(rig, path, exclude=('Cajado',), bake_colors=True, ue_na
 
     if bake_colors:
         bake_vertex_colors(main)
+    if texture:
+        # T_<Nome>.png ao lado do FBX (SK_Tiao.fbx -> T_Tiao.png)
+        base = os.path.splitext(os.path.basename(path))[0]
+        base = base[3:] if base.startswith('SK_') else base
+        bake_texture(main, os.path.join(os.path.dirname(path), f'T_{base}.png'), size=texture)
 
     main.parent = rig
     mod = main.modifiers.new('Armature', 'ARMATURE')

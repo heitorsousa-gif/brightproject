@@ -52,7 +52,7 @@ ChatGPT perder a consistência numa cena, cole a descrição canônica abaixo ju
 Tião (use exatamente a ficha aprovada): homem de 52 anos, cabelo curto cacheado grisalho, bigode grosso com barba rala grisalha, boné bege desbotado escrito "Piauí sem Fome", camisa xadrez de manga curta em bege, marrom e laranja desbotados, mochila militar verde-oliva, lanterna preta na alça esquerda, revólver em coldre de couro marrom, calça cargo verde-oliva rasgada, botas de borracha pretas enlameadas, cajado de madeira.
 ```
 ```
-Jaci (use exatamente a ficha aprovada): menina de 15 anos, magra, pele morena queimada de sol, cabelo preso num coque com pano vermelho, camisa de futebol listrada vermelha e bege grande demais, bermuda cargo verde-oliva desfiada, descalça com tornozeleiras de contas, lama seca nas pernas, bolsa de lona a tiracolo, remo de madeira nas costas, baladeira na cintura.
+Jaci (use exatamente a ficha aprovada): menina indígena de 15 anos, magra, pele morena queimada de sol, olhos um pouco puxados, cabelo preto liso com franja reta, preso na nuca com pano vermelho, camisa de futebol listrada vermelha e bege grande demais, bermuda cargo verde-oliva desfiada, descalça com tornozeleiras de contas, lama seca nas pernas, bolsa de lona a tiracolo, remo de madeira nas costas, baladeira na cintura.
 ```
 ```
 Maria Clara (use exatamente a ficha aprovada): mulher de 24 anos, cabelo preto longo ondulado e molhado com tranças finas, sardas, bata de linho cru rasgada e molhada, pontas dos dedos sujas de tinta vermelha, olhar desconfiado.
@@ -75,7 +75,7 @@ Sem pose heroica. Postura natural, levemente curvada.
 ```
 Mesma composição de ficha (frente, perfil, costas), mesmo fundo e luz da ficha do Tião.
 
-Jaci, 15 anos, nasceu durante a Cheia e cresceu com os barqueiros. Baixa, magra e ágil. Pele morena queimada de sol, cabelo cacheado escuro preso num coque com uma tira de pano vermelho. Expressão curiosa e destemida.
+Jaci, 15 anos, nasceu durante a Cheia e cresceu com os barqueiros. Baixa, magra e ágil. Traços indígenas, pele morena queimada de sol, olhos um pouco puxados. Cabelo preto e liso, franja reta acima das sobrancelhas, o resto preso na nuca com uma tira de pano vermelho. Expressão atenta e destemida.
 
 Figurino: camisa de time de futebol grande demais e desbotada, calça cortada na altura do joelho, descalça com pulseiras de corda nos tornozelos, lama do rio nas pernas. Um remo curto preso nas costas e uma baladeira (estilingue de madeira) na cintura. Pequena bolsa de pano a tiracolo.
 ```

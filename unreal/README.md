@@ -55,12 +55,14 @@ reconstrói o mapa.
 
 Os modelos low-poly saem do Blender em `unreal/LODO/SourceArt/Characters/`:
 `Tiao/SK_Tiao.fbx` (com `SM_Cajado.fbx`) e `Jaci/SK_Jaci.fbx` (remo, bolsa e baladeira
-já presos ao corpo). Os dois usam o mesmo esqueleto e as cores vêm como
-**cores de vértice**, então não precisam de texturas.
+já presos ao corpo). Os dois usam o mesmo esqueleto. Cada um tem uma **textura pintada**
+(`T_Tiao.png`, `T_Jaci.png`: pele com poros, rugas, olheiras, tecido e lama) assada no Blender;
+as cores de vértice continuam no FBX como reserva.
 
 No editor: **Tools** → **Execute Python Script...** →
 `unreal/LODO/Content/Python/lodo_importar_personagens.py`. Ele importa tudo para
-`/Game/LODO/Characters/<Nome>` e aplica o material `M_LODO_CorDeVertice`.
+`/Game/LODO/Characters/<Nome>`, cria o material `M_LODO_Personagem` e uma instância
+`MI_<Nome>` com a textura de cada um. O cajado usa `M_LODO_CorDeVertice`.
 
 O esqueleto já sai **com os nomes do Manny** (`root`, `pelvis`, `spine_01`…`spine_05`,
 `clavicle_l`, `upperarm_l`, `hand_l`, `thigh_l`, `calf_l`, `foot_l`, dedos…), o que deixa o

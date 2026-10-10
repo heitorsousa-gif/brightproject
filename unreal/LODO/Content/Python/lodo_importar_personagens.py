@@ -2,9 +2,10 @@
 
 No editor: Tools > Execute Python Script... e escolha este arquivo.
 
-As cores dos personagens vêm como cores de vértice (assadas no Blender). O script
-cria o material M_LODO_CorDeVertice, que lê essas cores, e aplica em todas as
-seções dos modelos e dos objetos de mão.
+Cada personagem tem uma textura pintada T_<Nome>.png (pele, rugas, tecido, lama) assada
+no Blender. O script cria o material M_LODO_Personagem (parâmetro de textura "Cor") e uma
+instância MI_<Nome> por personagem. Objetos sem textura (o cajado) usam
+M_LODO_CorDeVertice, que lê as cores de vértice.
 """
 import os
 
@@ -18,6 +19,7 @@ CHARACTERS = {
     'Jaci': [('SK_Jaci.fbx', True)],
 }
 MAT_PATH = '/Game/LODO/Materials/M_LODO_CorDeVertice'
+CHAR_MAT_PATH = '/Game/LODO/Materials/M_LODO_Personagem'
 
 asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
 mel = unreal.MaterialEditingLibrary
@@ -36,6 +38,50 @@ def vertex_color_material():
     mel.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     return mat
+
+
+def character_material():
+    if unreal.EditorAssetLibrary.does_asset_exist(CHAR_MAT_PATH):
+        return unreal.load_asset(CHAR_MAT_PATH)
+    folder, name = CHAR_MAT_PATH.rsplit('/', 1)
+    mat = asset_tools.create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+    tex = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSampleParameter2D, -500, 0)
+    tex.set_editor_property('parameter_name', 'Cor')
+    mel.connect_material_property(tex, 'RGB', unreal.MaterialProperty.MP_BASE_COLOR)
+    rough = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -400, 260)
+    rough.set_editor_property('r', 0.8)
+    mel.connect_material_property(rough, '', unreal.MaterialProperty.MP_ROUGHNESS)
+    spec = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -400, 360)
+    spec.set_editor_property('r', 0.3)
+    mel.connect_material_property(spec, '', unreal.MaterialProperty.MP_SPECULAR)
+    mel.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    return mat
+
+
+def textured_instance(folder):
+    """Importa T_<pasta>.png e cria MI_<pasta> com ela; None se não houver textura."""
+    png = os.path.join(SRC, folder, f'T_{folder}.png')
+    if not os.path.exists(png):
+        return None
+    task = unreal.AssetImportTask()
+    task.set_editor_property('filename', png)
+    task.set_editor_property('destination_path', f'{DEST}/{folder}')
+    task.set_editor_property('automated', True)
+    task.set_editor_property('save', True)
+    task.set_editor_property('replace_existing', True)
+    asset_tools.import_asset_tasks([task])
+    tex = unreal.load_asset(f'{DEST}/{folder}/T_{folder}')
+    mi_path = f'{DEST}/{folder}/MI_{folder}'
+    if unreal.EditorAssetLibrary.does_asset_exist(mi_path):
+        mi = unreal.load_asset(mi_path)
+    else:
+        mi = asset_tools.create_asset(f'MI_{folder}', f'{DEST}/{folder}', unreal.MaterialInstanceConstant,
+                                      unreal.MaterialInstanceConstantFactoryNew())
+    mi.set_editor_property('parent', character_material())
+    mel.set_material_instance_texture_parameter_value(mi, 'Cor', tex)
+    unreal.EditorAssetLibrary.save_loaded_asset(mi)
+    return mi
 
 
 def import_fbx(folder, filename, skeletal):
@@ -88,11 +134,12 @@ def apply_material(paths, mat):
 def run():
     mat = vertex_color_material()
     for folder, files in CHARACTERS.items():
+        skin = textured_instance(folder)
         for filename, skeletal in files:
             if not os.path.exists(os.path.join(SRC, folder, filename)):
                 unreal.log_warning(f'LODO: {folder}/{filename} não encontrado, pulando')
                 continue
-            apply_material(import_fbx(folder, filename, skeletal), mat)
+            apply_material(import_fbx(folder, filename, skeletal), skin if (skeletal and skin) else mat)
     unreal.log('LODO: personagens importados em ' + DEST)
 
 

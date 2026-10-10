@@ -143,12 +143,26 @@ def _detail_targets(details):
     return out
 
 
+def _expression_targets(expression, race):
+    """expression: {'eyebrows-left-down': 0.4, 'eye-right-slit': 0.3 ...}
+    Unidades de expressão do MakeHuman (targets/expression/units/<raça>/), misturadas pela raça.
+    A expressão fica esculpida na malha: é a cara de repouso do personagem."""
+    race = race or {'african': 1 / 3, 'asian': 1 / 3, 'caucasian': 1 / 3}
+    out = []
+    for unit, val in expression.items():
+        for r, rv in race.items():
+            out.append((f'expression/units/{r}/{unit}.target', val * rv))
+    return out
+
+
 def build_human(name, gender=1.0, age=30, muscle=0.5, weight=0.5, height=0.5, race=None, details=None,
-                with_eyes=True, collection=None):
+                expression=None, with_eyes=True, collection=None):
     """Cria corpo + olhos + esqueleto. Retorna dict com objetos e dados úteis."""
     targets = macro_targets(gender, age, muscle, weight, height, race)
     if details:
         targets += _detail_targets(details)
+    if expression:
+        targets += _expression_targets(expression, race)
     raw = shaped_vertices(targets)
     verts = mh_to_blender(raw)
     _, uvs, groups = load_base()

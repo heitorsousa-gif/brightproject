@@ -115,3 +115,32 @@ def bind_rigid(ob, rig, bone):
     m = ob.modifiers.new('Armature', 'ARMATURE')
     m.object = rig
     return ob
+
+
+def store_rest(ob, name='RestCo'):
+    """Grava a posição de repouso de cada vértice (o material de pele desenha em cima dela)."""
+    at = ob.data.attributes.new(name=name, type='FLOAT_VECTOR', domain='POINT')
+    at.data.foreach_set('vector', [c for v in ob.data.vertices for c in v.co])
+    return at
+
+
+def face_landmarks(joints, verts):
+    """Pontos do rosto (olhos, ponta do nariz, boca, asas do nariz) para a pintura da pele."""
+    J = {k: Vector(v) for k, v in joints.items()}
+    eye_l, eye_r = J['eye.L____head'], J['eye.R____head']
+    nose_base_z = J['oris06____head'].z
+    mouth_z = (J['oris05____head'].z + J['oris01____head'].z) / 2 + 0.004
+    band = verts[(np.abs(verts[:, 0]) < 0.006) & (verts[:, 2] > nose_base_z) & (verts[:, 2] < eye_l.z - 0.015)]
+    nose = Vector(band[np.argmin(band[:, 1])])
+
+    def surf(x, z):
+        return surface_point(verts, x, z) or Vector((x, eye_l.y - 0.02, z))
+
+    lm = {'eye_l': eye_l, 'eye_r': eye_r, 'nose': nose, 'mouth': surf(0.0, mouth_z)}
+    for s in ('l', 'r'):
+        S_ = s.upper()
+        c = J[f'levator05.{S_}____head']
+        w = J[f'levator03.{S_}____head']
+        lm[f'mouth_{s}'] = surf(c.x, mouth_z)
+        lm[f'wing_{s}'] = surf(w.x, w.z - 0.008)
+    return {k: tuple(v) for k, v in lm.items()}

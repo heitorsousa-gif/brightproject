@@ -79,6 +79,14 @@ human = mhuman.build_human(
         'armslegs/l-upperarm-muscle-decr|incr': 0.4, 'armslegs/r-upperarm-muscle-decr|incr': 0.4,
         'neck/neck-scale-horiz-decr|incr': 0.4,
     },
+    # cara de repouso: olhar apertado de sol, testa um pouco franzida, boca firme
+    expression={
+        'eye-left-slit': 0.3, 'eye-right-slit': 0.3,
+        'eyebrows-left-down': 0.25, 'eyebrows-right-down': 0.25,
+        'eyebrows-left-inner-up': 0.2, 'eyebrows-right-inner-up': 0.15,
+        'mouth-compression': 0.2, 'mouth-depression': 0.12,
+        'nose-left-elevation': 0.08,
+    },
 )
 body, rig = human['body'], human['rig']
 J = human['joints']
@@ -94,18 +102,20 @@ chin = Vector(J['jaw____tail'])
 top = float(V[:, 2].max())
 head_c = Vector((0.0, float(V[V[:, 2] > top - 0.1][:, 1].mean()), top - 0.11))
 
-body.data.materials.append(M.get('flat', color=(0.13, 0.066, 0.038), name='PeleTiaoLP', rough=0.68, var=0.18))
+S.store_rest(body)
+body.data.materials.append(M.skin_lp(color=(0.13, 0.066, 0.038), name='PeleTiaoLP', lm=S.face_landmarks(J, V), age=1.0))
 human['eyes'].data.materials.append(M.get('eye'))
 human['teeth'].data.materials.append(M.get('plastic', color=(0.5, 0.45, 0.36), name='DentesLP', dirt=0.1))
 
 # --- materiais pintados (baixa frequência) -------------------------------
-xadrez = M.get('plaid', colors=((0.17, 0.11, 0.06), (0.05, 0.032, 0.018), (0.3, 0.14, 0.05)), scale=9.0, name='XadrezLP', dirt=0.3, fade=0.08)
-calca = M.get('flat', color=(0.032, 0.03, 0.017), name='CalcaLP', rough=0.9, var=0.25)
+xadrez = M.get('plaid', colors=((0.15, 0.1, 0.062), (0.055, 0.036, 0.024), (0.32, 0.12, 0.045)), scale=13.0, name='XadrezLP', dirt=0.35, fade=0.06, sheen=0.0)
+calca = M.get('flat', color=(0.032, 0.03, 0.017), name='CalcaLP', rough=0.9, var=0.25, mud=(0.06, 0.042, 0.026), mud_z=0.62)
 remendo = M.get('flat', color=(0.075, 0.037, 0.018), name='RemendoLP', rough=0.9, var=0.3)
 lona = M.get('flat', color=(0.024, 0.027, 0.012), name='LonaLP', rough=0.9, var=0.25)
 couro = M.get('leather', color=(0.14, 0.06, 0.025), name='CouroLP', wear=0.5)
 couro_preto = M.get('leather', color=(0.02, 0.02, 0.02), name='CouroPretoLP', wear=0.2)
-borracha = M.get('flat', color=(0.018, 0.018, 0.017), name='BotaLP', rough=0.45, var=0.2, speck_color=(0.06, 0.045, 0.03), speck=0.25, scale=25.0)
+borracha = M.get('flat', color=(0.018, 0.018, 0.017), name='BotaLP', rough=0.45, var=0.2, speck_color=(0.06, 0.045, 0.03), speck=0.25, scale=25.0,
+                 mud=(0.07, 0.05, 0.03), mud_z=0.075)
 sola = M.get('flat', color=(0.045, 0.032, 0.02), name='SolaLamaLP', rough=0.95, var=0.3)
 metal = M.get('flat', color=(0.03, 0.03, 0.032), name='MetalLP', rough=0.5, var=0.2)
 arma = M.get('metal', color=(0.06, 0.06, 0.065), name='ArmaLP', rust=0.1)
@@ -113,7 +123,7 @@ bone_tecido = M.get('flat', color=(0.26, 0.22, 0.145), name='BoneLP', rough=0.9,
 estampa = M.get('plastic', color=(0.04, 0.06, 0.13), name='EstampaLP', dirt=0.2)
 madeira = M.get('flat', color=(0.11, 0.065, 0.035), name='CajadoLP', rough=0.85, var=0.3)
 cabelo = M.get('flat', color=(0.022, 0.02, 0.019), name='CabeloLP', rough=0.75, speck_color=(0.2, 0.19, 0.18), speck=0.22, scale=40.0)
-cabelo_gris = M.get('flat', color=(0.04, 0.038, 0.036), name='BarbaLP', rough=0.85, speck_color=(0.17, 0.165, 0.16), speck=0.3, scale=600.0)
+cabelo_gris = M.get('flat', color=(0.04, 0.037, 0.034), name='BarbaLP', rough=0.85, var=0.4, speck_color=(0.15, 0.145, 0.14), speck=0.42, scale=350.0)
 bigode = M.get('flat', color=(0.016, 0.015, 0.014), name='BigodeLP', rough=0.7, speck_color=(0.16, 0.15, 0.14), speck=0.1, scale=60.0)
 
 
@@ -228,14 +238,15 @@ S.bind_rigid(brows, rig, 'head')
 
 # barba rala grisalha: casca fina no maxilar e no queixo
 def beard_keep(c):
-    if c.y > eye_y + 0.08 or (c - head_c).length > 0.19 or c.z < chin.z - 0.035:
+    if c.y > eye_y + 0.08 or (c - head_c).length > 0.19 or c.z < chin.z - 0.012:
         return False
+    edge = 0.004 * math.sin(c.x * 150) + 0.003 * math.sin(c.y * 210)  # borda irregular, barba por fazer
     if abs(c.x) < 0.04:
-        return c.z < lower_lip.z - 0.006  # queixo, abaixo do lábio inferior
-    return c.z < eye_z - 0.05  # maxilar e bochecha baixa
+        return c.z < lower_lip.z - 0.006 + edge  # queixo, abaixo do lábio inferior
+    return c.z < eye_z - 0.065 + edge  # maxilar e bochecha baixa
 
 
-barba = outfit.garment(human, 'Barba', beard_keep, offset=0.0018, thickness=0.0025, mat=cabelo_gris, subdiv=0,
+barba = outfit.garment(human, 'Barba', beard_keep, offset=0.0012, thickness=0.0015, mat=cabelo_gris, subdiv=0,
                        wrinkle=0.001, wrinkle_size=0.01, smooth_iter=4)
 S.facet(barba, ratio=0.35)
 
@@ -266,9 +277,9 @@ bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, 0))
 bpy.context.active_object.data.materials.append(M.get('plastic', color=(0.09, 0.095, 0.09), name='FundoLP', dirt=0.0))
 bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 6, 15), rotation=(math.radians(90), 0, 0))
 bpy.context.active_object.data.materials.append(bpy.data.materials['FundoLP'])
-R.add_area((-2.2, -3.0, 3.0), (0, 0, 1.2), energy=700, size=2.0, color=(1.0, 0.9, 0.78), name='Key')
+R.add_area((-2.2, -3.0, 3.0), (0, 0, 1.2), energy=450, size=2.0, color=(1.0, 0.9, 0.78), name='Key')
 R.add_area((2.6, -2.0, 1.4), (0, 0, 1.0), energy=110, size=3.0, color=(0.75, 0.85, 1.0), name='Fill')
-R.add_area((1.4, 2.8, 2.6), (0, 0, 1.4), energy=650, size=1.2, color=(0.8, 0.9, 1.0), name='Rim')
+R.add_area((1.4, 2.8, 2.6), (0, 0, 1.4), energy=480, size=1.2, color=(0.8, 0.9, 1.0), name='Rim')
 
 bpy.context.view_layer.update()
 hc = rig.matrix_world @ rig.pose.bones['head'].head

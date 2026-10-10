@@ -104,7 +104,7 @@ modelagem e jogo. Onde elas diferem do texto antigo, valem as fichas.
 - **Tião** (`char_tiao.webp`): personalidade inspirada no **Belchior** (bigode grosso e
   caído, cabelo cheio e cacheado) e no **Domingos Montagner** (rosto rústico, queixo forte,
   barba grisalha, olhar pesado). No visual da ficha: cabelo curto cacheado grisalho, bigode grosso com barba rala grisalha, boné bege desbotado com "Piauí sem Fome" (o programa de governo de antes da Cheia), camisa xadrez de manga curta em bege, marrom e laranja desbotados, aberta no peito, mochila militar verde-oliva com bolsos laterais, lanterna preta na alça esquerda, revólver em coldre de couro marrom, relógio de pulso preto, calça cargo verde-oliva rasgada com remendo no joelho, botas de borracha pretas enlameadas, cajado de madeira.
-- **Jaci** (`char_jaci.webp`): coque com pano vermelho, camisa de futebol listrada em vermelho e bege, grande demais, bermuda cargo verde-oliva desfiada, descalça, tornozeleiras de contas, pernas com lama seca, bolsa de lona a tiracolo, remo de madeira amarrado nas costas, baladeira na cintura.
+- **Jaci** (`char_jaci.webp`): traços indígenas, olhos um pouco puxados, cabelo liso e preto com franja reta, preso na nuca com pano vermelho (vale sobre a ficha, que mostra coque), camisa de futebol listrada em vermelho e bege, grande demais, bermuda cargo verde-oliva desfiada, descalça, tornozeleiras de contas, pernas com lama seca, bolsa de lona a tiracolo, remo de madeira amarrado nas costas, baladeira na cintura.
 - **Maria Clara** (`char_maria_clara.webp`): cabelo preto longo, ondulado e molhado, com tranças finas amarradas, sardas, bata de linho cru rasgada e molhada, pontas dos dedos sujas de tinta vermelha, olhar desconfiado. As marcas do fungo no pescoço não aparecem na ficha: ficam escondidas e são reveladas mais tarde na história.
 
 ## Silhuetas dos personagens
@@ -112,7 +112,7 @@ modelagem e jogo. Onde elas diferem do texto antigo, valem as fichas.
 Cada personagem precisa ser reconhecível só pelo contorno, de longe, num telhado:
 
 - **Tião:** boné desbotado, bigode grosso, mochila militar alta, cajado de madeira na mão.
-- **Jaci:** baixa e magra, coque preso com pano vermelho, remo curto nas costas, baladeira na cintura, descalça.
+- **Jaci:** baixa e magra, franja reta e rabo preso com pano vermelho, remo curto nas costas, baladeira na cintura, descalça.
 - **Febril:** postura humana torta, cabeça caída para um lado, braços à frente.
 - **Matraca:** cabeça aberta em placas de fungo como uma flor, corpo magro curvado.
 - **Afogado:** inchado e pálido, fungo pendurado como alga, quase sempre meio submerso.

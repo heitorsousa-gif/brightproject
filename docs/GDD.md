@@ -114,6 +114,7 @@ Kit médico e molotov disputam os mesmos materiais: cada escolha pesa.
 
 - **Jogo**: Unreal Engine 5.8, C++ (`unreal/LODO`). Mapas montados por scripts Python do editor.
 - **Personagens e objetos**: Blender por script (`art/blender`), base humana MakeHuman (CC0),
-  exportação FBX com cores de vértice e esqueleto no padrão do Manny.
+  exportação FBX com textura pintada assada (pele, rugas, tecido, lama), cores de vértice de reserva
+  e esqueleto no padrão do Manny. Expressão de repouso esculpida com as unidades de expressão do MakeHuman.
 - **Arte conceitual**: roteiro de prompts para o ChatGPT em `docs/concept/PROMPTS_CHATGPT.md`.
 - **Protótipo web** (`src/`, Three.js): pré-visualização de layout, luz e clima.
