@@ -5,6 +5,7 @@ import { Collision } from '../world/Collision.js';
 import { World } from '../world/World.js';
 import { Environment } from '../world/Environment.js';
 import { Water } from '../world/Water.js';
+import { PostFX } from '../render/PostFX.js';
 import { getLevel } from '../levels/levels.js';
 import { createHumanoid, animateHumanoid, createWeaponMeshes, LOOKS } from '../characters/Humanoid.js';
 
@@ -14,6 +15,7 @@ const SHOTS = {
   catedral: { pos: [-268, 8, 4], look: [-300, 10, -40], hour: 17.4, rain: 0.5 },
   pichacao: { pos: [-289.0, 6.9, -46.4], look: [-289.5, 6.6, -49.6], hour: 17.2, rain: 0.2, fov: 50 },
   canal: { pos: [-250, 1.2, -6], look: [-300, 2, -6], hour: 16.5, rain: 0.6 },
+  contraluz: { pos: [-262, 1.6, 3], look: [-310, 6, -4], hour: 17.0, rain: 0.0 },
   aerea: { pos: [-200, 70, 90], look: [-290, 0, -20], hour: 16.8, rain: 0.2 },
   meiodia: { pos: [-276, 11, 47], look: [-289, 4.5, 31], hour: 12, rain: 0.0 },
   elenco: { pos: [-287.2, 5.6, 43.6], look: [-287.2, 4.95, 38.4], hour: 14.5, rain: 0.15, fov: 45, cast: true },
@@ -44,6 +46,7 @@ env.hour = shot.hour;
 env.rain = env.targetRain = shot.rain;
 env.nextLightning = 999;
 const water = new Water(scene);
+const post = params.get('raw') ? null : new PostFX(renderer, scene, camera);
 
 const rigs = [];
 if (shot.cast) {
@@ -72,7 +75,7 @@ function frame() {
   water.update(t, env, focus);
   world.update(1 / 60, t, focus);
   for (const [rig, st] of rigs) animateHumanoid(rig, { speed: 0, mode: 'ground', ...st }, 1 / 60);
-  renderer.render(scene, camera);
+  if (post) { post.update(t, env); post.render(); } else renderer.render(scene, camera);
 }
 for (let i = 0; i < 3; i++) frame();
 window.__ready = true;

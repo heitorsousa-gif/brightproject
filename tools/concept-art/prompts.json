@@ -1,21 +1,82 @@
 {
-  "style": "Cinematic painterly concept art for a AAA third-person survival horror game, digital matte painting, grounded realism, soft overcast light with warm low sun breaking through, heavy humid atmosphere, volumetric haze, muted desaturated palette of moss green, rust, faded pastel facades and murky olive water, nature reclaiming the city, melancholic and quiet, highly detailed, wide cinematic framing, no text, no watermark.",
+  "style": "Cinematic environment concept art for a AAA narrative survival game, painterly photobash matte painting with photorealistic detail, wide cinematic composition with a small human figure for scale, nature reclaiming the ruins: cascading vines and creepers hanging from facades, tall grass, shrubs and young trees growing on rooftops and out of cracked walls, dark still reflective floodwater covered with floating mats of water hyacinth (aguapé) with lilac flowers and patches of duckweed, soft overcast light with god rays breaking through humid tropical haze, rich deep greens against weathered concrete and faded pastel paint, melancholic quiet beauty, atmospheric perspective, no text, no watermark, no logos.",
   "setting": "Teresina, capital of Piauí in Northeast Brazil, fifteen years after a catastrophic flood: the Parnaíba and Poti rivers merged and drowned the city, water reaches the second floor of every building, rooftops (lajes) became the ground, streets became canals. A thermophilic fungus called Lodo grows on damp walls in slimy olive and orange clusters. Brazilian urban details: blue polyethylene water tanks on rooftops, tangled electric wires on leaning concrete poles, faded pastel colonial houses with clay tile roofs, white plastic chairs, hammocks, mango trees and carnaúba palms rising from the water.",
   "images": [
-    { "id": "env_01_refugio", "aspect": "16:9", "prompt": "A survivor camp on a flat concrete rooftop in downtown Teresina at dusk: blue tarp tent, red hammock between wooden poles, fire burning inside a rusty barrel, makeshift workbench, an orange Brazilian 'orelhão' payphone dragged onto the roof. Flooded streets below, the twin towers of the Cathedral of Nossa Senhora das Dores visible through the rain mist, one candle glowing in a bell tower window." },
-    { "id": "env_02_canais", "aspect": "16:9", "prompt": "Eye-level view from inside a murky flooded canal that was once Avenida Frei Serafim in Teresina: leaning concrete utility poles with sagging tangled wires, submerged car roofs barely visible under olive water, floating debris and a plastic chair, pastel apartment blocks with broken windows and fungus stains at the waterline, wooden plank bridges between rooftops overhead, light rain." },
-    { "id": "env_03_catedral", "aspect": "16:9", "prompt": "The Cathedral of Nossa Senhora das Dores in Teresina half submerged in floodwater, white and ochre colonial facade, twin bell towers with pyramidal roofs and crosses, front roof collapsed, wooden scaffolding and rope ladders built by survivors on its side, mango tree canopies poking out of the water around the drowned square, golden hour light through storm clouds." },
-    { "id": "env_04_estaiada", "aspect": "16:9", "prompt": "The Ponte Estaiada cable-stayed bridge over the flooded Poti river in Teresina, its tall slender white pylon with observation deck rising into low clouds, deck partially collapsed in the middle with an improvised plank crossing, abandoned rusted cars on the bridge, a lone boatman's canoe below, fog and drizzle." },
-    { "id": "env_05_encontro", "aspect": "16:9", "prompt": "Encontro dos Rios at night, the confluence of the Parnaíba and Poti rivers in Teresina: a small rocky island with the bronze statue of Cabeça de Cuia (a man with an enormous round head) partially covered by glowing orange fungus, hundreds of candles and offerings left by a flood cult, wooden poles with cloth banners, dark water all around, eerie and sacred atmosphere." },
-    { "id": "env_06_orelhao", "aspect": "3:4", "prompt": "Close-up of an old orange Brazilian 'orelhão' egg-shaped payphone on a wet rooftop, covered in decades of scribbles, phone numbers with area code 86, faded stickers, and a fresh red spray paint message dripping in the rain, the handset hanging by its cord, flooded city blurred in the background." },
-    { "id": "char_01_tiao", "aspect": "3:4", "prompt": "Character concept sheet, full body front view: Sebastião 'Tião' Ferreira, 52-year-old man from Piauí, former potter and canoe man from Poti Velho, weathered brown skin, gray stubble, tired determined eyes, wearing a worn leather cowboy hat of the Northeast sertão (chapéu de couro), faded button-up shirt with rolled sleeves, cargo pants patched with rope, rubber boots, canvas backpack with a coiled rope and a flashlight on the shoulder strap, a revolver holster and a taped metal pipe, neutral background, painterly realistic style." },
-    { "id": "char_02_jaci", "aspect": "3:4", "prompt": "Character concept sheet, full body front view: Jaci, 15-year-old Brazilian girl born during the great flood, raised by boatmen, curly dark hair tied up with a strip of cloth, lean and agile, sun-darkened skin, river mud on her legs, cropped pants, oversized faded football jersey, barefoot with ankle rope bracelets, a wooden slingshot (baladeira) tucked in her belt, a small paddle on her back, fearless curious expression, neutral background, painterly realistic style." },
-    { "id": "char_03_maria_clara", "aspect": "3:4", "prompt": "Character concept portrait: Maria Clara, 24-year-old Brazilian woman, Tião's lost daughter, long black hair partly braided with river shells, faint pale fungal patterns on her neck and wrist suggesting a strange immunity, wearing a ceremonial white tunic of a flood cult over practical clothes, red spray paint on her fingers, serious haunting eyes, neutral background, painterly realistic style." },
-    { "id": "char_04_crispim", "aspect": "3:4", "prompt": "Character concept sheet: Pastor Crispim, charismatic leader of the 'Filhos da Cheia' flood cult in Teresina, tall thin man in his 40s, shaved head painted with white river clay, long soaked white robe, necklace of gourds (cuias) and fish bones, carrying a wooden staff topped with a carved enormous-headed figure, calm fanatic smile, neutral background, painterly realistic style." },
-    { "id": "char_05_brandao", "aspect": "3:4", "prompt": "Character concept sheet: Major Lúcio Brandão, commander of the remnant military 'Comando de Reconstrução' based at the Palácio de Karnak in Teresina, stocky man in his 50s, faded Brazilian army camouflage patched with civilian pieces, gas mask hanging on his chest, rain poncho, rifle, stern authoritarian face, neutral background, painterly realistic style." },
-    { "id": "inf_01_febril", "aspect": "3:4", "prompt": "Creature concept: 'Febril', a recently infected human in a flooded Brazilian city, still recognizably a person in soaked everyday clothes, feverish glistening skin, eyes clouded with olive fungal growth, small orange fungus clusters erupting from neck and shoulders, twisted aggressive posture mid-scream, neutral background, grounded realistic horror, painterly." },
-    { "id": "inf_02_matraca", "aspect": "3:4", "prompt": "Creature concept: 'Matraca', an advanced fungal infected, the head completely split open and covered by layered plates of olive and rust colored fungus like a blooming shell, blind, body thin and hunched, it makes a dry rattling clicking sound like a wooden matraca noisemaker, slimy wet texture, neutral background, grounded realistic horror, painterly." },
-    { "id": "inf_03_afogado", "aspect": "3:4", "prompt": "Creature concept: 'Afogado', a bloated pale infected that lives underwater in flooded canals, waterlogged swollen skin with algae, long stringy fungus trailing like seaweed, glowing faint orange spore sacs on its back, emerging half out of murky olive water reaching for the viewer, grounded realistic horror, painterly." },
-    { "id": "inf_04_cabeca_de_cuia", "aspect": "16:9", "prompt": "Boss creature concept: the Cabeça de Cuia, a giant mutated infected inspired by the Piauí legend, a towering emaciated figure rising from the river with a monstrously enlarged round head made of layered fungal growth like a cracked gourd, glowing orange spores drifting, candles and cult offerings floating around, Encontro dos Rios at night, epic horror scale, painterly." }
-  ]
+    {
+      "id": "env_01_refugio",
+      "aspect": "16:9",
+      "prompt": "A survivor camp on a flat concrete rooftop in downtown Teresina at dusk: blue tarp tent, red hammock between wooden poles, fire burning inside a rusty barrel, makeshift workbench, an orange Brazilian 'orelhão' payphone dragged onto the roof. Flooded streets below, the twin towers of the Cathedral of Nossa Senhora das Dores visible through the rain mist, one candle glowing in a bell tower window."
+    },
+    {
+      "id": "env_02_canais",
+      "aspect": "16:9",
+      "prompt": "Eye-level view from inside a murky flooded canal that was once Avenida Frei Serafim in Teresina: leaning concrete utility poles with sagging tangled wires, submerged car roofs barely visible under olive water, floating debris and a plastic chair, pastel apartment blocks with broken windows and fungus stains at the waterline, wooden plank bridges between rooftops overhead, light rain."
+    },
+    {
+      "id": "env_03_catedral",
+      "aspect": "16:9",
+      "prompt": "The Cathedral of Nossa Senhora das Dores in Teresina half submerged in floodwater, white and ochre colonial facade, twin bell towers with pyramidal roofs and crosses, front roof collapsed, wooden scaffolding and rope ladders built by survivors on its side, mango tree canopies poking out of the water around the drowned square, golden hour light through storm clouds."
+    },
+    {
+      "id": "env_04_estaiada",
+      "aspect": "16:9",
+      "prompt": "The Ponte Estaiada cable-stayed bridge over the flooded Poti river in Teresina, its tall slender white pylon with observation deck rising into low clouds, deck partially collapsed in the middle with an improvised plank crossing, abandoned rusted cars on the bridge, a lone boatman's canoe below, fog and drizzle."
+    },
+    {
+      "id": "env_05_encontro",
+      "aspect": "16:9",
+      "prompt": "Encontro dos Rios at night, the confluence of the Parnaíba and Poti rivers in Teresina: a small rocky island with the bronze statue of Cabeça de Cuia (a man with an enormous round head) partially covered by glowing orange fungus, hundreds of candles and offerings left by a flood cult, wooden poles with cloth banners, dark water all around, eerie and sacred atmosphere."
+    },
+    {
+      "id": "env_06_orelhao",
+      "aspect": "3:4",
+      "prompt": "Close-up of an old orange Brazilian 'orelhão' egg-shaped payphone on a wet rooftop, covered in decades of scribbles, phone numbers with area code 86, faded stickers, and a fresh red spray paint message dripping in the rain, the handset hanging by its cord, flooded city blurred in the background."
+    },
+    {
+      "id": "char_01_tiao",
+      "aspect": "3:4",
+      "prompt": "Sebastião 'Tião' Ferreira, 52-year-old man from Piauí, Brazil, former potter and canoe man from Poti Velho, weathered brown skin, short gray beard, deep tired eyes, worn leather sertanejo cowboy hat (chapéu de couro) with a half-moon front brim and small metal studs, faded red-and-brown plaid button-up shirt with rolled sleeves over a dark t-shirt, olive canvas backpack with worn leather straps and metal D-rings, coiled rope and a flashlight clipped to the strap, patched cargo pants, rubber boots caked in river mud, revolver in a hip holster, metal pipe wrapped in electrical tape in his hand"
+    },
+    {
+      "id": "char_02_jaci",
+      "aspect": "3:4",
+      "prompt": "Character concept sheet, full body front view: Jaci, 15-year-old Brazilian girl born during the great flood, raised by boatmen, curly dark hair tied up with a strip of cloth, lean and agile, sun-darkened skin, river mud on her legs, cropped pants, oversized faded football jersey, barefoot with ankle rope bracelets, a wooden slingshot (baladeira) tucked in her belt, a small paddle on her back, fearless curious expression, neutral background, painterly realistic style."
+    },
+    {
+      "id": "char_03_maria_clara",
+      "aspect": "3:4",
+      "prompt": "Character concept portrait: Maria Clara, 24-year-old Brazilian woman, Tião's lost daughter, long black hair partly braided with river shells, faint pale fungal patterns on her neck and wrist suggesting a strange immunity, wearing a ceremonial white tunic of a flood cult over practical clothes, red spray paint on her fingers, serious haunting eyes, neutral background, painterly realistic style."
+    },
+    {
+      "id": "char_04_crispim",
+      "aspect": "3:4",
+      "prompt": "Character concept sheet: Pastor Crispim, charismatic leader of the 'Filhos da Cheia' flood cult in Teresina, tall thin man in his 40s, shaved head painted with white river clay, long soaked white robe, necklace of gourds (cuias) and fish bones, carrying a wooden staff topped with a carved enormous-headed figure, calm fanatic smile, neutral background, painterly realistic style."
+    },
+    {
+      "id": "char_05_brandao",
+      "aspect": "3:4",
+      "prompt": "Character concept sheet: Major Lúcio Brandão, commander of the remnant military 'Comando de Reconstrução' based at the Palácio de Karnak in Teresina, stocky man in his 50s, faded Brazilian army camouflage patched with civilian pieces, gas mask hanging on his chest, rain poncho, rifle, stern authoritarian face, neutral background, painterly realistic style."
+    },
+    {
+      "id": "inf_01_febril",
+      "aspect": "3:4",
+      "prompt": "Creature concept: 'Febril', a recently infected human in a flooded Brazilian city, still recognizably a person in soaked everyday clothes, feverish glistening skin, eyes clouded with olive fungal growth, small orange fungus clusters erupting from neck and shoulders, twisted aggressive posture mid-scream, neutral background, grounded realistic horror, painterly."
+    },
+    {
+      "id": "inf_02_matraca",
+      "aspect": "3:4",
+      "prompt": "Creature concept: 'Matraca', an advanced fungal infected, the head completely split open and covered by layered plates of olive and rust colored fungus like a blooming shell, blind, body thin and hunched, it makes a dry rattling clicking sound like a wooden matraca noisemaker, slimy wet texture, neutral background, grounded realistic horror, painterly."
+    },
+    {
+      "id": "inf_03_afogado",
+      "aspect": "3:4",
+      "prompt": "Creature concept: 'Afogado', a bloated pale infected that lives underwater in flooded canals, waterlogged swollen skin with algae, long stringy fungus trailing like seaweed, glowing faint orange spore sacs on its back, emerging half out of murky olive water reaching for the viewer, grounded realistic horror, painterly."
+    },
+    {
+      "id": "inf_04_cabeca_de_cuia",
+      "aspect": "16:9",
+      "prompt": "Boss creature concept: the Cabeça de Cuia, a giant mutated infected inspired by the Piauí legend, a towering emaciated figure rising from the river with a monstrously enlarged round head made of layered fungal growth like a cracked gourd, glowing orange spores drifting, candles and cult offerings floating around, Encontro dos Rios at night, epic horror scale, painterly."
+    }
+  ],
+  "character_style": "Realistic AAA game character concept, photoreal skin, fabric and leather detail, worn and dirty clothing with sweat stains, mud and frayed seams, grounded believable costume design, soft cinematic lighting, neutral dark background, full body unless stated, no text, no watermark."
 }

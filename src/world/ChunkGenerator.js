@@ -132,6 +132,7 @@ export function buildChunk(cx, cz, materials, persist) {
   const out = {
     key: `${cx},${cz}`, cx, cz, layout,
     colliders: [], interactables: [], spawns: [], floaters: [], lights: [], wires: [], spores: [],
+    veg: { lots: [], hyacinth: [] },
   };
   const col = (c) => { out.colliders.push(c); return c; };
 
@@ -196,6 +197,7 @@ function buildLot(layout, lot, index, mb, out, col, rng, persist) {
   col({ minX: x0, minZ: z0, maxX: x1, maxZ: z1, minY: bottom, maxY: top, tag: 'roof' });
 
   if (top < -0.3) return; // submerso: sem objetos em cima
+  out.veg.lots.push({ x0, z0, x1, z1, top, camp: !!lot.camp, apt: lot.style === 'apt' });
 
   // platibanda baixa (não bloqueia, é só visual)
   if (lot.style === 'apt' || rng() < 0.5) {
@@ -259,7 +261,7 @@ function buildLot(layout, lot, index, mb, out, col, rng, persist) {
   // ar-condicionado / entulho / cadeira de plástico / rede
   const props = irange(rng, 0, 3);
   for (let p = 0; p < props; p++) {
-    const kind = weighted(rng, [['ac', 3], ['rubble', 3], ['chair', 2], ['tarp', 1.5], ['hammock', 1], ['barrel', 2], ['crates', 2]]);
+    const kind = weighted(rng, [['ac', 3], ['rubble', 3], ['chair', 2], ['tarp', 1.5], ['hammock', 1], ['barrel', 2], ['crates', 2], ['shrub', lot.camp ? 0 : 4], ['roofTree', lot.camp ? 0 : 1.2]]);
     if (kind === 'ac') {
       const s = randomSpot(0.5); if (!s) continue;
       mb.box('metal', s[0], top + 0.35, s[1], 0.9, 0.7, 0.6, 0xc8c4bc, { ry: rng() * Math.PI });
@@ -308,6 +310,20 @@ function buildLot(layout, lot, index, mb, out, col, rng, persist) {
         color: pick(rng, [0x4a6a8a, 0x8a3a2a, 0x5a7a4a, 0x999999]),
       });
       if (!tipped) col({ minX: s[0] - 0.3, maxX: s[0] + 0.3, minZ: s[1] - 0.3, maxZ: s[1] + 0.3, minY: top, maxY: top + 0.9 });
+    } else if (kind === 'shrub') {
+      const s = randomSpot(0.9); if (!s) continue;
+      const n = irange(rng, 3, 7);
+      for (let k = 0; k < n; k++) {
+        const r = range(rng, 0.35, 0.8);
+        mb.add('plant', new THREE.IcosahedronGeometry(1, 1), {
+          x: s[0] + range(rng, -0.6, 0.6), y: top + r * 0.6, z: s[1] + range(rng, -0.6, 0.6),
+          sx: r, sy: r * range(rng, 0.7, 1.1), sz: r, color: pick(rng, [0x3a5a2a, 0x4a6a30, 0x2f4a22, 0x5a6a35]),
+        });
+      }
+    } else if (kind === 'roofTree') {
+      // árvore que brotou na laje rachada
+      const s = randomSpot(1.4); if (!s) continue;
+      tree(mb, col, rng, s[0], s[1], rng() < 0.7 ? 'mangueira' : 'carnauba', top, 0.45 + rng() * 0.25);
     } else if (kind === 'crates') {
       const s = randomSpot(0.6); if (!s) continue;
       mb.box('wood', s[0], top + 0.35, s[1], 0.7, 0.7, 0.7, 0xbbbbbb, { ry: rng() });
@@ -544,6 +560,13 @@ function buildStreets(layout, mb, out, col, rng) {
     const pz = alongX ? z0 + range(rng, 1, BM * 2 - 1) : z0 + range(rng, 0, CS);
     out.floaters.push({ type: weighted(rng, [['plank', 3], ['barrel', 2], ['tire', 1], ['bottle', 2], ['chair', 1]]), x: px, z: pz, ry: rng() * 6, phase: rng() * 6 });
   }
+  // aguapé acumulado junto às paredes e nos cantos dos canais
+  for (let i = 0; i < irange(rng, 2, 5); i++) {
+    const alongX = rng() < 0.5;
+    const px = alongX ? x0 + range(rng, 0, CS) : x0 + pick(rng, [1.5, BM * 2 - 1.5]) + range(rng, -1, 1);
+    const pz = alongX ? z0 + pick(rng, [1.5, BM * 2 - 1.5]) + range(rng, -1, 1) : z0 + range(rng, 0, CS);
+    out.veg.hyacinth.push([px, pz, range(rng, 1.2, 3.5)]);
+  }
   // árvores em terrenos baldios / calçadas
   const vacantTree = rng() < 0.35;
   if (vacantTree) {
@@ -611,40 +634,42 @@ function plankBridge(mb, col, rng, ax, az, ha, bx, bz, hb, axis) {
   }
 }
 
-export function tree(mb, col, rng, px, pz, kind) {
+export function tree(mb, col, rng, px, pz, kind, baseY = OLD_GROUND, scale = 1) {
   kind = kind || weighted(rng, [['mangueira', 3], ['carnauba', 2], ['dead', 1]]);
+  const G = baseY;
+  const range2 = (r, a, b) => range(r, a, b) * scale;
   if (kind === 'mangueira') {
     // mangueira: Teresina, a "Cidade Verde"
-    const h = range(rng, 8, 12);
-    mb.add('wood', new THREE.CylinderGeometry(0.25, 0.45, h, 7), { x: px, y: OLD_GROUND + h / 2, z: pz, color: 0x6a5a48 });
-    col({ minX: px - 0.4, maxX: px + 0.4, minZ: pz - 0.4, maxZ: pz + 0.4, minY: OLD_GROUND, maxY: OLD_GROUND + h - 2 });
+    const h = range2(rng, 8, 12);
+    mb.add('wood', new THREE.CylinderGeometry(0.25 * scale, 0.45 * scale, h, 7), { x: px, y: G + h / 2, z: pz, color: 0x6a5a48 });
+    col({ minX: px - 0.4, maxX: px + 0.4, minZ: pz - 0.4, maxZ: pz + 0.4, minY: G, maxY: G + h - 2 });
     for (let i = 0; i < 6; i++) {
-      const r = range(rng, 1.6, 3);
+      const r = range2(rng, 1.6, 3);
       mb.add('plant', new THREE.IcosahedronGeometry(1, 1), {
-        x: px + range(rng, -2, 2), y: OLD_GROUND + h + range(rng, -1.5, 1), z: pz + range(rng, -2, 2),
+        x: px + range2(rng, -2, 2), y: G + h + range2(rng, -1.5, 1), z: pz + range2(rng, -2, 2),
         sx: r, sy: r * 0.75, sz: r, color: pick(rng, [0x2f4a25, 0x3a5a2a, 0x2a3f20, 0x4a5a2a]),
       });
     }
   } else if (kind === 'carnauba') {
     // carnaúba: a árvore símbolo do Piauí
-    const h = range(rng, 10, 15);
-    mb.add('wood', new THREE.CylinderGeometry(0.16, 0.22, h, 6), { x: px, y: OLD_GROUND + h / 2, z: pz, color: 0x7a6a58, rz: range(rng, -0.05, 0.05) });
-    col({ minX: px - 0.22, maxX: px + 0.22, minZ: pz - 0.22, maxZ: pz + 0.22, minY: OLD_GROUND, maxY: OLD_GROUND + h });
+    const h = range2(rng, 10, 15);
+    mb.add('wood', new THREE.CylinderGeometry(0.16, 0.22, h, 6), { x: px, y: G + h / 2, z: pz, color: 0x7a6a58, rz: range(rng, -0.05, 0.05) });
+    col({ minX: px - 0.22, maxX: px + 0.22, minZ: pz - 0.22, maxZ: pz + 0.22, minY: G, maxY: G + h });
     const n = irange(rng, 9, 14);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rng() * 0.3;
       const tilt = range(rng, 0.3, 1.1);
-      mb.add('plant', new THREE.CircleGeometry(1.4, 9, -0.8, 1.6), {
-        x: px + Math.cos(a) * 1.0, y: OLD_GROUND + h + 0.3 - tilt * 0.5, z: pz + Math.sin(a) * 1.0,
+      mb.add('plant', new THREE.CircleGeometry(1.4 * scale, 9, -0.8, 1.6), {
+        x: px + Math.cos(a) * scale, y: G + h + 0.3 - tilt * 0.5, z: pz + Math.sin(a) * scale,
         ry: -a + Math.PI / 2, rx: -Math.PI / 2 + tilt, color: pick(rng, [0x5a7a4a, 0x6a8a55, 0x4a6a3a]),
       });
     }
   } else {
     const h = range(rng, 6, 9);
-    mb.add('wood', new THREE.CylinderGeometry(0.12, 0.3, h, 6), { x: px, y: OLD_GROUND + h / 2, z: pz, color: 0x4a4038 });
+    mb.add('wood', new THREE.CylinderGeometry(0.12, 0.3, h, 6), { x: px, y: G + h / 2, z: pz, color: 0x4a4038 });
     for (let i = 0; i < 4; i++) {
       mb.add('wood', new THREE.CylinderGeometry(0.04, 0.1, range(rng, 1.5, 3), 4), {
-        x: px, y: OLD_GROUND + h * range(rng, 0.6, 0.95), z: pz, rz: range(rng, -1.2, 1.2), rx: range(rng, -1.2, 1.2), color: 0x4a4038,
+        x: px, y: G + h * range(rng, 0.6, 0.95), z: pz, rz: range(rng, -1.2, 1.2), rx: range(rng, -1.2, 1.2), color: 0x4a4038,
       });
     }
   }
@@ -676,6 +701,7 @@ function buildPlaza(layout, mb, out, col, rng) {
 
 function buildRiverStuff(layout, mb, out, col, rng) {
   const { x0, z0 } = layout;
+  for (let i = 0; i < irange(rng, 2, 6); i++) out.veg.hyacinth.push([x0 + range(rng, 0, CS), z0 + range(rng, 0, CS), range(rng, 2, 6)]);
   // copas de árvores, cercas e telhados do que um dia foi a margem
   for (let i = 0; i < irange(rng, 0, 3); i++) {
     const px = x0 + range(rng, 4, CS - 4), pz = z0 + range(rng, 4, CS - 4);

@@ -69,7 +69,9 @@ for (const img of spec.images) {
   const file = path.join(outDir, `${img.id}.png`);
   if (!force && (await exists(file))) { console.log(`= ${img.id} (já existe)`); continue; }
   const isChar = img.id.startsWith('char_') || img.id.startsWith('inf_');
-  const prompt = [img.prompt, isChar ? '' : spec.setting, spec.style].filter(Boolean).join(' ');
+  const prompt = isChar
+    ? [img.prompt, spec.character_style].join(' ')
+    : [img.prompt, spec.setting, spec.style].join(' ');
   process.stdout.write(`> ${img.id} [${provider}] ... `);
   try {
     const buf = provider === 'openai' ? await genOpenAI(prompt, img.aspect) : await genGemini(prompt, img.aspect);

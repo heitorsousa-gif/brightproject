@@ -5,6 +5,9 @@ import { CHUNK_SIZE as CS } from '../core/constants.js';
 import { buildChunk } from './ChunkGenerator.js';
 import { getMaterials } from './Materials.js';
 import { createOrelhao } from './Orelhao.js';
+import { Vegetation } from './Vegetation.js';
+import { chunkRng } from '../core/rng.js';
+import { WORLD_SEED } from '../core/constants.js';
 
 const LIGHT_POOL = 4;
 
@@ -40,6 +43,7 @@ export class World {
     const { x0, x1, z0, z1 } = level.chunks;
     this.bounds = { minX: x0 * CS, maxX: (x1 + 1) * CS, minZ: z0 * CS, maxZ: (z1 + 1) * CS };
     const poles = [];
+    const veg = new Vegetation();
     for (let cx = x0; cx <= x1; cx++) {
       for (let cz = z0; cz <= z1; cz++) {
         const ch = buildChunk(cx, cz, this.materials, persist);
@@ -51,8 +55,16 @@ export class World {
         poles.push(...ch.wires);
         for (const f of ch.floaters) this.addFloater(f);
         if (ch.safeZone) this.safeZones.push(ch.safeZone);
+        const vr = chunkRng(cx, cz, WORLD_SEED, 9);
+        for (const l of ch.veg.lots) {
+          if (l.camp) { veg.addRoofGrass(vr, l.x0, l.z0, l.x1, l.z1, l.top, 0.25); continue; }
+          veg.addRoofGrass(vr, l.x0, l.z0, l.x1, l.z1, l.top, l.top < 3 ? 1.3 : l.apt ? 0.5 : 1);
+          veg.addVinesOnLot(vr, l.x0, l.z0, l.x1, l.z1, l.top, l.apt ? 0.45 : 0.6);
+        }
+        for (const [hx, hz, hr] of ch.veg.hyacinth) veg.addHyacinthPatch(vr, hx, hz, hr);
       }
     }
+    this.root.add(veg.build());
     this.buildWires(poles);
 
     for (const p of level.points || []) {
@@ -141,6 +153,7 @@ export class World {
   }
 
   update(dt, t, playerPos) {
+    Vegetation.update(t);
     for (const m of this.floaters) {
       const u = m.userData;
       m.position.y = u.baseY + Math.sin(t * 0.9 + u.phase) * 0.06;
