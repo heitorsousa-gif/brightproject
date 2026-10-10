@@ -7,6 +7,7 @@ Survival horror em terceira pessoa numa Teresina alagada, quinze anos depois da 
 
 | Onde | O quê |
 |---|---|
+| [`CONTINUAR.md`](CONTINUAR.md) | estado atual e próximos passos (leia primeiro numa sessão nova) |
 | [`docs/GDD.md`](docs/GDD.md) | história, personagens, infectados, fases e mecânicas |
 | [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md) | estilo visual, paleta, níveis de cheia |
 | [`docs/concept/`](docs/concept) | artes conceituais, fichas aprovadas, roteiro de prompts |
