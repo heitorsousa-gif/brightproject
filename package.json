@@ -1,0 +1,19 @@
+{
+  "name": "lodo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "LODO: survival horror em terceira pessoa num Piauí pós-apocalíptico alagado",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "concept:gen": "NODE_USE_ENV_PROXY=1 node tools/concept-art/generate.mjs"
+  },
+  "dependencies": {
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "vite": "8.3.4"
+  }
+}
