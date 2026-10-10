@@ -59,9 +59,11 @@ No editor: **Tools** → **Execute Python Script...** →
 `unreal/LODO/Content/Python/lodo_importar_tiao.py`. Ele importa os dois arquivos para
 `/Game/LODO/Characters/Tiao` e aplica o material `M_LODO_CorDeVertice`.
 
-Para ele andar com animações, o próximo passo é redirecionar (retarget) as animações
-do Manny para o esqueleto do Tião com o **IK Retargeter**. Enquanto isso, o jogo usa
-o boneco provisório ou o Manny.
+O esqueleto já sai **com os nomes do Manny** (`root`, `pelvis`, `spine_01`…`spine_05`,
+`clavicle_l`, `upperarm_l`, `hand_l`, `thigh_l`, `calf_l`, `foot_l`, dedos…), o que deixa o
+redirecionamento das animações quase automático: com o pacote Third Person no projeto,
+clique com o botão direito numa animação do Manny → **Retarget Animations** → escolha
+`SK_Tiao` como alvo. Enquanto isso, o jogo usa o boneco provisório ou o Manny.
 
 Para regenerar o modelo depois de mudanças no Blender:
 `python art/blender/characters/tiao_lowpoly.py -- art/renders/tmp --part corpo --fbx unreal/LODO/SourceArt/Characters/Tiao/SK_Tiao.fbx`

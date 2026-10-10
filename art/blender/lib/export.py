@@ -32,7 +32,7 @@ def _bake_object(o, coll):
             new.vertex_groups.new(name=vg.name)
     else:
         # curvas/textos presos a um osso viram malha com peso total nesse osso
-        bone = o.parent_bone or 'spine03'
+        bone = o.parent_bone or 'spine_03'
         vg = new.vertex_groups.new(name=bone)
         vg.add(list(range(len(me.vertices))), 1.0, 'REPLACE')
     for p in me.polygons:
@@ -57,12 +57,64 @@ def bake_vertex_colors(ob, samples=4):
     return attr
 
 
-def export_character_fbx(rig, path, exclude=('Cajado',), bake_colors=True):
+def _ue_bone_map():
+    """Nomes do esqueleto MakeHuman -> padrão do Manny (UE5), para retarget fácil."""
+    m = {'root': 'pelvis', 'spine05': 'spine_01', 'spine04': 'spine_02', 'spine03': 'spine_03',
+         'spine02': 'spine_04', 'spine01': 'spine_05', 'neck01': 'neck_01', 'neck02': 'neck_02',
+         'neck03': 'neck_03', 'head': 'head'}
+    fingers = {1: 'thumb', 2: 'index', 3: 'middle', 4: 'ring', 5: 'pinky'}
+    for side, s in (('L', 'l'), ('R', 'r')):
+        m.update({
+            f'clavicle.{side}': f'clavicle_{s}', f'shoulder01.{side}': f'shoulder_{s}',
+            f'upperarm01.{side}': f'upperarm_{s}', f'upperarm02.{side}': f'upperarm_twist_01_{s}',
+            f'lowerarm01.{side}': f'lowerarm_{s}', f'lowerarm02.{side}': f'lowerarm_twist_01_{s}',
+            f'wrist.{side}': f'hand_{s}',
+            f'pelvis.{side}': f'hip_{s}', f'upperleg01.{side}': f'thigh_{s}', f'upperleg02.{side}': f'thigh_twist_01_{s}',
+            f'lowerleg01.{side}': f'calf_{s}', f'lowerleg02.{side}': f'calf_twist_01_{s}',
+            f'foot.{side}': f'foot_{s}', f'toe1-1.{side}': f'ball_{s}',
+        })
+        for f, name in fingers.items():
+            for seg in (1, 2, 3):
+                m[f'finger{f}-{seg}.{side}'] = f'{name}_0{seg}_{s}'
+        for k in (1, 2, 3, 4):
+            m[f'metacarpal{k}.{side}'] = f'{fingers[k + 1]}_metacarpal_{s}'
+    return m
+
+
+def to_ue_skeleton(rig):
+    """Renomeia ossos para o padrão do Manny e cria um 'root' na origem."""
+    names = _ue_bone_map()
+    kids = _children(rig)
+    for o in kids:
+        if o.type == 'MESH':
+            for vg in o.vertex_groups:
+                if vg.name in names:
+                    vg.name = names[vg.name]
+        if o.parent_type == 'BONE' and o.parent_bone in names:
+            o.parent_bone = names[o.parent_bone]
+    for b in rig.data.bones:
+        if b.name in names:
+            b.name = names[b.name]
+    bpy.context.view_layer.objects.active = rig
+    with bpy.context.temp_override(active_object=rig, object=rig):
+        bpy.ops.object.mode_set(mode='EDIT')
+        eb = rig.data.edit_bones
+        root = eb.new('root')
+        root.head = (0.0, 0.0, 0.0)
+        root.tail = (0.0, 0.0, 0.15)
+        eb['pelvis'].parent = root
+        bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def export_character_fbx(rig, path, exclude=('Cajado',), bake_colors=True, ue_names=True):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     coll = bpy.context.scene.collection
     rig.rotation_euler = (0, 0, 0)
     rig.data.pose_position = 'REST'
     bpy.context.view_layer.update()
+    if ue_names:
+        to_ue_skeleton(rig)
+        bpy.context.view_layer.update()
 
     parts = [o for o in _children(rig)
              if o.type in ('MESH', 'CURVE', 'FONT') and not any(o.name.startswith(e) for e in exclude)
