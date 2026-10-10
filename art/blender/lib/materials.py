@@ -1,0 +1,417 @@
+"""Biblioteca de materiais PBR procedurais (Cycles/EEVEE) para o LODO.
+
+Tudo é gerado por nós, sem texturas externas, e pode ser "assado" para
+mapas de textura antes de exportar para o Unity (ver bake.py).
+"""
+import bpy
+
+_cache = {}
+
+
+class N:
+    """Ajudante para montar node trees com menos verbosidade."""
+
+    def __init__(self, mat):
+        self.mat = mat
+        self.nt = mat.node_tree
+        self.nodes = self.nt.nodes
+        self.links = self.nt.links
+        self.x = 0
+
+    def add(self, kind, **props):
+        n = self.nodes.new(kind)
+        n.location = (self.x, 0)
+        self.x -= 200
+        inputs = props.pop('inputs', {})
+        for k, v in props.items():
+            setattr(n, k, v)
+        for k, v in inputs.items():
+            self.set(n, k, v)
+        return n
+
+    def set(self, node, socket, value):
+        s = node.inputs[socket]
+        if hasattr(value, 'bl_idname') or isinstance(value, bpy.types.NodeSocket):
+            self.link(value, s)
+        else:
+            s.default_value = value
+
+    def link(self, out, inp):
+        if isinstance(out, bpy.types.Node):
+            out = out.outputs[0]
+        self.links.new(out, inp)
+
+    # atalhos -------------------------------------------------------------
+    def coord(self, kind='Object'):
+        tc = self.add('ShaderNodeTexCoord')
+        return tc.outputs[kind]
+
+    def mapping(self, vec, scale=(1, 1, 1), rot=(0, 0, 0)):
+        m = self.add('ShaderNodeMapping', inputs={'Scale': scale, 'Rotation': rot})
+        self.link(vec, m.inputs['Vector'])
+        return m.outputs['Vector']
+
+    def noise(self, vec, scale=5, detail=6, rough=0.55, out='Fac'):
+        n = self.add('ShaderNodeTexNoise', inputs={'Scale': scale, 'Detail': detail, 'Roughness': rough})
+        self.link(vec, n.inputs['Vector'])
+        return n.outputs[out]
+
+    def voronoi(self, vec, scale=5, feature='F1', out='Distance', randomness=1.0):
+        n = self.add('ShaderNodeTexVoronoi', feature=feature, inputs={'Scale': scale, 'Randomness': randomness})
+        self.link(vec, n.inputs['Vector'])
+        return n.outputs[out]
+
+    def wave(self, vec, scale=5, kind='BANDS', direction='X', profile='SIN', distortion=0.0, detail=2):
+        n = self.add('ShaderNodeTexWave', wave_type=kind, bands_direction=direction, wave_profile=profile,
+                     inputs={'Scale': scale, 'Distortion': distortion, 'Detail': detail})
+        self.link(vec, n.inputs['Vector'])
+        return n.outputs['Fac']
+
+    def ramp(self, fac, stops, interp='LINEAR'):
+        r = self.add('ShaderNodeValToRGB')
+        r.color_ramp.interpolation = interp
+        els = r.color_ramp.elements
+        while len(els) > 1:
+            els.remove(els[-1])
+        for i, (pos, col) in enumerate(stops):
+            e = els[0] if i == 0 else els.new(pos)
+            e.position = pos
+            e.color = col if len(col) == 4 else (*col, 1.0)
+        self.link(fac, r.inputs['Fac'])
+        return r.outputs['Color']
+
+    def mix(self, a, b, fac, blend='MIX'):
+        m = self.add('ShaderNodeMix', data_type='RGBA', blend_type=blend)
+        self.set(m, 6, a) if not isinstance(a, tuple) else setattr(m.inputs[6], 'default_value', (*a, 1) if len(a) == 3 else a)
+        self.set(m, 7, b) if not isinstance(b, tuple) else setattr(m.inputs[7], 'default_value', (*b, 1) if len(b) == 3 else b)
+        self.set(m, 0, fac)
+        return m.outputs[2]
+
+    def math(self, op, a, b=0.5, clamp=False):
+        m = self.add('ShaderNodeMath', operation=op, use_clamp=clamp)
+        self.set(m, 0, a)
+        self.set(m, 1, b)
+        return m.outputs[0]
+
+    def sep(self, vec):
+        s = self.add('ShaderNodeSeparateXYZ')
+        self.link(vec, s.inputs[0])
+        return s.outputs
+
+    def bump(self, height, strength=0.3, distance=0.02, normal=None):
+        b = self.add('ShaderNodeBump', inputs={'Strength': strength, 'Distance': distance})
+        self.link(height, b.inputs['Height'])
+        if normal is not None:
+            self.link(normal, b.inputs['Normal'])
+        return b.outputs['Normal']
+
+    def principled(self, **inputs):
+        p = self.nodes.get('Principled BSDF')
+        for k, v in inputs.items():
+            self.set(p, k, v)
+        return p
+
+
+def new_material(name):
+    if name in bpy.data.materials:
+        return bpy.data.materials[name], None
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    return m, N(m)
+
+
+def get(name, **kw):
+    key = (name, tuple(sorted(kw.items())))
+    if key in _cache and _cache[key].name in bpy.data.materials:
+        return _cache[key]
+    fn = LIB[name]
+    mat = fn(**kw)
+    _cache[key] = mat
+    return mat
+
+
+# ---------------------------------------------------------------------------
+# Pele / personagens
+
+def skin(tone=(0.42, 0.25, 0.16), name='Pele', weathered=0.6):
+    m, n = new_material(f'{name}')
+    if n is None:
+        return m
+    co = n.coord('Object')
+    var = n.noise(co, scale=8, detail=4)
+    blot = n.noise(co, scale=35, detail=2)
+    base = n.mix(tone, tuple(c * 0.75 for c in tone), var)
+    base = n.mix(base, (tone[0] * 1.15, tone[1] * 0.85, tone[2] * 0.8), n.math('MULTIPLY', blot, 0.35))
+    pores = n.noise(co, scale=900, detail=1)
+    wrink = n.voronoi(co, scale=180, feature='DISTANCE_TO_EDGE')
+    h = n.math('ADD', n.math('MULTIPLY', pores, 0.6), n.math('MULTIPLY', wrink, 0.4 * weathered))
+    rough = n.ramp(n.noise(co, scale=20), [(0, (0.38, 0.38, 0.38)), (1, (0.6, 0.6, 0.6))])
+    n.principled(**{'Base Color': base, 'Roughness': rough, 'Subsurface Weight': 0.25,
+                    'Subsurface Radius': (1.0, 0.35, 0.2), 'Subsurface Scale': 0.012,
+                    'Normal': n.bump(h, 0.18, 0.002), 'Sheen Weight': 0.05})
+    return m
+
+
+def eye(name='Olho'):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    uv = n.coord('UV')
+    s = n.sep(uv)
+    # íris pela distância ao centro do UV do olho (helper do MakeHuman)
+    du = n.math('SUBTRACT', s[0], 0.5)
+    dv = n.math('SUBTRACT', s[1], 0.5)
+    d = n.math('SQRT', n.math('ADD', n.math('MULTIPLY', du, du), n.math('MULTIPLY', dv, dv)))
+    col = n.ramp(d, [(0.0, (0.01, 0.01, 0.01)), (0.05, (0.01, 0.01, 0.01)), (0.06, (0.18, 0.09, 0.03)),
+                     (0.13, (0.08, 0.04, 0.015)), (0.15, (0.85, 0.82, 0.78))], 'LINEAR')
+    n.principled(**{'Base Color': col, 'Roughness': 0.05, 'Coat Weight': 1.0, 'Coat Roughness': 0.02})
+    return m
+
+
+def plaid(colors=((0.32, 0.07, 0.05), (0.12, 0.05, 0.04), (0.72, 0.62, 0.5)), scale=14.0, name='Xadrez', dirt=0.5):
+    """Flanela xadrez desbotada (inspirada no figurino de referência)."""
+    m, n = new_material(name)
+    if n is None:
+        return m
+    uv = n.mapping(n.coord('UV'), (scale, scale, 1))
+    sx = n.wave(uv, 1, 'BANDS', 'X', 'SAW')
+    sy = n.wave(uv, 1, 'BANDS', 'Y', 'SAW')
+    bx = n.ramp(sx, [(0, (0, 0, 0)), (0.45, (0, 0, 0)), (0.46, (1, 1, 1))], 'CONSTANT')
+    by = n.ramp(sy, [(0, (0, 0, 0)), (0.45, (0, 0, 0)), (0.46, (1, 1, 1))], 'CONSTANT')
+    lx = n.ramp(sx, [(0, (0, 0, 0)), (0.2, (0, 0, 0)), (0.21, (1, 1, 1)), (0.24, (0, 0, 0))], 'CONSTANT')
+    ly = n.ramp(sy, [(0, (0, 0, 0)), (0.2, (0, 0, 0)), (0.21, (1, 1, 1)), (0.24, (0, 0, 0))], 'CONSTANT')
+    dark = n.math('ADD', n.math('MULTIPLY', bx, 0.5), n.math('MULTIPLY', by, 0.5))
+    col = n.mix(colors[0], colors[1], dark)
+    lines = n.math('MAXIMUM', lx, ly)
+    col = n.mix(col, colors[2], n.math('MULTIPLY', lines, 0.6))
+    # trama do tecido + desbotado + sujeira
+    co = n.coord('Object')
+    weave = n.wave(n.mapping(n.coord('UV'), (420, 420, 1)), 1, 'BANDS', 'X', 'SIN')
+    fade = n.noise(co, scale=3, detail=3)
+    col = n.mix(col, (0.55, 0.5, 0.42), n.math('MULTIPLY', fade, 0.35))
+    grime = n.ramp(n.noise(co, scale=6, detail=8), [(0.45, (0, 0, 0)), (0.75, (1, 1, 1))])
+    col = n.mix(col, (0.12, 0.1, 0.07), n.math('MULTIPLY', grime, dirt))
+    n.principled(**{'Base Color': col, 'Roughness': 0.9, 'Sheen Weight': 0.4, 'Sheen Roughness': 0.6,
+                    'Normal': n.bump(weave, 0.15, 0.001)})
+    return m
+
+
+def fabric(color=(0.15, 0.17, 0.19), name='Tecido', dirt=0.5, scale=300):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    weave = n.wave(n.mapping(n.coord('UV'), (scale, scale, 1)), 1, 'BANDS', 'X', 'SIN')
+    var = n.noise(co, scale=4, detail=4)
+    col = n.mix(color, tuple(c * 1.35 for c in color), var)
+    mud = n.ramp(n.noise(co, scale=5, detail=10), [(0.5, (0, 0, 0)), (0.72, (1, 1, 1))])
+    col = n.mix(col, (0.16, 0.12, 0.07), n.math('MULTIPLY', mud, dirt))
+    n.principled(**{'Base Color': col, 'Roughness': 0.92, 'Sheen Weight': 0.3, 'Normal': n.bump(weave, 0.2, 0.001)})
+    return m
+
+
+def leather(color=(0.23, 0.12, 0.05), name='Couro', wear=0.7):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    grain = n.voronoi(co, scale=220, feature='DISTANCE_TO_EDGE')
+    cracks = n.voronoi(co, scale=40, feature='DISTANCE_TO_EDGE')
+    edgewear = n.noise(co, scale=12, detail=6)
+    col = n.mix(color, tuple(min(1, c * 1.9 + 0.05) for c in color), n.math('MULTIPLY', edgewear, wear))
+    col = n.mix(col, tuple(c * 0.5 for c in color), n.ramp(cracks, [(0.0, (1, 1, 1)), (0.04, (0, 0, 0))]))
+    rough = n.ramp(edgewear, [(0, (0.35, 0.35, 0.35)), (1, (0.75, 0.75, 0.75))])
+    h = n.math('ADD', grain, n.math('MULTIPLY', cracks, 0.5))
+    n.principled(**{'Base Color': col, 'Roughness': rough, 'Normal': n.bump(h, 0.35, 0.002)})
+    return m
+
+
+def rubber(color=(0.03, 0.03, 0.03), name='Borracha', mud_height=0.35):
+    """Bota de borracha com lama acumulada de baixo para cima."""
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    z = n.sep(co)[2]
+    mudmask = n.math('LESS_THAN', n.math('ADD', z, n.math('MULTIPLY', n.noise(co, 8, 6), 0.12)), mud_height)
+    col = n.mix(color, (0.2, 0.15, 0.09), mudmask)
+    rough = n.mix((0.35, 0.35, 0.35), (0.85, 0.85, 0.85), mudmask)
+    n.principled(**{'Base Color': col, 'Roughness': rough, 'Normal': n.bump(n.noise(co, 60, 4), 0.25, 0.003)})
+    return m
+
+
+def metal(color=(0.35, 0.35, 0.36), name='Metal', rust=0.4, paint=None):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    r = n.ramp(n.noise(co, scale=6, detail=10, rough=0.7), [(0.45, (0, 0, 0)), (0.62, (1, 1, 1))])
+    rmask = n.math('MULTIPLY', r, rust)
+    base = paint or color
+    rustcol = n.mix((0.35, 0.12, 0.04), (0.18, 0.07, 0.03), n.noise(co, 40, 3))
+    col = n.mix(base, rustcol, rmask)
+    metallic = 0.0 if paint else 0.9
+    n.principled(**{'Base Color': col, 'Metallic': n.math('MULTIPLY', n.math('SUBTRACT', 1, rmask), metallic),
+                    'Roughness': n.mix((0.35, 0.35, 0.35), (0.9, 0.9, 0.9), rmask),
+                    'Normal': n.bump(n.noise(co, 50, 6), n.math('MULTIPLY', rmask, 0.6), 0.004)})
+    return m
+
+
+def canvas(color=(0.25, 0.26, 0.17), name='Lona', dirt=0.6):
+    return fabric(color, name, dirt, 180)
+
+
+# ---------------------------------------------------------------------------
+# Ambiente
+
+def plaster(color=(0.78, 0.66, 0.48), name='Reboco', waterline=0.0, algae_height=0.4, peel=0.5):
+    """Reboco pintado descascando, com marca d'água da cheia e lodo na base.
+    waterline: altura do mundo (z) onde a água fica."""
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    world = n.add('ShaderNodeNewGeometry').outputs['Position']
+    z = n.sep(world)[2]
+    big = n.noise(co, scale=1.2, detail=8, rough=0.6)
+    peelmask = n.ramp(n.noise(co, scale=2.2, detail=12, rough=0.65), [(0.6 - peel * 0.15, (0, 0, 0)), (0.62 - peel * 0.15, (1, 1, 1))], 'LINEAR')
+    paint = n.mix(color, tuple(c * 0.7 for c in color), big)
+    concrete = n.mix((0.42, 0.4, 0.36), (0.3, 0.29, 0.26), n.noise(co, 14, 6))
+    col = n.mix(paint, concrete, peelmask)
+    # escorridos verticais de umidade
+    streak_v = n.mapping(world, (6.0, 6.0, 0.25))
+    streaks = n.ramp(n.noise(streak_v, scale=3, detail=4), [(0.55, (0, 0, 0)), (0.8, (1, 1, 1))])
+    col = n.mix(col, (0.18, 0.18, 0.12), n.math('MULTIPLY', streaks, 0.55))
+    # marca da cheia (faixa escura até ~1 m acima da água) e lodo esverdeado abaixo
+    edge = n.math('ADD', waterline + 1.0, n.math('MULTIPLY', n.noise(world, 3, 4), 0.25))
+    stain = n.math('LESS_THAN', z, edge)
+    col = n.mix(col, n.mix(col, (0.22, 0.2, 0.13), 0.65), stain)
+    algae = n.math('LESS_THAN', z, waterline + algae_height)
+    col = n.mix(col, (0.1, 0.14, 0.06), n.math('MULTIPLY', algae, 0.85))
+    h = n.math('ADD', n.math('MULTIPLY', peelmask, -0.6), n.math('MULTIPLY', n.noise(co, 40, 8), 0.4))
+    rough = n.mix((0.85, 0.85, 0.85), (0.5, 0.5, 0.5), algae)
+    n.principled(**{'Base Color': col, 'Roughness': rough, 'Normal': n.bump(h, 0.45, 0.01)})
+    return m
+
+
+def concrete(name='Concreto', tint=(0.48, 0.46, 0.42), moss=0.4):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    world = n.add('ShaderNodeNewGeometry').outputs['Position']
+    normal = n.add('ShaderNodeNewGeometry').outputs['Normal']
+    col = n.mix(tint, tuple(c * 0.6 for c in tint), n.noise(co, 3, 8))
+    col = n.mix(col, (0.15, 0.14, 0.12), n.ramp(n.noise(co, 25, 10), [(0.62, (0, 0, 0)), (0.75, (1, 1, 1))]))
+    # musgo nas superfícies voltadas para cima
+    up = n.sep(normal)[2]
+    mossmask = n.math('MULTIPLY', n.ramp(n.noise(world, 1.5, 8), [(0.4, (0, 0, 0)), (0.6, (1, 1, 1))]), n.math('GREATER_THAN', up, 0.6))
+    col = n.mix(col, n.mix((0.13, 0.18, 0.06), (0.22, 0.26, 0.1), n.noise(co, 30, 4)), n.math('MULTIPLY', mossmask, moss))
+    cracks = n.voronoi(co, 3, 'DISTANCE_TO_EDGE')
+    crack = n.ramp(cracks, [(0, (0, 0, 0)), (0.015, (1, 1, 1))])
+    col = n.mix((0.05, 0.05, 0.04), col, crack)
+    n.principled(**{'Base Color': col, 'Roughness': 0.88,
+                    'Normal': n.bump(n.math('ADD', n.noise(co, 60, 6), n.math('MULTIPLY', crack, 0.5)), 0.4, 0.01)})
+    return m
+
+
+def clay_tile(name='Telha'):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    col = n.mix((0.45, 0.17, 0.08), (0.28, 0.1, 0.05), n.noise(co, 2, 6))
+    col = n.mix(col, (0.12, 0.13, 0.08), n.ramp(n.noise(co, 1.5, 10), [(0.55, (0, 0, 0)), (0.7, (0.8, 0.8, 0.8))]))
+    n.principled(**{'Base Color': col, 'Roughness': 0.75, 'Normal': n.bump(n.noise(co, 80, 4), 0.2, 0.003)})
+    return m
+
+
+def wood(name='Madeira', color=(0.3, 0.2, 0.12), weathered=0.7):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    grain = n.wave(n.mapping(co, (1, 1, 14)), 3, 'BANDS', 'Z', 'SIN', distortion=6, detail=4)
+    col = n.mix(color, tuple(c * 0.55 for c in color), grain)
+    col = n.mix(col, (0.38, 0.37, 0.33), n.math('MULTIPLY', n.noise(co, 2, 6), weathered))
+    n.principled(**{'Base Color': col, 'Roughness': 0.85, 'Normal': n.bump(grain, 0.3, 0.004)})
+    return m
+
+
+def plastic(color=(0.08, 0.25, 0.55), name='Plastico', dirt=0.4):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    col = n.mix(color, (0.15, 0.15, 0.1), n.math('MULTIPLY', n.ramp(n.noise(co, 4, 8), [(0.5, (0, 0, 0)), (0.75, (1, 1, 1))]), dirt))
+    n.principled(**{'Base Color': col, 'Roughness': 0.45, 'Specular IOR Level': 0.4})
+    return m
+
+
+def glass_dirty(name='VidroSujo'):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    n.principled(**{'Base Color': (0.1, 0.12, 0.1), 'Roughness': n.ramp(n.noise(co, 8, 6), [(0.3, (0.05, 0.05, 0.05)), (0.7, (0.6, 0.6, 0.6))]),
+                    'Metallic': 0.0, 'Specular IOR Level': 0.8})
+    return m
+
+
+def floodwater(name='AguaCheia'):
+    """Água turva espelhada: reflexo forte, absorção verde-oliva em volume."""
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    ripples = n.math('ADD', n.noise(n.mapping(co, (1, 1, 1)), 1.2, 3), n.math('MULTIPLY', n.noise(co, 9, 2), 0.25))
+    p = n.principled(**{'Base Color': (0.02, 0.03, 0.015), 'Roughness': 0.03, 'Transmission Weight': 0.0,
+                        'Specular IOR Level': 0.5, 'IOR': 1.33, 'Normal': n.bump(ripples, 0.08, 0.02)})
+    return m
+
+
+def leaves(name='Folhas', color=(0.08, 0.16, 0.04)):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    col = n.mix(color, (color[0] * 1.8, color[1] * 1.5, color[2]), n.noise(co, 6, 4))
+    col = n.mix(col, (0.25, 0.22, 0.08), n.math('MULTIPLY', n.noise(co, 2, 3), 0.3))
+    n.principled(**{'Base Color': col, 'Roughness': 0.6, 'Subsurface Weight': 0.0,
+                    'Transmission Weight': 0.15, 'Sheen Weight': 0.1})
+    return m
+
+
+def fungus(name='Lodo', glow=0.6):
+    """O fungo: massa úmida verde-oliva com corpos alaranjados."""
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    cells = n.voronoi(co, 18, 'F1')
+    col = n.mix((0.2, 0.22, 0.1), (0.62, 0.36, 0.12), n.ramp(n.noise(co, 4, 6), [(0.5, (0, 0, 0)), (0.65, (1, 1, 1))]))
+    col = n.mix(col, (0.08, 0.08, 0.04), n.ramp(cells, [(0.0, (0, 0, 0)), (0.3, (1, 1, 1))]))
+    n.principled(**{'Base Color': col, 'Roughness': 0.25, 'Subsurface Weight': 0.4, 'Subsurface Radius': (0.8, 0.5, 0.2),
+                    'Subsurface Scale': 0.02, 'Coat Weight': 0.6, 'Emission Color': (0.9, 0.4, 0.1),
+                    'Emission Strength': n.math('MULTIPLY', n.ramp(cells, [(0, (1, 1, 1)), (0.12, (0, 0, 0))]), glow * 0.4),
+                    'Normal': n.bump(cells, 0.6, 0.01)})
+    return m
+
+
+def orelhao_shell(name='OrelhaoCasca', color=(0.75, 0.25, 0.04)):
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    col = n.mix(color, (0.55, 0.32, 0.18), n.math('MULTIPLY', n.noise(co, 3, 6), 0.5))
+    col = n.mix(col, (0.12, 0.1, 0.08), n.ramp(n.noise(co, 12, 10), [(0.62, (0, 0, 0)), (0.75, (0.8, 0.8, 0.8))]))
+    n.principled(**{'Base Color': col, 'Roughness': 0.4, 'Coat Weight': 0.3, 'Normal': n.bump(n.noise(co, 30, 4), 0.1, 0.002)})
+    return m
+
+
+LIB = {
+    'skin': skin, 'eye': eye, 'plaid': plaid, 'fabric': fabric, 'leather': leather, 'rubber': rubber,
+    'metal': metal, 'canvas': canvas, 'plaster': plaster, 'concrete': concrete, 'clay_tile': clay_tile,
+    'wood': wood, 'plastic': plastic, 'glass_dirty': glass_dirty, 'floodwater': floodwater,
+    'leaves': leaves, 'fungus': fungus, 'orelhao_shell': orelhao_shell,
+}

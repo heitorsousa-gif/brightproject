@@ -3,6 +3,30 @@
   "setting": "Teresina, capital of Piauí in Northeast Brazil, fifteen years after a catastrophic flood: the Parnaíba and Poti rivers merged and drowned the city, water reaches the second floor of every building, rooftops (lajes) became the ground, streets became canals. A thermophilic fungus called Lodo grows on damp walls in slimy olive and orange clusters. Brazilian urban details: blue polyethylene water tanks on rooftops, tangled electric wires on leaning concrete poles, faded pastel colonial houses with clay tile roofs, white plastic chairs, hammocks, mango trees and carnaúba palms rising from the water.",
   "images": [
     {
+      "id": "hero_01_mirante_centro",
+      "aspect": "16:9",
+      "ref": "ref_seattle_rooftop",
+      "prompt": "High aerial overlook from the rooftop of a tall abandoned apartment tower in downtown Teresina, a lone young woman crouched at the parapet in the lower left looking out. Below, the drowned city: dozens of pastel 4 to 12 story residential blocks with grass, shrubs and young mango trees growing on every flat rooftop, collapsed buildings forming islands, streets turned into turquoise-green canals, the brown Parnaíba river on the left and the Poti river on the right merging in the distance, the slender white pylon of the Ponte Estaiada on the horizon, cumulus clouds, bright hazy sun behind the skyline, birds."
+    },
+    {
+      "id": "hero_02_parque_alagado",
+      "aspect": "16:9",
+      "ref": "ref_swamp_forest",
+      "prompt": "Two survivors wading waist-deep through a flooded tropical park in Teresina (the old Parque Encontro dos Rios), an older man in a leather cowboy hat with a backpack holding a shotgun in the foreground right, a teenage girl ahead in the middle, tall mango trees, babaçu and carnaúba palms with mossy trunks rising from still black water covered in duckweed and water hyacinth, broken tree stumps, dense lush green canopy, shafts of sunlight piercing the humid haze, quiet tense atmosphere."
+    },
+    {
+      "id": "hero_03_frei_serafim",
+      "aspect": "16:9",
+      "ref": "ref_overgrown_skybridge",
+      "prompt": "Low eye-level view down the canyon of Avenida Frei Serafim in Teresina, flooded and overgrown: on both sides concrete commercial buildings covered in cascading vines, a collapsed rusted pedestrian footbridge (passarela) spanning the avenue draped with hanging creepers, imperial palms of the old central median rising from the water, white abandoned cars half sunk at the edge, a dark reflective canal in the foreground full of water hyacinth with lilac flowers, a lone survivor walking on a rubble ledge, overcast soft light."
+    },
+    {
+      "id": "hero_04_interior_sobrado",
+      "aspect": "16:9",
+      "ref": "ref_interior_light",
+      "prompt": "Interior of the second floor of an old colonial sobrado in Teresina's Centro, the floor below fully flooded and the stairwell disappearing into dark water, warm golden afternoon sunlight pouring through tall wooden louvered windows, dust and spores floating in the light beams, a faded hammock still hanging, a small saint altar with burnt candles on the wall, peeling blue paint, scattered debris and papers, plants growing through the windows, a silhouetted man in a leather hat standing in the doorway."
+    },
+    {
       "id": "env_01_refugio",
       "aspect": "16:9",
       "prompt": "A survivor camp on a flat concrete rooftop in downtown Teresina at dusk: blue tarp tent, red hammock between wooden poles, fire burning inside a rusty barrel, makeshift workbench, an orange Brazilian 'orelhão' payphone dragged onto the roof. Flooded streets below, the twin towers of the Cathedral of Nossa Senhora das Dores visible through the rain mist, one candle glowing in a bell tower window."
@@ -76,7 +100,34 @@
       "id": "inf_04_cabeca_de_cuia",
       "aspect": "16:9",
       "prompt": "Boss creature concept: the Cabeça de Cuia, a giant mutated infected inspired by the Piauí legend, a towering emaciated figure rising from the river with a monstrously enlarged round head made of layered fungal growth like a cracked gourd, glowing orange spores drifting, candles and cult offerings floating around, Encontro dos Rios at night, epic horror scale, painterly."
+    },
+    {
+      "id": "env_07_poti_velho_olaria",
+      "aspect": "16:9",
+      "prompt": "The flooded pottery quarter of Poti Velho in Teresina: half submerged brick kilns (olarias) shaped like domes, stacks of handmade clay pots and ceramic sculptures floating or piled on rooftops, wooden canoes tied to poles, fishermen's stilt shacks, carnaúba palms, a misty dawn over the river confluence."
+    },
+    {
+      "id": "env_08_karnak",
+      "aspect": "16:9",
+      "prompt": "The Palácio de Karnak, Piauí's neoclassical white government palace, turned into a fortified military outpost of the Comando de Reconstrução: sandbag walls, floodlights, barbed wire on the columns, rusted military boats moored at the flooded gardens, a water purification tower, soldiers with gas masks on the balcony, heavy rain at dusk."
+    },
+    {
+      "id": "env_09_mercado_barqueiros",
+      "aspect": "16:9",
+      "prompt": "A floating trading market of the Barqueiros under the Ponte Estaiada: rafts made of oil drums and doors lashed together, canoes loaded with fish, cachaça bottles and salvaged goods, colorful tarps, string lights powered by a car battery, a bell hanging from a cable, people bartering, the bridge deck towering above, warm evening light."
+    },
+    {
+      "id": "env_10_noite_matracas",
+      "aspect": "16:9",
+      "prompt": "Night on the flooded rooftops of Teresina during heavy rain, lightning illuminating silhouettes of infected creatures with fungal heads standing still on a distant roof, a survivor hiding behind a blue water tank with a flashlight turned off, wet reflections, orange glowing fungus spores drifting near the water, tense horror atmosphere."
     }
   ],
-  "character_style": "Realistic AAA game character concept, photoreal skin, fabric and leather detail, worn and dirty clothing with sweat stains, mud and frayed seams, grounded believable costume design, soft cinematic lighting, neutral dark background, full body unless stated, no text, no watermark."
+  "character_style": "Realistic AAA game character concept, photoreal skin, fabric and leather detail, worn and dirty clothing with sweat stains, mud and frayed seams, grounded believable costume design, soft cinematic lighting, neutral dark background, full body unless stated, no text, no watermark.",
+  "reference_notes": {
+    "ref_seattle_rooftop": "Concept de TLOU II (Seattle, vista aérea com Ellie no telhado): escala, telhados verdes, cidade-ilha.",
+    "ref_swamp_forest": "Concept de TLOU II (floresta alagada, dois personagens com água na cintura, raios de luz).",
+    "ref_overgrown_skybridge": "Concept de TLOU II (cânion urbano com passarela tomada por trepadeiras, carros brancos, lago com vitórias-régias).",
+    "ref_interior_light": "Concept de TLOU II (interior escuro com luz quente pelas janelas, poeira no ar, silhueta).",
+    "ref_joel_costume": "Figurino do Joel (camisa xadrez desbotada, alças de mochila de couro com argolas)."
+  }
 }
