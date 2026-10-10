@@ -14,7 +14,8 @@ def _link(ob, like):
         c.objects.link(ob)
 
 
-def garment(human, name, keep, offset, thickness, mat, subdiv=1, wrinkle=0.004, wrinkle_size=0.06, smooth_iter=2):
+def garment(human, name, keep, offset, thickness, mat, subdiv=1, wrinkle=0.004, wrinkle_size=0.06, smooth_iter=2,
+            hem=None, relax=0):
     """Recorta faces do corpo que satisfazem keep(center) e infla como tecido."""
     body = human['body']
     ob = body.copy()
@@ -33,10 +34,27 @@ def garment(human, name, keep, offset, thickness, mat, subdiv=1, wrinkle=0.004, 
     boundary = [v for v in bm.verts if v.is_boundary]
     for _ in range(smooth_iter):
         bmesh.ops.smooth_vert(bm, verts=boundary, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    if hem:
+        # estende a barra para baixo (camisa por fora da calça)
+        zmax, drop, flare = hem
+        edges = [e for e in bm.edges if e.is_boundary and all(v.co.z < zmax for v in e.verts)]
+        ext = bmesh.ops.extrude_edge_only(bm, edges=edges)
+        new_verts = [g for g in ext['geom'] if isinstance(g, bmesh.types.BMVert)]
+        for v in new_verts:
+            out = Vector((v.co.x, v.co.y - 0.02, 0))
+            if out.length > 1e-6:
+                out.normalize()
+            v.co.z -= drop
+            v.co += out * flare
+        bm.normal_update()
     bm.to_mesh(ob.data)
     bm.free()
     ob.data.materials.clear()
     ob.data.materials.append(mat)
+    if relax:
+        sm = ob.modifiers.new('Relaxar', 'SMOOTH')
+        sm.factor = 1.0
+        sm.iterations = relax
     sol = ob.modifiers.new('Espessura', 'SOLIDIFY')
     sol.thickness = thickness
     sol.offset = 1.0
@@ -57,15 +75,24 @@ def garment(human, name, keep, offset, thickness, mat, subdiv=1, wrinkle=0.004, 
 
 
 def _bind_to_bone(ob, rig, bone):
+    """Acessório rígido: 100% de peso num osso, segue a pose pelo modificador Armature."""
     ob.parent = rig
     vg = ob.vertex_groups.new(name=bone)
     vg.add(list(range(len(ob.data.vertices))), 1.0, 'REPLACE')
     mod = ob.modifiers.new('Armature', 'ARMATURE')
     mod.object = rig
-    # armature primeiro na pilha
-    while ob.modifiers.find('Armature') > 0:
-        bpy.ops.object.modifier_move_up({'object': ob}, modifier='Armature') if False else None
-        break
+    return ob
+
+
+def parent_to_bone(ob, rig, bone):
+    """Parenta um objeto (ex.: curva) a um osso mantendo a posição no mundo."""
+    bpy.context.view_layer.update()
+    mw = ob.matrix_world.copy()
+    ob.parent = rig
+    ob.parent_type = 'BONE'
+    ob.parent_bone = bone
+    bpy.context.view_layer.update()
+    ob.matrix_world = mw
     return ob
 
 
@@ -157,7 +184,7 @@ def chapeu_de_couro(human, mat, stud_mat, coll):
     return parts
 
 
-def mochila(human, canvas_mat, leather_mat, metal_mat, coll):
+def mochila(human, canvas_mat, leather_mat, metal_mat, coll, rope=True):
     v = human['verts']
     reg = _regions(human)
     chest = reg['chest']
@@ -194,7 +221,7 @@ def mochila(human, canvas_mat, leather_mat, metal_mat, coll):
     for s in (-1, 1):
         box(f'MochilaLateral{s}', (0.06, 0.1, 0.2), (s * 0.19, cy, cz - 0.06), canvas_mat, 0.02)
     # rolo de corda no topo
-    for i in range(5):
+    for i in range(5 if rope else 0):
         bm = bmesh.new()
         bmesh.ops.create_cone(bm, cap_ends=False, segments=24, radius1=0.055 - i * 0.002, radius2=0.055 - i * 0.002, depth=0.016)
         bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Y'))
@@ -246,10 +273,7 @@ def mochila(human, canvas_mat, leather_mat, metal_mat, coll):
         if p.type == 'MESH':
             _bind_to_bone(p, human['rig'], 'spine03')
         else:
-            p.parent = human['rig']
-            p.parent_type = 'BONE'
-            p.parent_bone = 'spine03'
-            p.matrix_parent_inverse = (human['rig'].matrix_world @ Matrix.Translation(human['rig'].pose.bones['spine03'].tail)).inverted()
+            parent_to_bone(p, human['rig'], 'spine03')
     return parts
 
 
@@ -287,26 +311,34 @@ def rolled_cuff(human, side, mat, coll, radius_extra=0.012):
 
 
 def collar(human, mat, coll):
+    """Gola de camisa: pé subindo e aba dobrada para fora, aberta na frente."""
     reg = _regions(human)
     v = human['verts']
     nz = reg['neck']
-    ring = v[(v[:, 2] > nz - 0.01) & (v[:, 2] < nz + 0.01)]
+    ring = v[(v[:, 2] > nz - 0.012) & (v[:, 2] < nz + 0.012)]
     cx, cy = float(ring[:, 0].mean()), float(ring[:, 1].mean())
-    rad = float(np.mean(np.hypot(ring[:, 0] - cx, ring[:, 1] - cy))) + 0.012
+    rx = float(np.abs(ring[:, 0] - cx).max()) + 0.014
+    ry = float(np.abs(ring[:, 1] - cy).max()) + 0.014
+    prof = [(0.0, -0.012), (0.004, 0.022), (0.012, 0.03), (0.034, 0.004), (0.046, -0.022)]  # (expansão, altura)
     bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new('UVMap')
     rows = []
-    segs = 32
+    segs = 40
+    gap = 0.42
     for i in range(segs + 1):
-        a = -math.pi / 2 + 0.35 + (2 * math.pi - 0.7) * i / segs  # aberto na frente
-        rows.append([
-            bm.verts.new((cx + math.cos(a) * rad, cy + math.sin(a) * rad, nz - 0.015)),
-            bm.verts.new((cx + math.cos(a) * (rad + 0.035), cy + math.sin(a) * (rad + 0.035), nz + 0.025)),
-        ])
+        a = -math.pi / 2 + gap + (2 * math.pi - 2 * gap) * i / segs
+        row = []
+        for (e, h) in prof:
+            row.append(bm.verts.new((cx + math.cos(a) * (rx + e), cy + math.sin(a) * (ry + e), nz + h)))
+        rows.append(row)
     for i in range(segs):
-        a, b = rows[i], rows[i + 1]
-        bm.faces.new((a[0], b[0], b[1], a[1]))
+        for k in range(len(prof) - 1):
+            f = bm.faces.new((rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]))
+            for loop, (ii, kk) in zip(f.loops, ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))):
+                loop[uvl].uv = (ii / segs * 1.2, kk / len(prof) * 0.15)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     ob = _mesh_object('Gola', bm, mat, coll)
-    ob.modifiers.new('Espessura', 'SOLIDIFY').thickness = 0.004
+    ob.modifiers.new('Espessura', 'SOLIDIFY').thickness = 0.003
     s = ob.modifiers.new('Subdiv', 'SUBSURF')
     s.levels = s.render_levels = 2
     _bind_to_bone(ob, human['rig'], 'neck01')
@@ -356,3 +388,234 @@ def cano(mat_metal, mat_tape, coll, length=0.78):
     for p in parts:
         p.parent = root
     return root
+
+
+# ---------------------------------------------------------------------------
+# Peças do Tião aprovado (ficha docs/concept/approved/char_tiao.webp)
+
+def cap_base_z(human):
+    """Linha da base do boné: acima das sobrancelhas na frente, mais baixa na nuca."""
+    j = human['joints']
+    eye_z = float(j['eye.L____head'][2])
+    eye_y = float(j['eye.L____head'][1])
+
+    def base(y):
+        return eye_z + 0.048 - max(0.0, y - eye_y) * 0.32
+    return base
+
+
+def bone_cap(human, cloth_mat, text_mat, coll, text=('Piauí', 'sem Fome')):
+    """Boné de algodão desbotado. A copa é recortada da própria cabeça
+    (encaixa perfeitamente), com painel frontal estruturado, aba curva e estampa."""
+    j = human['joints']
+    eye_y = float(j['eye.L____head'][1])
+    base = cap_base_z(human)
+    v = human['verts']
+    top = float(v[:, 2].max())
+    hc = v[v[:, 2] > top - 0.12].mean(axis=0)
+
+    def keep(c):
+        return c.z > base(c.y) and (Vector((c.x, c.y)) - Vector((hc[0], hc[1]))).length < 0.14
+
+    crown = garment(human, 'BoneCopa', keep, offset=0.011, thickness=0.003, mat=cloth_mat, subdiv=2,
+                    wrinkle=0.0008, wrinkle_size=0.04, smooth_iter=3, relax=2)
+    # painel da frente estruturado: empurra para a frente e para cima
+    for vert in crown.data.vertices:
+        co = vert.co
+        if co.y < hc[1] - 0.02:
+            k = min(1.0, (hc[1] - 0.02 - co.y) / 0.08) * max(0.0, 1 - abs(co.x) / 0.09)
+            co.y -= 0.006 * k
+            co.z += 0.008 * k
+    crown.data.update()
+    # base da copa (para a aba e a estampa)
+    cv = np.array([vv.co[:] for vv in crown.data.vertices])
+    front = cv[np.abs(cv[:, 0]) < 0.012]
+    front_y = float(front[:, 1].min())
+    base_front = base(front_y)
+    parts = [crown]
+
+    # botão no topo
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.008)
+    bmesh.ops.scale(bm, vec=(1, 1, 0.5), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=(float(hc[0]), float(cv[np.argmax(cv[:, 2]), 1]), float(cv[:, 2].max()) + 0.003), verts=bm.verts)
+    parts.append(_mesh_object('BoneBotao', bm, cloth_mat, coll))
+
+    # aba: leque curvo que nasce na base frontal da copa
+    ring = cv[np.abs(cv[:, 2] - base_front) < 0.012]
+    half_w = float(np.abs(ring[ring[:, 1] < front_y + 0.05][:, 0]).max()) if len(ring) else 0.08
+    bm = bmesh.new()
+    rows = []
+    n_a, n_r = 28, 6
+    cy = front_y + half_w * 0.95
+    for i in range(n_a + 1):
+        a = math.radians(-58 + 116 * i / n_a)
+        row = []
+        for k in range(n_r + 1):
+            t = k / n_r
+            r0 = half_w * 0.97
+            reach = 0.068 * t * (1 - 0.45 * abs(math.sin(a)) ** 1.5)
+            x = float(hc[0]) + math.sin(a) * (r0 + reach * 0.5)
+            y = cy - math.cos(a) * (r0 + reach)
+            z = base_front + 0.002 - 0.012 * t - 0.03 * (math.sin(a) ** 2) * (0.4 + t)
+            row.append(bm.verts.new((x, y, z)))
+        rows.append(row)
+    for i in range(n_a):
+        for k in range(n_r):
+            bm.faces.new((rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]))
+    visor = _mesh_object('BoneAba', bm, cloth_mat, coll)
+    sol = visor.modifiers.new('Espessura', 'SOLIDIFY')
+    sol.thickness = 0.005
+    b2 = visor.modifiers.new('Bevel', 'BEVEL')
+    b2.width = 0.0015
+    b2.segments = 2
+    s = visor.modifiers.new('Subdiv', 'SUBSURF')
+    s.levels = s.render_levels = 1
+    parts.append(visor)
+
+    # estampa "Piauí sem Fome" pequena, no painel frontal
+    for li, line in enumerate(text):
+        zz = base_front + 0.046 - li * 0.014
+        near = cv[(np.abs(cv[:, 0]) < 0.01) & (np.abs(cv[:, 2] - zz) < 0.006)]
+        sy = float(near[:, 1].min()) if len(near) else front_y
+        cu = bpy.data.curves.new(f'BoneTexto{li}', 'FONT')
+        cu.body = line
+        cu.size = 0.0125 if li == 0 else 0.0105
+        cu.align_x = 'CENTER'
+        cu.extrude = 0.0003
+        ob = bpy.data.objects.new(f'BoneTexto{li}', cu)
+        coll.objects.link(ob)
+        cu.materials.append(text_mat)
+        ob.location = (float(hc[0]), sy - 0.0045, zz)
+        ob.rotation_euler = (math.radians(90 - 14), 0, 0)
+        parts.append(ob)
+    for p in parts[1:]:
+        if p.type == 'MESH':
+            _bind_to_bone(p, human['rig'], 'head')
+        else:
+            parent_to_bone(p, human['rig'], 'head')
+    return parts
+
+
+def body_band(human, name, joint_a, joint_b, t, extra, depth, mat, coll, bone):
+    """Faixa em volta de um membro (relógio, punho, tornozeleira)."""
+    j = human['joints']
+    a, b = Vector(j[joint_a]), Vector(j[joint_b])
+    axis = (b - a).normalized()
+    pos = a + (b - a) * t
+    v = human['verts']
+    d = np.linalg.norm(v - np.array(pos), axis=1)
+    near = v[d < 0.045]
+    rad = float(np.percentile(np.linalg.norm(near - np.array(pos), axis=1), 35)) if len(near) else 0.03
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=False, segments=24, radius1=rad + extra, radius2=rad + extra, depth=depth)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Vector((0, 0, 1)).rotation_difference(axis).to_matrix())
+    bmesh.ops.translate(bm, verts=bm.verts, vec=pos)
+    ob = _mesh_object(name, bm, mat, coll)
+    ob.modifiers.new('Espessura', 'SOLIDIFY').thickness = 0.004
+    s = ob.modifiers.new('Subdiv', 'SUBSURF')
+    s.levels = s.render_levels = 1
+    _bind_to_bone(ob, human['rig'], bone)
+    return ob, pos, axis, rad
+
+
+def wrist_watch(human, strap_mat, case_mat, glass_mat, coll, side='L'):
+    band, pos, axis, rad = body_band(human, 'RelogioPulseira', f'lowerarm02.{side}____head', f'wrist.{side}____head',
+                                     0.82, 0.006, 0.02, strap_mat, coll, f'lowerarm02.{side}')
+    # mostrador voltado para fora (para cima no A-pose)
+    out = Vector((0, 0, 1)) - axis * axis.z
+    out.normalize()
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=20, radius1=0.013, radius2=0.013, depth=0.007)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Vector((0, 0, 1)).rotation_difference(out).to_matrix())
+    bmesh.ops.translate(bm, verts=bm.verts, vec=pos + out * (rad + 0.008))
+    case = _mesh_object('RelogioCaixa', bm, case_mat, coll)
+    _bind_to_bone(case, human['rig'], f'lowerarm02.{side}')
+    return [band, case]
+
+
+def holster(human, leather_mat, gun_mat, coll):
+    """Coldre de couro com o revólver, no lado direito (-X), altura da cintura."""
+    reg = _regions(human)
+    v = human['verts']
+    z = reg['waist'] + 0.03
+    sel = v[(np.abs(v[:, 2] - z) < 0.02) & (v[:, 0] < -0.08) & (v[:, 0] > -0.2)]
+    x = float(sel[:, 0].min()) - 0.012
+    y = float(sel[:, 1].mean()) - 0.03
+    parts = []
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(0.045, 0.06, 0.17), verts=bm.verts)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-12), 3, 'Y'))
+    bmesh.ops.translate(bm, vec=(x - 0.01, y, z - 0.07), verts=bm.verts)
+    h = _mesh_object('Coldre', bm, leather_mat, coll)
+    b = h.modifiers.new('Bevel', 'BEVEL')
+    b.width = 0.01
+    b.segments = 3
+    parts.append(h)
+    # cabo do revólver saindo do coldre
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(0.028, 0.035, 0.08), verts=bm.verts)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(25), 3, 'X'))
+    bmesh.ops.translate(bm, vec=(x - 0.012, y - 0.015, z + 0.035), verts=bm.verts)
+    g = _mesh_object('RevolverCabo', bm, gun_mat, coll)
+    b = g.modifiers.new('Bevel', 'BEVEL')
+    b.width = 0.008
+    b.segments = 3
+    parts.append(g)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.02, radius2=0.02, depth=0.04)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Y'))
+    bmesh.ops.translate(bm, vec=(x - 0.012, y, z + 0.005), verts=bm.verts)
+    parts.append(_mesh_object('RevolverTambor', bm, gun_mat, coll))
+    for p in parts:
+        _bind_to_bone(p, human['rig'], 'spine05')
+    return parts
+
+
+def cargo_pockets(human, mat, coll):
+    j = human['joints']
+    parts = []
+    v = human['verts']
+    for side, sgn in (('L', 1), ('R', -1)):
+        hip = Vector(j[f'upperleg02.{side}____head'])
+        knee = Vector(j[f'lowerleg01.{side}____head'])
+        p = hip.lerp(knee, 0.55)
+        sel = v[(np.abs(v[:, 2] - p.z) < 0.03) & (np.sign(v[:, 0]) == sgn)]
+        outer = float(np.abs(sel[:, 0]).max()) if len(sel) else abs(p.x) + 0.08
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(0.03, 0.15, 0.17), verts=bm.verts)
+        bmesh.ops.translate(bm, vec=(sgn * (outer + 0.006), p.y + 0.005, p.z), verts=bm.verts)
+        ob = _mesh_object(f'BolsoCargo{side}', bm, mat, coll)
+        b = ob.modifiers.new('Bevel', 'BEVEL')
+        b.width = 0.012
+        b.segments = 3
+        _bind_to_bone(ob, human['rig'], f'upperleg02.{side}')
+        parts.append(ob)
+        # aba do bolso
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(0.034, 0.155, 0.045), verts=bm.verts)
+        bmesh.ops.translate(bm, vec=(sgn * (outer + 0.008), p.y + 0.005, p.z + 0.07), verts=bm.verts)
+        ob = _mesh_object(f'BolsoAba{side}', bm, mat, coll)
+        b = ob.modifiers.new('Bevel', 'BEVEL')
+        b.width = 0.01
+        _bind_to_bone(ob, human['rig'], f'upperleg02.{side}')
+        parts.append(ob)
+    return parts
+
+
+def cajado(wood_mat, coll, base, top):
+    """Cajado de madeira de base (chão) até top (acima da mão)."""
+    base, top = Vector(base), Vector(top)
+    axis = top - base
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=0.021, radius2=0.02, depth=axis.length)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Vector((0, 0, 1)).rotation_difference(axis.normalized()).to_matrix())
+    bmesh.ops.translate(bm, verts=bm.verts, vec=(base + top) / 2)
+    ob = _mesh_object('Cajado', bm, wood_mat, coll)
+    s = ob.modifiers.new('Subdiv', 'SUBSURF')
+    s.levels = s.render_levels = 1
+    return ob

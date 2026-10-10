@@ -34,6 +34,8 @@ class N:
         if hasattr(value, 'bl_idname') or isinstance(value, bpy.types.NodeSocket):
             self.link(value, s)
         else:
+            if isinstance(value, (tuple, list)) and hasattr(s.default_value, '__len__') and len(value) == 3 and len(s.default_value) == 4:
+                value = (*value, 1.0)
             s.default_value = value
 
     def link(self, out, inp):
@@ -120,11 +122,11 @@ def new_material(name):
     return m, N(m)
 
 
-def get(name, **kw):
-    key = (name, tuple(sorted(kw.items())))
+def get(kind, **kw):
+    key = (kind, tuple(sorted(kw.items())))
     if key in _cache and _cache[key].name in bpy.data.materials:
         return _cache[key]
-    fn = LIB[name]
+    fn = LIB[kind]
     mat = fn(**kw)
     _cache[key] = mat
     return mat
@@ -143,27 +145,26 @@ def skin(tone=(0.42, 0.25, 0.16), name='Pele', weathered=0.6):
     base = n.mix(tone, tuple(c * 0.75 for c in tone), var)
     base = n.mix(base, (tone[0] * 1.15, tone[1] * 0.85, tone[2] * 0.8), n.math('MULTIPLY', blot, 0.35))
     pores = n.noise(co, scale=900, detail=1)
-    wrink = n.voronoi(co, scale=180, feature='DISTANCE_TO_EDGE')
-    h = n.math('ADD', n.math('MULTIPLY', pores, 0.6), n.math('MULTIPLY', wrink, 0.4 * weathered))
+    wrink = n.voronoi(co, scale=120, feature='DISTANCE_TO_EDGE')
+    lumps = n.noise(co, scale=60, detail=6, rough=0.7)
+    h = n.math('ADD', n.math('MULTIPLY', pores, 0.5), n.math('MULTIPLY', wrink, 0.6 * weathered))
+    h = n.math('ADD', h, n.math('MULTIPLY', lumps, 0.35 * weathered))
     rough = n.ramp(n.noise(co, scale=20), [(0, (0.38, 0.38, 0.38)), (1, (0.6, 0.6, 0.6))])
     n.principled(**{'Base Color': base, 'Roughness': rough, 'Subsurface Weight': 0.25,
                     'Subsurface Radius': (1.0, 0.35, 0.2), 'Subsurface Scale': 0.012,
-                    'Normal': n.bump(h, 0.18, 0.002), 'Sheen Weight': 0.05})
+                    'Normal': n.bump(h, 0.12 + 0.2 * weathered, 0.002), 'Sheen Weight': 0.05})
     return m
 
 
 def eye(name='Olho'):
+    """Íris/pupila pela direção da normal (frente = -Y), independente do UV."""
     m, n = new_material(name)
     if n is None:
         return m
-    uv = n.coord('UV')
-    s = n.sep(uv)
-    # íris pela distância ao centro do UV do olho (helper do MakeHuman)
-    du = n.math('SUBTRACT', s[0], 0.5)
-    dv = n.math('SUBTRACT', s[1], 0.5)
-    d = n.math('SQRT', n.math('ADD', n.math('MULTIPLY', du, du), n.math('MULTIPLY', dv, dv)))
-    col = n.ramp(d, [(0.0, (0.01, 0.01, 0.01)), (0.05, (0.01, 0.01, 0.01)), (0.06, (0.18, 0.09, 0.03)),
-                     (0.13, (0.08, 0.04, 0.015)), (0.15, (0.85, 0.82, 0.78))], 'LINEAR')
+    nrm = n.coord('Normal')
+    front = n.math('MULTIPLY', n.sep(nrm)[1], -1.0)
+    col = n.ramp(front, [(0.0, (0.75, 0.72, 0.66)), (0.88, (0.72, 0.68, 0.62)), (0.9, (0.09, 0.045, 0.015)),
+                         (0.965, (0.05, 0.025, 0.01)), (0.975, (0.005, 0.005, 0.005))], 'LINEAR')
     n.principled(**{'Base Color': col, 'Roughness': 0.05, 'Coat Weight': 1.0, 'Coat Roughness': 0.02})
     return m
 
@@ -218,7 +219,7 @@ def leather(color=(0.23, 0.12, 0.05), name='Couro', wear=0.7):
     grain = n.voronoi(co, scale=220, feature='DISTANCE_TO_EDGE')
     cracks = n.voronoi(co, scale=40, feature='DISTANCE_TO_EDGE')
     edgewear = n.noise(co, scale=12, detail=6)
-    col = n.mix(color, tuple(min(1, c * 1.9 + 0.05) for c in color), n.math('MULTIPLY', edgewear, wear))
+    col = n.mix(color, tuple(min(1, c * 1.5 + 0.02) for c in color), n.math('MULTIPLY', edgewear, wear * 0.6))
     col = n.mix(col, tuple(c * 0.5 for c in color), n.ramp(cracks, [(0.0, (1, 1, 1)), (0.04, (0, 0, 0))]))
     rough = n.ramp(edgewear, [(0, (0.35, 0.35, 0.35)), (1, (0.75, 0.75, 0.75))])
     h = n.math('ADD', grain, n.math('MULTIPLY', cracks, 0.5))
