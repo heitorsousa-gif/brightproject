@@ -18,6 +18,25 @@ outra vegetação, outra arquitetura e outra gente.
 4. **Escala humana.** Personagens pequenos no quadro, cidade enorme (como no concept
    de Seattle). Nos interiores, silhueta contra a luz.
 
+## Níveis de cheia
+
+A cidade **não está toda submersa**. A altura da água muda com o terreno e a
+distância dos rios, e isso dá variedade às fases e à leitura de perigo:
+
+| Nível | Onde | Como é | Jogabilidade |
+|---|---|---|---|
+| 0 · Seco | bairros altos (Zona Leste: Jockey, Fátima) | rua seca com lama rachada, marca d'água antiga a 1 m, mato alto | exploração a pé, assentamentos, menos infectados |
+| 1 · Raso | encostas e bairros intermediários (Vermelha, Piçarra) | água parada no tornozelo ou joelho | barulho ao andar, Febris na rua |
+| 2 · Médio | avenidas (Frei Serafim, Marquês) | água no primeiro andar, gente circula por varandas e lajes | rota alta e rota molhada |
+| 3 · Profundo | Centro baixo, beira dos rios, Poti Velho | ruas viram canais, só os andares de cima aparecem | travessia por pranchas e canoas, Afogados na água |
+
+## Contenção visual
+
+As primeiras artes geradas mostraram o risco de excesso. Regra para concept e
+para o jogo: **um ponto focal por quadro**, poucos elementos bem escolhidos, áreas
+de respiro (céu, água lisa, parede vazia), detalhe concentrado onde o olho deve ir.
+No máximo 2 ou 3 marcas de Teresina por cena. Vegetação presente, nunca cobrindo tudo.
+
 ## Como as referências viram Teresina
 
 | Referência (TLOU II) | O que pegamos | Equivalente em Teresina | Prompt |
