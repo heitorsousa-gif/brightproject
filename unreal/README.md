@@ -1,0 +1,94 @@
+# LODO na Unreal Engine 5
+
+Projeto em `unreal/LODO/`. O código das mecânicas está em C++ (`Source/LODO/`) e o
+mapa de testes é montado por um script Python do editor (`Content/Python/`).
+
+## 1. Instalar a Unreal Engine (Windows)
+
+1. **Conta e launcher:** crie uma conta Epic Games e instale o **Epic Games Launcher**
+   (https://www.epicgames.com/download).
+2. **Engine:** no launcher, aba **Unreal Engine** → **Biblioteca** → botão **+** ao lado
+   de "Versões do Motor" → escolha a **5.5** (ou mais nova) → **Instalar**.
+   Ocupa uns 40 a 60 GB. Pode desmarcar plataformas que não vai usar (Android, iOS, Linux).
+3. **Visual Studio 2022 Community** (https://visualstudio.microsoft.com), necessário para
+   compilar o C++. No instalador marque:
+   - **Desenvolvimento de jogos com C++** (e, nos detalhes à direita, **Unreal Engine installer**
+     e **IDE support for Unreal Engine** se aparecerem);
+   - **Desenvolvimento para desktop com C++**;
+   - o **Windows 11 SDK** (ou 10) mais recente e o **.NET Framework 4.8 SDK**.
+
+Requisitos práticos: placa de vídeo com DirectX 12 (GTX 1070 / RX 5700 para cima),
+32 GB de RAM recomendados, SSD com uns 100 GB livres.
+
+No Mac funciona também: troque o Visual Studio pelo **Xcode** da App Store.
+
+## 2. Abrir o projeto
+
+1. Baixe o repositório e vá para a branch `claude/post-apocalyptic-piaui-game-xzy9r3`.
+2. Se instalou uma versão diferente da 5.5: clique com o botão direito em
+   `unreal/LODO/LODO.uproject` → **Switch Unreal Engine version** → escolha a sua.
+3. Dê dois cliques em `LODO.uproject`. A Unreal vai perguntar se quer **compilar os
+   módulos que faltam** → **Sim**. A primeira compilação demora alguns minutos.
+   - Se der erro, abra `unreal/LODO/Saved/Logs/` (ou clique com o botão direito no
+     `.uproject` → **Generate Visual Studio project files**, abra o `LODO.sln` e compile
+     em **Development Editor / Win64**) e me mande o log do erro.
+
+## 3. (Opcional) Boneco animado
+
+Sem modelo, o Tião aparece como um boneco provisório (cilindro com boné). Para ver
+um personagem animado enquanto o modelo do Tião não fica pronto:
+**Content Drawer** → **Add** → **Add Feature or Content Pack** → **Third Person** →
+**Add to Project**. O código detecta o Manny sozinho.
+
+## 4. Montar o campo de testes
+
+No editor: **Tools** → **Execute Python Script...** → escolha
+`unreal/LODO/Content/Python/lodo_campo_de_testes.py`.
+
+Isso cria o mapa `/Game/LODO/Maps/CampoDeTestes` com sol, céu, neblina volumétrica,
+água e as 7 estações. Depois aperte **Play** (Alt+P). Rodar o script de novo
+reconstrói o mapa.
+
+## Controles
+
+| Tecla | Ação |
+|---|---|
+| WASD / mouse | mover / câmera por cima do ombro |
+| Shift | correr |
+| C (ou segurar Ctrl) | agachar |
+| Botão direito | mirar (câmera aproxima) |
+| V | trocar de ombro |
+| Espaço | ação de travessia, só quando aparece o prompt |
+| E / segurar E | pegar item / vasculhar contêiner, ler bilhetes |
+| Tab (+ 1, 2, 3) | mochila e criação em tempo real |
+| Backspace | voltar ao início |
+| H | mostrar/esconder ajuda |
+
+## Mecânicas implementadas
+
+- **Câmera por cima do ombro** (`ALodoCharacter`): spring arm com deslocamento lateral,
+  aproximação ao mirar, troca de ombro, colisão de câmera.
+- **Agachar**: cápsula menor (110 cm) passa por vãos baixos e levanta sozinho quando há espaço.
+- **Sem pulo livre**: Espaço só age quando o mundo permite:
+  - **Subir/Escalar** bordas de 45 a 235 cm (da água, até 195 cm);
+  - **Pular por cima** de obstáculos baixos e finos (até 115 cm);
+  - **Descer**: quedas até 120 cm acontecem andando; acima disso o personagem para na
+    borda e Espaço pendura e solta (até 4,6 m, ou 8 m caindo na água);
+  - **Saltar** vãos apenas onde houver marca de giz (`ALodoJumpMarker` com par ligado).
+- **Água** (`ALodoWaterBody`): raso reduz a velocidade, fundo vira nado lento.
+- **Coleta** (`ALodoPickup`, `ALodoContainer`, `ALodoReadable`): pegar com E, vasculhar
+  segurando E, ler bilhetes e orelhões.
+- **Inventário com limite por item e criação em tempo real** (`ULodoInventoryComponent`):
+  kit médico e molotov disputam pano e cachaça.
+- **HUD** (`ALodoHUD`): prompts contextuais, barra de "segurar E", itens recebidos,
+  mochila, criação e ajuda de controles.
+
+Todos os valores (alturas, velocidades, câmera) são editáveis num Blueprint filho de
+`LodoCharacter`, na categoria **LODO**. As travessias disparam o evento
+`OnTraversalStarted` e aceitam montages de animação por tipo.
+
+## Estado
+
+O código foi escrito sem acesso a uma instalação da Unreal, então **ainda não foi
+compilado**. Erros de compilação na primeira abertura são esperados: mande o log e eu
+corrijo.

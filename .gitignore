@@ -4,3 +4,11 @@ dist
 *.log
 art/blender/vendor/
 art/renders/tmp/
+
+# Unreal
+unreal/LODO/Binaries/
+unreal/LODO/Intermediate/
+unreal/LODO/Saved/
+unreal/LODO/DerivedDataCache/
+unreal/LODO/.vs/
+unreal/LODO/*.sln
