@@ -69,6 +69,16 @@ Para regenerar o modelo depois de mudanças no Blender:
 `python art/blender/characters/tiao_lowpoly.py -- art/renders/tmp --part corpo --fbx unreal/LODO/SourceArt/Characters/Tiao/SK_Tiao.fbx`
 (precisa do módulo `bpy` 4.2 e dos dados do MakeHuman: `art/blender/fetch_assets.sh`).
 
+## 6. Importar o kit de cenário de Teresina
+
+Objetos low-poly com cores de vértice em `unreal/LODO/SourceArt/Props/`: caixa d'água,
+orelhão, cadeira de plástico, poste com transformador, casa com platibanda (salmão,
+verde-água e ocre), barril, caixote, rede, carnaúba, mangueira, aguapé e prancha.
+
+No editor: **Tools** → **Execute Python Script...** →
+`unreal/LODO/Content/Python/lodo_importar_props.py`. Vão para `/Game/LODO/Props`
+com colisão automática. Para regenerar: `python art/blender/props/kit_teresina.py -- art/renders/tmp --export`.
+
 ## Controles
 
 | Tecla | Ação |
