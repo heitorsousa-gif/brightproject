@@ -5,6 +5,20 @@ Teresina, 2047. Quinze anos depois da Cheia. A régua visual é a arte conceitua
 mesma natureza retomando a cidade e a mesma luz cinematográfica, com outro clima,
 outra vegetação, outra arquitetura e outra gente.
 
+## Estilo visual do jogo
+
+**Low-poly estilizado na linha do Hurtworld, com tom soturno.** Formas facetadas e
+legíveis, poucos polígonos com sombreamento chapado, texturas pintadas de baixa
+frequência, proporções levemente exageradas (mãos e pés grandes, traços de rosto
+marcados). Não buscamos realismo, buscamos **personalidade**. A atmosfera (luz baixa,
+neblina úmida, paleta abafada) é que dá o peso dramático.
+
+As artes conceituais realistas continuam valendo como referência de **composição, luz
+e clima**. Modelos e cenários do jogo seguem o estilo acima.
+
+Pelos (cabelo, bigode, barba, sobrancelhas) são **blocos esculpidos de malha**, nunca
+fios: lê melhor de longe e roda no jogo.
+
 ## Pilares
 
 1. **A água é deles, o alto é nosso.** Toda composição separa os dois mundos: a água
@@ -87,7 +101,9 @@ A vista do `hero_01_mirante_centro` funciona como a imagem-chave do jogo (capa, 
 As fichas em `docs/concept/approved/` são a referência oficial (canon) para concept,
 modelagem e jogo. Onde elas diferem do texto antigo, valem as fichas.
 
-- **Tião** (`char_tiao.webp`): cabelo curto cacheado grisalho, bigode grosso com barba rala grisalha, boné bege desbotado com "Piauí sem Fome" (o programa de governo de antes da Cheia), camisa xadrez de manga curta em bege, marrom e laranja desbotados, aberta no peito, mochila militar verde-oliva com bolsos laterais, lanterna preta na alça esquerda, revólver em coldre de couro marrom, relógio de pulso preto, calça cargo verde-oliva rasgada com remendo no joelho, botas de borracha pretas enlameadas, cajado de madeira.
+- **Tião** (`char_tiao.webp`): personalidade inspirada no **Belchior** (bigode grosso e
+  caído, cabelo cheio e cacheado) e no **Domingos Montagner** (rosto rústico, queixo forte,
+  barba grisalha, olhar pesado). No visual da ficha: cabelo curto cacheado grisalho, bigode grosso com barba rala grisalha, boné bege desbotado com "Piauí sem Fome" (o programa de governo de antes da Cheia), camisa xadrez de manga curta em bege, marrom e laranja desbotados, aberta no peito, mochila militar verde-oliva com bolsos laterais, lanterna preta na alça esquerda, revólver em coldre de couro marrom, relógio de pulso preto, calça cargo verde-oliva rasgada com remendo no joelho, botas de borracha pretas enlameadas, cajado de madeira.
 - **Jaci** (`char_jaci.webp`): coque com pano vermelho, camisa de futebol listrada em vermelho e bege, grande demais, bermuda cargo verde-oliva desfiada, descalça, tornozeleiras de contas, pernas com lama seca, bolsa de lona a tiracolo, remo de madeira amarrado nas costas, baladeira na cintura.
 - **Maria Clara** (`char_maria_clara.webp`): cabelo preto longo, ondulado e molhado, com tranças finas amarradas, sardas, bata de linho cru rasgada e molhada, pontas dos dedos sujas de tinta vermelha, olhar desconfiado. As marcas do fungo no pescoço não aparecem na ficha: ficam escondidas e são reveladas mais tarde na história.
 
