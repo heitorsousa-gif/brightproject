@@ -109,12 +109,25 @@ sleeve_x = reg['shoulder_x'] + (reg['elbow_x'] - reg['shoulder_x']) * 0.55
 chest_y = float(J['spine02____head'][1])
 
 
+def neck_line(co):
+    """Altura da gola: anel na base do pescoço com um V raso na frente."""
+    z = reg['neck'] - 0.012
+    if co.y < chest_y - 0.02:
+        z -= max(0.0, 0.05 - abs(co.x) * 1.1)
+    return z
+
+
 def jersey_keep(c):
-    if c.z > reg['neck'] - 0.015 or c.z < reg['hip'] - 0.02 or abs(c.x) > sleeve_x:
+    if c.z < reg['hip'] - 0.02 or abs(c.x) > sleeve_x:
         return False
-    # gola em V rasa, só na frente
-    v0 = reg['neck'] - 0.075
-    return not (c.y < chest_y - 0.03 and c.z > v0 and abs(c.x) < (c.z - v0) * 0.8)
+    return c.z < neck_line(c)
+
+
+def jersey_snap(co):
+    # só a borda da gola (as mangas e a barra ficam como estão)
+    if co.z > reg['chest'] + 0.04 and abs(co.x) < 0.11:
+        return neck_line(co)
+    return None
 
 
 def trim(src, name, select, radius, mat, bone):
@@ -137,7 +150,7 @@ def trim(src, name, select, radius, mat, bone):
         vs = []
         for v in e.verts:
             if v.index not in vmap:
-                vmap[v.index] = out.verts.new(v.co + v.normal * 0.004)
+                vmap[v.index] = out.verts.new(v.co + v.normal * 0.0035)
             vs.append(vmap[v.index])
         out.edges.new(vs)
     bm.free()
@@ -159,13 +172,14 @@ def trim(src, name, select, radius, mat, bone):
 
 
 camisa = outfit.garment(human, 'Camisa', jersey_keep, offset=0.03, thickness=0.006, mat=camisa_m, subdiv=0,
-                        wrinkle=0.006, wrinkle_size=0.12, hem=(reg['hip'] + 0.02, 0.12, 0.03), relax=4)
+                        wrinkle=0.006, wrinkle_size=0.12, hem=(reg['hip'] + 0.02, 0.12, 0.03), relax=4,
+                        snap=jersey_snap)
 S.facet(camisa, ratio=0.3)
-trim(camisa, 'Gola', lambda co: co.z > reg['neck'] - 0.12 and abs(co.x) < 0.12, 0.0065, gola_m, 'spine01')
+trim(camisa, 'Gola', lambda co: co.z > reg['neck'] - 0.12 and abs(co.x) < 0.12, 0.0055, gola_m, 'spine01')
 for side in ('L', 'R'):
     sx_ = float(J[f'upperarm01.{side}____head'][0])
     trim(camisa, f'Punho{side}', lambda co, s=sx_: co.x * s > 0 and abs(co.x) > sleeve_x - 0.06 and co.z > reg['chest'] - 0.15,
-         0.008, gola_m, f'upperarm02.{side}')
+         0.0055, gola_m, f'upperarm02.{side}')
 
 if part == 'corpo':
     knee_z = reg['knee']
@@ -222,13 +236,13 @@ if part == 'corpo':
     S.bind_rigid(flatten(cinto), rig, 'spine05')
 
     # bolsa de lona a tiracolo: alça do ombro esquerdo até o quadril direito
-    bag_c = Vector((cx + sgn_r * (rx + 0.03), cy + 0.03, belt_z - 0.1))
+    bag_c = Vector((cx + sgn_r * (rx + 0.02), cy + ry * 0.55, belt_z - 0.11))  # atrás do quadril, fora do braço
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(0.065, 0.24, 0.19), verts=bm.verts)
+    bmesh.ops.scale(bm, vec=(0.055, 0.2, 0.17), verts=bm.verts)
     bmesh.ops.translate(bm, vec=bag_c, verts=bm.verts)
     flap = bmesh.ops.create_cube(bm, size=1.0)['verts']
-    bmesh.ops.scale(bm, vec=(0.08, 0.23, 0.09), verts=flap)
+    bmesh.ops.scale(bm, vec=(0.066, 0.21, 0.08), verts=flap)
     bmesh.ops.translate(bm, vec=bag_c + Vector((sgn_r * 0.006, 0, 0.065)), verts=flap)
     bag = outfit._mesh_object('Bolsa', bm, lona_m, coll)
     b = bag.modifiers.new('Bevel', 'BEVEL')
@@ -251,16 +265,17 @@ if part == 'corpo':
 
     bag_top = bag_c + Vector((0, 0, 0.1))
     sh_pt = Vector((sx_top, mid_y, sh_top + 0.04))
-    pts = []
-    for front, sgn_y in ((True, -1), (False, 1)):
-        side = []
-        for t in (0.15, 0.35, 0.55, 0.75):
-            q = sh_pt.lerp(Vector((bag_top.x, 0, belt_z + 0.03)), t)
-            off = 0.045 + 0.03 * t
-            side.append(Vector((q.x, surf_y(q.x, q.z, front) + sgn_y * off, q.z)))
-        side.append(bag_top + Vector((0, sgn_y * 0.06, 0)))
-        pts.append(side)
-    pts = list(reversed(pts[0])) + [sh_pt] + pts[1]
+    # a alça cruza o peito, contorna a cintura rente ao corpo (por dentro do braço) e chega na bolsa
+    side_x = cx + sgn_r * (rx - 0.035)
+    front_pts, back_pts = [], []
+    for t in (0.2, 0.42, 0.64):
+        q = sh_pt.lerp(Vector((side_x, 0, belt_z + 0.06)), t)
+        front_pts.append(Vector((q.x, surf_y(q.x, q.z, True) - (0.045 + 0.02 * t), q.z)))
+        back_pts.append(Vector((q.x, surf_y(q.x, q.z, False) + (0.06 + 0.02 * t), q.z)))
+    front_pts.append(Vector((side_x, cy - ry * 0.45, belt_z + 0.05)))
+    front_pts.append(bag_top + Vector((0, -0.05, 0)))
+    back_pts.append(bag_top + Vector((0, 0.05, 0)))
+    pts = list(reversed(front_pts)) + [sh_pt] + back_pts
     bm = bmesh.new()
     vs = [bm.verts.new(p) for p in pts]
     for k in range(len(vs) - 1):
@@ -276,11 +291,11 @@ if part == 'corpo':
 
     # remo nas costas: pá para cima atrás do ombro direito, cabo descendo ao quadril esquerdo
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.017, radius2=0.017, depth=0.76)
-    bmesh.ops.translate(bm, vec=(0, 0, -0.13), verts=bm.verts)
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.017, radius2=0.017, depth=0.6)
+    bmesh.ops.translate(bm, vec=(0, 0, -0.05), verts=bm.verts)
     knob = bmesh.ops.create_cube(bm, size=1.0)['verts']
     bmesh.ops.scale(bm, vec=(0.07, 0.03, 0.03), verts=knob)
-    bmesh.ops.translate(bm, vec=(0, 0, -0.52), verts=knob)
+    bmesh.ops.translate(bm, vec=(0, 0, -0.36), verts=knob)
     blade = bmesh.ops.create_cube(bm, size=1.0)['verts']
     bmesh.ops.scale(bm, vec=(0.12, 0.024, 0.36), verts=blade)
     bmesh.ops.translate(bm, vec=(0, 0, 0.42), verts=blade)
@@ -452,6 +467,16 @@ cam.data.sensor_fit = 'VERTICAL'
 cam.data.sensor_height = 24
 
 os.makedirs(out_dir, exist_ok=True)
+if '--diag' in args:
+    # verificação: pele atravessando roupa, peças afundadas, poses de jogo
+    import diagnostics as D
+
+    def fingers(r):
+        pose.curl_fingers(r, 'R', degrees=30, thumb=10)
+        pose.curl_fingers(r, 'L', degrees=30, thumb=10)
+    D.run(rig, body, out_dir, 'jaci', after_pose=fingers,
+          poses=args[args.index('--poses') + 1].split(',') if '--poses' in args else None)
+    sys.exit(0)
 angles = {'frente': 0, 'tres_quartos': -35, 'perfil': -90, 'costas': 180}
 for name in views:
     rig.rotation_euler = (0, 0, math.radians(angles[name]))

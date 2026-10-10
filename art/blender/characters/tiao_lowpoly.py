@@ -297,6 +297,18 @@ cam.data.sensor_fit = 'VERTICAL'
 cam.data.sensor_height = 24
 
 os.makedirs(out_dir, exist_ok=True)
+if '--diag' in args:
+    # verificação: pele atravessando roupa, peças afundadas, poses de jogo
+    import diagnostics as D
+
+    def fingers(r):
+        pose.curl_fingers(r, 'R', degrees=60, thumb=30)
+        pose.curl_fingers(r, 'L', degrees=28, thumb=10)
+    if part in ('corpo', 'mao'):
+        staff.hide_render = True
+    D.run(rig, body, out_dir, 'tiao', after_pose=fingers,
+          poses=args[args.index('--poses') + 1].split(',') if '--poses' in args else None)
+    sys.exit(0)
 angles = {'frente': 0, 'tres_quartos': -35, 'perfil': -90, 'costas': 180}
 for name in views:
     rig.rotation_euler = (0, 0, math.radians(angles[name]))

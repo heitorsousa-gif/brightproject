@@ -15,8 +15,10 @@ def _link(ob, like):
 
 
 def garment(human, name, keep, offset, thickness, mat, subdiv=1, wrinkle=0.004, wrinkle_size=0.06, smooth_iter=2,
-            hem=None, relax=0):
-    """Recorta faces do corpo que satisfazem keep(center) e infla como tecido."""
+            hem=None, relax=0, snap=None):
+    """Recorta faces do corpo que satisfazem keep(center) e infla como tecido.
+    snap(co) -> z ou None: alinha a borda recortada numa curva limpa (gola, barra), em vez da
+    escadinha que sobra do recorte por faces."""
     body = human['body']
     ob = body.copy()
     ob.data = body.data.copy()
@@ -32,6 +34,11 @@ def garment(human, name, keep, offset, thickness, mat, subdiv=1, wrinkle=0.004, 
         v.co += v.normal * offset
     # suaviza a borda recortada (barra da roupa)
     boundary = [v for v in bm.verts if v.is_boundary]
+    if snap:
+        for v in boundary:
+            z = snap(v.co)
+            if z is not None:
+                v.co.z = z
     for _ in range(smooth_iter):
         bmesh.ops.smooth_vert(bm, verts=boundary, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     if hem:
@@ -647,19 +654,31 @@ def galocha(human, side, rubber_mat, sole_mat, coll):
     foot_cx = float(foot_v[:, 0].mean()) if len(foot_v) else cx
     foot_w = float(np.ptp(foot_v[:, 0])) + 0.03 if len(foot_v) else leg_r * 2.1 + 0.03
     length = heel_y - toe_y
+    # pé afinando para a ponta: mais baixo e mais estreito no bico, como galocha de verdade
+    foot_top = ankle.z + 0.035
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(foot_w, length, 0.11), verts=bm.verts)
-    bmesh.ops.translate(bm, vec=(foot_cx, (heel_y + toe_y) / 2, 0.07), verts=bm.verts)
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs((e.verts[0].co - e.verts[1].co).y) > 0.5], cuts=3)
+    for vert in bm.verts:
+        t = 0.5 - vert.co.y  # 0 no calcanhar, 1 na ponta
+        w = foot_w * (1.0 - 0.22 * t * t)
+        h_top = foot_top - (foot_top - 0.075) * t ** 1.4
+        vert.co.x = foot_cx + vert.co.x * w
+        vert.co.z = 0.02 + (vert.co.z + 0.5) * (h_top - 0.02)
+        vert.co.y = heel_y - t * length
     foot = _mesh_object(f'BotaPe{side}', bm, rubber_mat, coll)
     b = foot.modifiers.new('Bevel', 'BEVEL')
-    b.width = 0.03
+    b.width = 0.02
     b.segments = 2
     # solado
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(foot_w + 0.008, length + 0.012, 0.024), verts=bm.verts)
-    bmesh.ops.translate(bm, vec=(foot_cx, (heel_y + toe_y) / 2, 0.012), verts=bm.verts)
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs((e.verts[0].co - e.verts[1].co).y) > 0.5], cuts=3)
+    for vert in bm.verts:
+        t = 0.5 - vert.co.y
+        vert.co.x = foot_cx + vert.co.x * (foot_w + 0.008) * (1.0 - 0.22 * t * t)
+        vert.co.y = heel_y + 0.006 - t * (length + 0.012)
+        vert.co.z = 0.012 + vert.co.z * 0.024
     sole = _mesh_object(f'BotaSola{side}', bm, sole_mat, coll)
     b = sole.modifiers.new('Bevel', 'BEVEL')
     b.width = 0.008
