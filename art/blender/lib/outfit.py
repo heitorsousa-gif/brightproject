@@ -81,6 +81,12 @@ def garment(human, name, keep, offset, thickness, mat, subdiv=1, wrinkle=0.004, 
     return ob
 
 
+def skin_verts(human):
+    """Só os vértices da pele. A malha base do MakeHuman traz auxiliares (meia-calça, saia,
+    cabelo) que envolvem o corpo e estragam qualquer medida de superfície."""
+    return human['verts'][sorted(human['remap'].keys())]
+
+
 def _bind_to_bone(ob, rig, bone):
     """Acessório rígido: 100% de peso num osso, segue a pose pelo modificador Armature."""
     ob.parent = rig
@@ -117,7 +123,7 @@ def _mesh_object(name, bm, mat, coll):
 
 
 def head_info(human):
-    v = human['verts']
+    v = skin_verts(human)
     top = v[:, 2].max()
     sel = v[v[:, 2] > top - 0.12]
     center = sel.mean(axis=0)
@@ -192,7 +198,7 @@ def chapeu_de_couro(human, mat, stud_mat, coll):
 
 
 def mochila(human, canvas_mat, leather_mat, metal_mat, coll, rope=True):
-    v = human['verts']
+    v = skin_verts(human)
     reg = _regions(human)
     chest = reg['chest']
     back_sel = v[(v[:, 2] > chest - 0.05) & (v[:, 2] < chest + 0.05) & (np.abs(v[:, 0]) < 0.1)]
@@ -220,7 +226,7 @@ def mochila(human, canvas_mat, leather_mat, metal_mat, coll, rope=True):
         parts.append(ob)
         return ob
 
-    cy = back_y + 0.1
+    cy = back_y + 0.125  # frente da mochila encostada na camisa, sem entrar
     cz = chest - 0.06
     box('MochilaCorpo', (0.33, 0.17, 0.44), (0, cy, cz), canvas_mat, 0.05)
     box('MochilaTampa', (0.34, 0.18, 0.12), (0, cy + 0.005, cz + 0.2), canvas_mat, 0.035)
@@ -236,21 +242,43 @@ def mochila(human, canvas_mat, leather_mat, metal_mat, coll, rope=True):
         ob = _mesh_object(f'Corda{i}', bm, bpy.data.materials.get('Corda') or _rope_mat(), coll)
         ob.modifiers.new('Espessura', 'SOLIDIFY').thickness = 0.02
         parts.append(ob)
-    # alças: curvas achatadas por cima dos ombros
+    # alças: por cima do ombro, coladas no peito e voltando pela lateral até o fundo da mochila
     neck = reg['neck']
+    mid_y = (back_y + front_y) / 2
+    torso = v[np.abs(v[:, 0]) < 0.24]
+
+    def front_at(x, z):
+        sel = torso[(np.abs(torso[:, 0] - x) < 0.025) & (np.abs(torso[:, 2] - z) < 0.025) & (torso[:, 1] < mid_y)]
+        return float(sel[:, 1].min()) if len(sel) else front_y
+
+    def side_at(z, s):
+        sel = torso[(np.abs(torso[:, 2] - z) < 0.02) & (np.abs(torso[:, 1] - mid_y) < 0.06) & (torso[:, 0] * s > 0)]
+        return float(np.abs(sel[:, 0]).max()) if len(sel) else 0.17
+
+    def shoulder_top(x):
+        sel = torso[(np.abs(torso[:, 0] - x) < 0.02) & (np.abs(torso[:, 1] - mid_y) < 0.05) & (torso[:, 2] < neck + 0.02)]
+        return float(sel[:, 2].max()) if len(sel) else neck - 0.03
+
+    ring_pos = {}
     for s in (-1, 1):
         cu = bpy.data.curves.new(f'Alca{s}', 'CURVE')
         cu.dimensions = '3D'
         cu.extrude = 0.022
         cu.bevel_depth = 0.002
         sp = cu.splines.new('BEZIER')
+        gap = 0.042  # por fora da camisa
+        z_low = chest - 0.13
+        sx = side_at(z_low, s)
         pts = [
-            (s * 0.13, cy - 0.06, cz - 0.2),
-            (s * 0.16, back_y + 0.02, chest + 0.05),
-            (s * 0.14, (back_y + front_y) / 2, neck - 0.03),
-            (s * 0.13, front_y - 0.02, chest + 0.02),
-            (s * 0.12, front_y - 0.01, chest - 0.15),
+            (s * 0.13, cy - 0.06, cz + 0.12),
+            (s * 0.14, back_y + gap, chest + 0.06),
+            (s * 0.13, mid_y, shoulder_top(s * 0.13) + gap),
+            (s * 0.13, front_at(s * 0.13, chest + 0.03) - gap, chest + 0.03),
+            (s * 0.14, front_at(s * 0.14, chest - 0.07) - gap, chest - 0.07),
+            (s * (sx + 0.025), mid_y - 0.03, z_low),
+            (s * (sx + 0.02), cy - 0.08, cz - 0.17),
         ]
+        ring_pos[s] = Vector((s * 0.14, front_at(s * 0.14, chest - 0.07) - gap - 0.006, chest - 0.07))
         sp.bezier_points.add(len(pts) - 1)
         for bp, p in zip(sp.bezier_points, pts):
             bp.co = p
@@ -260,11 +288,11 @@ def mochila(human, canvas_mat, leather_mat, metal_mat, coll, rope=True):
         coll.objects.link(ob)
         cu.materials.append(leather_mat)
         parts.append(ob)
-        # argola em D
+        # argola em D na fivela do peito
         bm = bmesh.new()
         bmesh.ops.create_circle(bm, segments=16, radius=0.016)
         bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
-        bmesh.ops.translate(bm, verts=bm.verts, vec=(s * 0.128, front_y - 0.025, chest - 0.04))
+        bmesh.ops.translate(bm, verts=bm.verts, vec=ring_pos[s])
         ring = _mesh_object(f'ArgolaD{s}', bm, metal_mat, coll)
         sk = ring.modifiers.new('Skin', 'SKIN')
         for sv in ring.data.skin_vertices[0].data:
@@ -274,7 +302,7 @@ def mochila(human, canvas_mat, leather_mat, metal_mat, coll, rope=True):
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.018, radius2=0.022, depth=0.12)
     bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(-0.4, 3, 'X'))
-    bmesh.ops.translate(bm, verts=bm.verts, vec=(0.135, front_y - 0.05, chest + 0.06))
+    bmesh.ops.translate(bm, verts=bm.verts, vec=(0.135, front_at(0.135, chest + 0.06) - 0.07, chest + 0.06))
     parts.append(_mesh_object('Lanterna', bm, metal_mat, coll))
     for p in parts:
         if p.type == 'MESH':
@@ -300,7 +328,7 @@ def rolled_cuff(human, side, mat, coll, radius_extra=0.012):
     wrist = Vector(j[f'wrist.{side}____head'])
     axis = (wrist - elbow).normalized()
     pos = elbow + axis * 0.03
-    v = human['verts']
+    v = skin_verts(human)
     d = np.linalg.norm(v - np.array(pos), axis=1)
     near = v[d < 0.06]
     rad = float(np.mean(np.linalg.norm(near - np.array(pos), axis=1))) if len(near) else 0.045
@@ -320,7 +348,7 @@ def rolled_cuff(human, side, mat, coll, radius_extra=0.012):
 def collar(human, mat, coll):
     """Gola de camisa: pé subindo e aba dobrada para fora, aberta na frente."""
     reg = _regions(human)
-    v = human['verts']
+    v = skin_verts(human)
     nz = reg['neck']
     ring = v[(v[:, 2] > nz - 0.012) & (v[:, 2] < nz + 0.012)]
     cx, cy = float(ring[:, 0].mean()), float(ring[:, 1].mean())
@@ -354,7 +382,7 @@ def collar(human, mat, coll):
 
 def rope_belt(human, mat, coll):
     reg = _regions(human)
-    v = human['verts']
+    v = skin_verts(human)
     z = reg['waist'] - 0.04
     ring = v[(v[:, 2] > z - 0.01) & (v[:, 2] < z + 0.01) & (np.abs(v[:, 0]) < 0.25)]
     cx, cy = float(ring[:, 0].mean()), float(ring[:, 1].mean())
@@ -417,7 +445,7 @@ def bone_cap(human, cloth_mat, text_mat, coll, text=('Piauí', 'sem Fome')):
     j = human['joints']
     eye_y = float(j['eye.L____head'][1])
     base = cap_base_z(human)
-    v = human['verts']
+    v = skin_verts(human)
     top = float(v[:, 2].max())
     hc = v[v[:, 2] > top - 0.12].mean(axis=0)
 
@@ -510,7 +538,7 @@ def body_band(human, name, joint_a, joint_b, t, extra, depth, mat, coll, bone):
     a, b = Vector(j[joint_a]), Vector(j[joint_b])
     axis = (b - a).normalized()
     pos = a + (b - a) * t
-    v = human['verts']
+    v = skin_verts(human)
     d = np.linalg.norm(v - np.array(pos), axis=1)
     near = v[d < 0.045]
     rad = float(np.percentile(np.linalg.norm(near - np.array(pos), axis=1), 35)) if len(near) else 0.03
@@ -542,39 +570,48 @@ def wrist_watch(human, strap_mat, case_mat, glass_mat, coll, side='L'):
 
 
 def holster(human, leather_mat, gun_mat, coll):
-    """Coldre de couro com o revólver, no lado direito (-X), altura da cintura."""
+    """Coldre de couro com o revólver na frente do quadril direito (-X), fora do caminho da mão
+    que cai ao lado do corpo."""
     reg = _regions(human)
-    v = human['verts']
+    v = skin_verts(human)
     z = reg['waist'] + 0.03
-    sel = v[(np.abs(v[:, 2] - z) < 0.02) & (v[:, 0] < -0.08) & (v[:, 0] > -0.2)]
-    x = float(sel[:, 0].min()) - 0.012
-    y = float(sel[:, 1].mean()) - 0.03
+    ring = v[(np.abs(v[:, 2] - (z - 0.07)) < 0.02) & (np.abs(v[:, 0]) < 0.25)]
+    cx, cy = float(ring[:, 0].mean()), float(ring[:, 1].mean())
+    # direção a 40° da frente para o lado direito
+    a = math.radians(40)
+    d = Vector((-math.sin(a), -math.cos(a), 0))
+    rel = ring[:, :2] - np.array((cx, cy))
+    along = rel @ np.array((d.x, d.y))
+    side = np.abs(rel @ np.array((-d.y, d.x)))
+    reach = float(along[side < 0.03].max()) if (side < 0.03).any() else 0.17
+    base = Vector((cx, cy, z)) + d * (reach + 0.047)  # 2 cm de calça + meia largura + folga
+    rot = Matrix.Rotation(-a, 3, 'Z')  # largura tangente ao quadril
+    tilt = Matrix.Rotation(math.radians(-10), 3, d.cross(Vector((0, 0, 1))))
     parts = []
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(0.045, 0.06, 0.17), verts=bm.verts)
-    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-12), 3, 'Y'))
-    bmesh.ops.translate(bm, vec=(x - 0.01, y, z - 0.07), verts=bm.verts)
-    h = _mesh_object('Coldre', bm, leather_mat, coll)
-    b = h.modifiers.new('Bevel', 'BEVEL')
-    b.width = 0.01
-    b.segments = 3
-    parts.append(h)
-    # cabo do revólver saindo do coldre
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(0.028, 0.035, 0.08), verts=bm.verts)
-    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(25), 3, 'X'))
-    bmesh.ops.translate(bm, vec=(x - 0.012, y - 0.015, z + 0.035), verts=bm.verts)
-    g = _mesh_object('RevolverCabo', bm, gun_mat, coll)
-    b = g.modifiers.new('Bevel', 'BEVEL')
-    b.width = 0.008
-    b.segments = 3
-    parts.append(g)
+
+    def piece(name, size, off, mat, bevel):
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+        bmesh.ops.translate(bm, vec=off, verts=bm.verts)
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=tilt @ rot)
+        bmesh.ops.translate(bm, vec=base, verts=bm.verts)
+        ob = _mesh_object(name, bm, mat, coll)
+        bv = ob.modifiers.new('Bevel', 'BEVEL')
+        bv.width = bevel
+        bv.segments = 3
+        parts.append(ob)
+        return ob
+
+    # x local = ao longo do quadril, y local = para fora, z = para cima
+    piece('Coldre', (0.06, 0.045, 0.17), (0, 0, -0.07), leather_mat, 0.01)
+    piece('RevolverCabo', (0.035, 0.028, 0.08), (0, -0.004, 0.035), gun_mat, 0.008)
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.02, radius2=0.02, depth=0.04)
-    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Y'))
-    bmesh.ops.translate(bm, vec=(x - 0.012, y, z + 0.005), verts=bm.verts)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
+    bmesh.ops.translate(bm, vec=(0, 0, 0.005), verts=bm.verts)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=tilt @ rot)
+    bmesh.ops.translate(bm, vec=base, verts=bm.verts)
     parts.append(_mesh_object('RevolverTambor', bm, gun_mat, coll))
     for p in parts:
         _bind_to_bone(p, human['rig'], 'spine05')
@@ -584,7 +621,7 @@ def holster(human, leather_mat, gun_mat, coll):
 def cargo_pockets(human, mat, coll):
     j = human['joints']
     parts = []
-    v = human['verts']
+    v = skin_verts(human)
     for side, sgn in (('L', 1), ('R', -1)):
         hip = Vector(j[f'upperleg02.{side}____head'])
         knee = Vector(j[f'lowerleg01.{side}____head'])
@@ -594,7 +631,7 @@ def cargo_pockets(human, mat, coll):
         bm = bmesh.new()
         bmesh.ops.create_cube(bm, size=1.0)
         bmesh.ops.scale(bm, vec=(0.03, 0.15, 0.17), verts=bm.verts)
-        bmesh.ops.translate(bm, vec=(sgn * (outer + 0.006), p.y + 0.005, p.z), verts=bm.verts)
+        bmesh.ops.translate(bm, vec=(sgn * (outer + 0.036), p.y + 0.005, p.z), verts=bm.verts)  # sobre a calça
         ob = _mesh_object(f'BolsoCargo{side}', bm, mat, coll)
         b = ob.modifiers.new('Bevel', 'BEVEL')
         b.width = 0.012
@@ -605,7 +642,7 @@ def cargo_pockets(human, mat, coll):
         bm = bmesh.new()
         bmesh.ops.create_cube(bm, size=1.0)
         bmesh.ops.scale(bm, vec=(0.034, 0.155, 0.045), verts=bm.verts)
-        bmesh.ops.translate(bm, vec=(sgn * (outer + 0.008), p.y + 0.005, p.z + 0.07), verts=bm.verts)
+        bmesh.ops.translate(bm, vec=(sgn * (outer + 0.038), p.y + 0.005, p.z + 0.07), verts=bm.verts)
         ob = _mesh_object(f'BolsoAba{side}', bm, mat, coll)
         b = ob.modifiers.new('Bevel', 'BEVEL')
         b.width = 0.01
@@ -632,7 +669,7 @@ def galocha(human, side, rubber_mat, sole_mat, coll):
     """Bota de borracha robusta (estilo low-poly): cano cilíndrico levemente
     aberto no topo + pé arredondado com solado grosso."""
     j = human['joints']
-    v = human['verts'][sorted(human['remap'].keys())]  # só a pele
+    v = skin_verts(human)
     ankle = Vector(j[f'foot.{side}____head'])
     toe = Vector(j[f'toe3-1.{side}____head']) if f'toe3-1.{side}____head' in j else ankle + Vector((0, -0.16, 0))
     top_z = ankle.z + 0.3
@@ -643,7 +680,7 @@ def galocha(human, side, rubber_mat, sole_mat, coll):
     parts = []
     # cano
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=False, segments=10, radius1=leg_r + 0.012, radius2=leg_r + 0.024, depth=top_z - 0.03)
+    bmesh.ops.create_cone(bm, cap_ends=False, segments=10, radius1=leg_r + 0.018, radius2=leg_r + 0.03, depth=top_z - 0.03)
     bmesh.ops.translate(bm, verts=bm.verts, vec=(cx, cy, (top_z + 0.03) / 2 + 0.0))
     shaft = _mesh_object(f'BotaCano{side}', bm, rubber_mat, coll)
     shaft.modifiers.new('Espessura', 'SOLIDIFY').thickness = 0.008
@@ -652,7 +689,7 @@ def galocha(human, side, rubber_mat, sole_mat, coll):
     heel_y = float(foot_v[:, 1].max()) + 0.015 if len(foot_v) else cy + leg_r
     toe_y = float(foot_v[:, 1].min()) - 0.02 if len(foot_v) else toe.y - 0.05
     foot_cx = float(foot_v[:, 0].mean()) if len(foot_v) else cx
-    foot_w = float(np.ptp(foot_v[:, 0])) + 0.03 if len(foot_v) else leg_r * 2.1 + 0.03
+    foot_w = float(np.ptp(foot_v[:, 0])) + 0.016 if len(foot_v) else leg_r * 2.1 + 0.016
     length = heel_y - toe_y
     # pé afinando para a ponta: mais baixo e mais estreito no bico, como galocha de verdade
     foot_top = ankle.z + 0.035

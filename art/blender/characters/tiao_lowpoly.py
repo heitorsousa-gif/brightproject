@@ -153,7 +153,8 @@ def shirt_keep(c):
     return not (c.y < chest_y - 0.03 and c.z > v0 and abs(c.x) < 0.01 + (c.z - v0) * 0.55)
 
 
-camisa = outfit.garment(human, 'Camisa', shirt_keep, offset=0.02, thickness=0.006, mat=xadrez, subdiv=0,
+# camisa por fora da calça: folga maior que a da calça (0.02) para não brigarem na cintura
+camisa = outfit.garment(human, 'Camisa', shirt_keep, offset=0.027, thickness=0.006, mat=xadrez, subdiv=0,
                         wrinkle=0.004, wrinkle_size=0.12, hem=(reg['hip'] + 0.04, 0.09, 0.025), relax=3)
 S.facet(camisa, ratio=0.3)
 if part == 'corpo':
