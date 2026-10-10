@@ -2,6 +2,8 @@
 // Gera artes conceituais a partir de prompts.json usando uma API de imagem.
 //
 // Provedores (escolhidos pela variável de ambiente presente):
+//   POLLINATIONS_API_KEY -> Pollinations (gen.pollinations.ai). Modelo em POLLINATIONS_MODEL
+//                      (padrão "flux"; liste os disponíveis com --list-models)
 //   GEMINI_API_KEY  -> Google. Modelo em GEMINI_IMAGE_MODEL:
 //                      "gemini-3-pro-image" (padrão; aceita imagens de referência de estilo)
 //                      "gemini-2.5-flash-image" / "gemini-3.1-flash-image" (mais rápidos)
@@ -31,10 +33,33 @@ const only = args.filter((a) => !a.startsWith('--'));
 const spec = JSON.parse(await readFile(path.join(here, 'prompts.json'), 'utf8'));
 await mkdir(outDir, { recursive: true });
 
-const provider = process.env.GEMINI_API_KEY ? 'gemini' : process.env.OPENAI_API_KEY ? 'openai' : null;
+const POLL_KEY = process.env.POLLINATIONS_API_KEY || process.env.POLLINATIONS_TOKEN;
+const POLL_BASE = 'https://gen.pollinations.ai';
+const provider = POLL_KEY ? 'pollinations' : process.env.GEMINI_API_KEY ? 'gemini' : process.env.OPENAI_API_KEY ? 'openai' : null;
 if (!provider) {
-  console.error('Defina GEMINI_API_KEY ou OPENAI_API_KEY no ambiente.');
+  console.error('Defina POLLINATIONS_API_KEY, GEMINI_API_KEY ou OPENAI_API_KEY no ambiente.');
   process.exit(1);
+}
+
+if (args.includes('--list-models')) {
+  if (provider !== 'pollinations') { console.error('--list-models só para Pollinations.'); process.exit(1); }
+  const res = await fetch(`${POLL_BASE}/image/models`, { headers: { Authorization: `Bearer ${POLL_KEY}` } });
+  console.log(JSON.stringify(await res.json(), null, 2));
+  process.exit(0);
+}
+
+const POLL_SIZES = { '16:9': [1920, 1080], '3:4': [1152, 1536], '1:1': [1280, 1280] };
+
+async function genPollinations(prompt, aspect, seed) {
+  const model = process.env.POLLINATIONS_MODEL || 'flux';
+  const [width, height] = POLL_SIZES[aspect] || POLL_SIZES['1:1'];
+  const qs = new URLSearchParams({ model, width, height, seed: String(seed), nologo: 'true', enhance: 'false', safe: 'false' });
+  const url = `${POLL_BASE}/image/${encodeURIComponent(prompt)}?${qs}`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${POLL_KEY}` } });
+  if (!res.ok) throw new Error(`Pollinations ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const type = res.headers.get('content-type') || '';
+  if (!type.startsWith('image/')) throw new Error(`Pollinations devolveu ${type}: ${(await res.text()).slice(0, 200)}`);
+  return Buffer.from(await res.arrayBuffer());
 }
 
 const OPENAI_SIZES = {
@@ -108,7 +133,8 @@ async function genGeminiFlash(model, prompt, aspect, ref) {
   return Buffer.from((img.inlineData || img.inline_data).data, 'base64');
 }
 
-async function generate(img, prompt) {
+async function generate(img, prompt, variant = 1) {
+  if (provider === 'pollinations') return genPollinations(prompt, img.aspect, 1852 + variant * 97);
   if (provider === 'openai') return genOpenAI(prompt, img.aspect);
   const model = process.env.GEMINI_IMAGE_MODEL || 'gemini-3-pro-image';
   if (model.startsWith('imagen')) return genImagen(model, prompt, img.aspect);
@@ -128,7 +154,7 @@ for (const img of spec.images) {
     if (!force && (await exists(file))) { console.log(`= ${path.basename(file)} (já existe)`); continue; }
     process.stdout.write(`> ${path.basename(file)} [${provider}] ... `);
     try {
-      await writeFile(file, await generate(img, prompt));
+      await writeFile(file, await generate(img, prompt, v));
       console.log('ok');
     } catch (e) {
       console.log('ERRO');
