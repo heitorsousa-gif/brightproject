@@ -60,11 +60,12 @@ def curl_fingers(rig, side, degrees=55, thumb=25):
     across = (rig.pose.bones[f'finger2-1.{side}'].head - rig.pose.bones[f'finger5-1.{side}'].head).normalized()
     axis = hand_dir.cross(across).normalized()
     # sinal escolhido para fechar em direção à palma
+    # no esqueleto do MakeHuman o dedo fecha girando em torno da normal calculada
     for f in range(2, 6):
         for seg in range(1, 4):
-            rotate_global(rig, f'finger{f}-{seg}.{side}', across, degrees * (1 if side == 'L' else -1))
+            rotate_global(rig, f'finger{f}-{seg}.{side}', axis, degrees * (1 if side == 'L' else -1))
     for seg in range(1, 4):
-        rotate_global(rig, f'finger1-{seg}.{side}', axis, thumb)
+        rotate_global(rig, f'finger1-{seg}.{side}', across, thumb * (1 if side == 'L' else -1))
 
 
 def hand_point(rig, side):

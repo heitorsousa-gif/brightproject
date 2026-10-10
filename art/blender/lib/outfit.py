@@ -317,14 +317,14 @@ def collar(human, mat, coll):
     nz = reg['neck']
     ring = v[(v[:, 2] > nz - 0.012) & (v[:, 2] < nz + 0.012)]
     cx, cy = float(ring[:, 0].mean()), float(ring[:, 1].mean())
-    rx = float(np.abs(ring[:, 0] - cx).max()) + 0.014
-    ry = float(np.abs(ring[:, 1] - cy).max()) + 0.014
-    prof = [(0.0, -0.012), (0.004, 0.022), (0.012, 0.03), (0.034, 0.004), (0.046, -0.022)]  # (expansão, altura)
+    rx = float(np.abs(ring[:, 0] - cx).max()) + 0.008
+    ry = float(np.abs(ring[:, 1] - cy).max()) + 0.008
+    prof = [(0.0, -0.01), (0.003, 0.016), (0.009, 0.022), (0.024, 0.004), (0.032, -0.014)]  # (expansão, altura)
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new('UVMap')
     rows = []
     segs = 40
-    gap = 0.42
+    gap = 0.6
     for i in range(segs + 1):
         a = -math.pi / 2 + gap + (2 * math.pi - 2 * gap) * i / segs
         row = []
@@ -619,3 +619,64 @@ def cajado(wood_mat, coll, base, top):
     s = ob.modifiers.new('Subdiv', 'SUBSURF')
     s.levels = s.render_levels = 1
     return ob
+
+
+def galocha(human, side, rubber_mat, sole_mat, coll):
+    """Bota de borracha robusta (estilo low-poly): cano cilíndrico levemente
+    aberto no topo + pé arredondado com solado grosso."""
+    j = human['joints']
+    v = human['verts'][sorted(human['remap'].keys())]  # só a pele
+    ankle = Vector(j[f'foot.{side}____head'])
+    toe = Vector(j[f'toe3-1.{side}____head']) if f'toe3-1.{side}____head' in j else ankle + Vector((0, -0.16, 0))
+    top_z = ankle.z + 0.3
+    # raio da canela na altura do topo do cano
+    ring = v[(np.abs(v[:, 2] - top_z) < 0.012) & (np.abs(v[:, 0] - ankle.x) < 0.09)]
+    leg_r = float(np.mean(np.hypot(ring[:, 0] - ring[:, 0].mean(), ring[:, 1] - ring[:, 1].mean()))) if len(ring) else 0.05
+    cx, cy = (float(ring[:, 0].mean()), float(ring[:, 1].mean())) if len(ring) else (ankle.x, ankle.y)
+    parts = []
+    # cano
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=False, segments=10, radius1=leg_r + 0.012, radius2=leg_r + 0.024, depth=top_z - 0.03)
+    bmesh.ops.translate(bm, verts=bm.verts, vec=(cx, cy, (top_z + 0.03) / 2 + 0.0))
+    shaft = _mesh_object(f'BotaCano{side}', bm, rubber_mat, coll)
+    shaft.modifiers.new('Espessura', 'SOLIDIFY').thickness = 0.008
+    # pé: caixa chanfrada do calcanhar até a ponta do pé do corpo
+    foot_v = v[(v[:, 2] < ankle.z + 0.02) & (np.abs(v[:, 0] - ankle.x) < 0.09)]
+    heel_y = float(foot_v[:, 1].max()) + 0.015 if len(foot_v) else cy + leg_r
+    toe_y = float(foot_v[:, 1].min()) - 0.02 if len(foot_v) else toe.y - 0.05
+    foot_cx = float(foot_v[:, 0].mean()) if len(foot_v) else cx
+    foot_w = float(np.ptp(foot_v[:, 0])) + 0.03 if len(foot_v) else leg_r * 2.1 + 0.03
+    length = heel_y - toe_y
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(foot_w, length, 0.11), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=(foot_cx, (heel_y + toe_y) / 2, 0.07), verts=bm.verts)
+    foot = _mesh_object(f'BotaPe{side}', bm, rubber_mat, coll)
+    b = foot.modifiers.new('Bevel', 'BEVEL')
+    b.width = 0.03
+    b.segments = 2
+    # solado
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(foot_w + 0.008, length + 0.012, 0.024), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=(foot_cx, (heel_y + toe_y) / 2, 0.012), verts=bm.verts)
+    sole = _mesh_object(f'BotaSola{side}', bm, sole_mat, coll)
+    b = sole.modifiers.new('Bevel', 'BEVEL')
+    b.width = 0.008
+    for p in (shaft, foot, sole):
+        for poly in p.data.polygons:
+            poly.use_smooth = False
+    _bind_to_bone(shaft, human['rig'], f'lowerleg02.{side}')
+    _bind_to_bone(foot, human['rig'], f'foot.{side}')
+    _bind_to_bone(sole, human['rig'], f'foot.{side}')
+    return [shaft, foot, sole]
+
+
+def hide_body_region(body, name, keep_fn):
+    """Esconde partes do corpo cobertas por peças sólidas (ex.: pés dentro das botas)."""
+    vg = body.vertex_groups.new(name=name)
+    vg.add([v.index for v in body.data.vertices if keep_fn(v.co)], 1.0, 'REPLACE')
+    m = body.modifiers.new('Ocultar_' + name, 'MASK')
+    m.vertex_group = name
+    m.invert_vertex_group = True
+    return m

@@ -49,6 +49,24 @@ Isso cria o mapa `/Game/LODO/Maps/CampoDeTestes` com sol, céu, neblina volumét
 água e as 7 estações. Depois aperte **Play** (Alt+P). Rodar o script de novo
 reconstrói o mapa.
 
+## 5. Importar o Tião (modelo 3D)
+
+O modelo low-poly do Tião sai do Blender em `unreal/LODO/SourceArt/Characters/Tiao/`
+(`SK_Tiao.fbx` com esqueleto de 163 ossos e `SM_Cajado.fbx`). As cores vêm como
+**cores de vértice**, então ele não precisa de texturas.
+
+No editor: **Tools** → **Execute Python Script...** →
+`unreal/LODO/Content/Python/lodo_importar_tiao.py`. Ele importa os dois arquivos para
+`/Game/LODO/Characters/Tiao` e aplica o material `M_LODO_CorDeVertice`.
+
+Para ele andar com animações, o próximo passo é redirecionar (retarget) as animações
+do Manny para o esqueleto do Tião com o **IK Retargeter**. Enquanto isso, o jogo usa
+o boneco provisório ou o Manny.
+
+Para regenerar o modelo depois de mudanças no Blender:
+`python art/blender/characters/tiao_lowpoly.py -- art/renders/tmp --part corpo --fbx unreal/LODO/SourceArt/Characters/Tiao/SK_Tiao.fbx`
+(precisa do módulo `bpy` 4.2 e dos dados do MakeHuman: `art/blender/fetch_assets.sh`).
+
 ## Controles
 
 | Tecla | Ação |

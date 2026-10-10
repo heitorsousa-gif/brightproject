@@ -169,7 +169,7 @@ def eye(name='Olho'):
     return m
 
 
-def plaid(colors=((0.32, 0.07, 0.05), (0.12, 0.05, 0.04), (0.72, 0.62, 0.5)), scale=14.0, name='Xadrez', dirt=0.5):
+def plaid(colors=((0.32, 0.07, 0.05), (0.12, 0.05, 0.04), (0.72, 0.62, 0.5)), scale=14.0, name='Xadrez', dirt=0.5, fade=0.35):
     """Flanela xadrez desbotada (inspirada no figurino de referência)."""
     m, n = new_material(name)
     if n is None:
@@ -188,8 +188,8 @@ def plaid(colors=((0.32, 0.07, 0.05), (0.12, 0.05, 0.04), (0.72, 0.62, 0.5)), sc
     # trama do tecido + desbotado + sujeira
     co = n.coord('Object')
     weave = n.wave(n.mapping(n.coord('UV'), (420, 420, 1)), 1, 'BANDS', 'X', 'SIN')
-    fade = n.noise(co, scale=3, detail=3)
-    col = n.mix(col, (0.55, 0.5, 0.42), n.math('MULTIPLY', fade, 0.35))
+    fade_n = n.noise(co, scale=3, detail=3)
+    col = n.mix(col, (0.55, 0.5, 0.42), n.math('MULTIPLY', fade_n, fade))
     grime = n.ramp(n.noise(co, scale=6, detail=8), [(0.45, (0, 0, 0)), (0.75, (1, 1, 1))])
     col = n.mix(col, (0.12, 0.1, 0.07), n.math('MULTIPLY', grime, dirt))
     n.principled(**{'Base Color': col, 'Roughness': 0.9, 'Sheen Weight': 0.4, 'Sheen Roughness': 0.6,
@@ -410,9 +410,23 @@ def orelhao_shell(name='OrelhaoCasca', color=(0.75, 0.25, 0.04)):
     return m
 
 
+def flat(color=(0.03, 0.03, 0.03), name='Chapado', rough=0.8, var=0.25, speck_color=None, speck=0.0, scale=30.0):
+    """Cor pintada fosca (estilo low-poly), com variação suave e pintas opcionais (grisalho)."""
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    col = n.mix(color, tuple(min(1.0, c * (1 + var * 2)) for c in color), n.noise(co, 6, 3))
+    if speck_color and speck > 0:
+        mask = n.ramp(n.noise(co, scale, 2), [(1 - speck - 0.02, (0, 0, 0)), (1 - speck, (1, 1, 1))])
+        col = n.mix(col, speck_color, mask)
+    n.principled(**{'Base Color': col, 'Roughness': rough, 'Specular IOR Level': 0.3})
+    return m
+
+
 LIB = {
     'skin': skin, 'eye': eye, 'plaid': plaid, 'fabric': fabric, 'leather': leather, 'rubber': rubber,
     'metal': metal, 'canvas': canvas, 'plaster': plaster, 'concrete': concrete, 'clay_tile': clay_tile,
     'wood': wood, 'plastic': plastic, 'glass_dirty': glass_dirty, 'floodwater': floodwater,
-    'leaves': leaves, 'fungus': fungus, 'orelhao_shell': orelhao_shell,
+    'leaves': leaves, 'fungus': fungus, 'orelhao_shell': orelhao_shell, 'flat': flat,
 }

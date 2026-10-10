@@ -12,3 +12,7 @@ unreal/LODO/Saved/
 unreal/LODO/DerivedDataCache/
 unreal/LODO/.vs/
 unreal/LODO/*.sln
+*_export.blend
+__pycache__/
+*.pyc
+*.blend1
