@@ -136,14 +136,22 @@ def check(rig, body, label, tol=0.0015):
     return rows
 
 
+def _groups(rig, pts, top=3):
+    """Agrupa pontos pelo osso mais próximo (a média de pontos espalhados engana)."""
+    by = {}
+    for p in pts:
+        by.setdefault(_nearest_bone(rig, p), []).append(p)
+    out = sorted(by.items(), key=lambda kv: -len(kv[1]))[:top]
+    return [(name, len(ps), np.mean(ps, axis=0)) for name, ps in out]
+
+
 def report(rows, rig, path, min_count=3):
     lines = []
     for label, kind, what, n, pts in rows:
         if n < min_count:
             continue
-        c = pts.mean(axis=0)
-        lines.append(f'{label:10s} {kind:28s} {what:22s} {n:5d} vért.  perto de {_nearest_bone(rig, c):16s} '
-                     f'({c[0]:+.2f}, {c[1]:+.2f}, {c[2]:.2f})')
+        where = '; '.join(f'{b} {k} ({c[0]:+.2f},{c[1]:+.2f},{c[2]:.2f})' for b, k, c in _groups(rig, pts))
+        lines.append(f'{label:10s} {kind:22s} {what:16s} {n:4d}  {where}')
     text = '\n'.join(lines) if lines else 'nenhum problema acima do limite'
     with open(path, 'w') as f:
         f.write(text + '\n')
