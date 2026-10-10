@@ -275,7 +275,7 @@ void ALodoCharacter::HandleInput(float Dt)
 	if (bInventoryOpen)
 	{
 		const FKey CraftKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
-		for (int32 i = 0; i < UE_ARRAY_COUNT(CraftKeys); ++i)
+		for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(CraftKeys)); ++i)
 		{
 			if (PC->WasInputKeyJustPressed(CraftKeys[i]) && ULodoInventoryComponent::Recipes().IsValidIndex(i))
 			{
@@ -695,7 +695,7 @@ void ALodoCharacter::StartAction(const FLodoContext& Ctx)
 	{
 		PlayAnimMontage(Montage);
 	}
-	OnTraversalStarted(Ctx.Type, Action.Duration);
+	OnTraversalStarted(Ctx.Type, static_cast<float>(Action.Duration));
 }
 
 void ALodoCharacter::UpdateAction(float Dt)

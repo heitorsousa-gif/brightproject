@@ -65,13 +65,13 @@ void ALodoHUD::DrawHUD()
 		TArray<FString> Lines;
 		R->Body.ParseIntoArray(Lines, TEXT("\n"), false);
 		const float LineH = 26.f;
-		const float PH = 110.f + Lines.Num() * LineH;
+		const float PH = 110.f + static_cast<float>(Lines.Num()) * LineH;
 		const float PY = (H - PH) * 0.5f;
 		DrawRect(Paper, PX, PY, PW, PH);
 		DrawText(R->Title, Rust, PX + 32.f, PY + 24.f, Big, 1.f);
 		for (int32 i = 0; i < Lines.Num(); ++i)
 		{
-			DrawText(Lines[i], Ink, PX + 32.f, PY + 72.f + i * LineH, Font, 1.f);
+			DrawText(Lines[i], Ink, PX + 32.f, PY + 72.f + static_cast<float>(i) * LineH, Font, 1.f);
 		}
 		DrawCenteredText(TEXT("E / Espaço para fechar"), W * 0.5f, PY + PH + 14.f, Paper);
 		return;
@@ -150,7 +150,7 @@ void ALodoHUD::DrawHUD()
 		ULodoInventoryComponent* Inv = C->GetInventory();
 		const float PX = 40.f, PY = 90.f, PW = 420.f;
 		const TArray<FLodoRecipe>& Recipes = ULodoInventoryComponent::Recipes();
-		const float PH = 120.f + Inv->GetAll().Num() * 26.f + Recipes.Num() * 30.f + 60.f;
+		const float PH = 120.f + static_cast<float>(Inv->GetAll().Num()) * 26.f + static_cast<float>(Recipes.Num()) * 30.f + 60.f;
 		DrawPanel(PX, PY, PW, PH, 0.8f);
 		DrawText(TEXT("MOCHILA"), Rust, PX + 20.f, PY + 16.f, Big, 0.9f);
 		float LY = PY + 60.f;
@@ -196,8 +196,9 @@ void ALodoHUD::DrawHUD()
 			TEXT("H  esconder esta ajuda"),
 		};
 		const float HX = 28.f;
-		float HY = H - 30.f - UE_ARRAY_COUNT(Help) * 22.f;
-		DrawPanel(HX - 12.f, HY - 10.f, 470.f, UE_ARRAY_COUNT(Help) * 22.f + 20.f, 0.45f);
+		const float HelpH = static_cast<float>(UE_ARRAY_COUNT(Help)) * 22.f;
+		float HY = H - 30.f - HelpH;
+		DrawPanel(HX - 12.f, HY - 10.f, 470.f, HelpH + 20.f, 0.45f);
 		for (const TCHAR* L : Help)
 		{
 			DrawText(L, Paper, HX, HY, Font, 0.95f);
