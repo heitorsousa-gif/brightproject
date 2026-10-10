@@ -46,7 +46,9 @@ No editor: **Tools** → **Execute Python Script...** → escolha
 `unreal/LODO/Content/Python/lodo_campo_de_testes.py`.
 
 Isso cria o mapa `/Game/LODO/Maps/CampoDeTestes` com sol, céu, neblina volumétrica,
-água e as 7 estações. Depois aperte **Play** (Alt+P). Rodar o script de novo
+água e as 7 estações. Se o kit de objetos de Teresina ainda não foi importado, o script
+importa sozinho e usa caixa d'água, orelhão, cadeiras, rede, casas meio submersas,
+carnaúbas e aguapé no cenário. Depois aperte **Play** (Alt+P). Rodar o script de novo
 reconstrói o mapa.
 
 ## 5. Importar o Tião (modelo 3D)
