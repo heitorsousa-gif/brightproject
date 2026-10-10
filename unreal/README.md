@@ -8,7 +8,7 @@ mapa de testes é montado por um script Python do editor (`Content/Python/`).
 1. **Conta e launcher:** crie uma conta Epic Games e instale o **Epic Games Launcher**
    (https://www.epicgames.com/download).
 2. **Engine:** no launcher, aba **Unreal Engine** → **Biblioteca** → botão **+** ao lado
-   de "Versões do Motor" → escolha a **5.5** (ou mais nova) → **Instalar**.
+   de "Versões do Motor" → escolha a **5.8** → **Instalar**. O projeto já aponta para a 5.8.
    Ocupa uns 40 a 60 GB. Pode desmarcar plataformas que não vai usar (Android, iOS, Linux).
 3. **Visual Studio 2022 Community** (https://visualstudio.microsoft.com), necessário para
    compilar o C++. No instalador marque:
@@ -25,7 +25,7 @@ No Mac funciona também: troque o Visual Studio pelo **Xcode** da App Store.
 ## 2. Abrir o projeto
 
 1. Baixe o repositório e vá para a branch `claude/post-apocalyptic-piaui-game-xzy9r3`.
-2. Se instalou uma versão diferente da 5.5: clique com o botão direito em
+2. Se um dia usar outra versão: clique com o botão direito em
    `unreal/LODO/LODO.uproject` → **Switch Unreal Engine version** → escolha a sua.
 3. Dê dois cliques em `LODO.uproject`. A Unreal vai perguntar se quer **compilar os
    módulos que faltam** → **Sim**. A primeira compilação demora alguns minutos.
