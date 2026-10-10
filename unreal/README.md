@@ -10,12 +10,16 @@ mapa de testes é montado por um script Python do editor (`Content/Python/`).
 2. **Engine:** no launcher, aba **Unreal Engine** → **Biblioteca** → botão **+** ao lado
    de "Versões do Motor" → escolha a **5.8** → **Instalar**. O projeto já aponta para a 5.8.
    Ocupa uns 40 a 60 GB. Pode desmarcar plataformas que não vai usar (Android, iOS, Linux).
-3. **Visual Studio 2022 Community** (https://visualstudio.microsoft.com), necessário para
-   compilar o C++. No instalador marque:
+3. **Visual Studio Community** (https://visualstudio.microsoft.com), necessário para
+   compilar o C++. A UE 5.8 pede o compilador **MSVC 14.38 ou mais novo** (o preferido é o
+   **v14.50**, que vem no Visual Studio 2026; o 2022 atualizado também serve). No instalador marque:
    - **Desenvolvimento de jogos com C++** (e, nos detalhes à direita, **Unreal Engine installer**
      e **IDE support for Unreal Engine** se aparecerem);
    - **Desenvolvimento para desktop com C++**;
-   - o **Windows 11 SDK** (ou 10) mais recente e o **.NET Framework 4.8 SDK**.
+   - na aba **Componentes individuais**: **MSVC Build Tools v14.50 para x64/x86** (ou o MSVC
+     mais recente da lista), **Windows 11 SDK 10.0.22621** ou mais novo e **.NET Framework 4.8 SDK**.
+   - Se a Unreal disser "No valid Visual C++ toolchain was found" ou "Unable to find valid SDK(s)
+     for Win64", falta um desses componentes.
 
 Requisitos práticos: placa de vídeo com DirectX 12 (GTX 1070 / RX 5700 para cima),
 32 GB de RAM recomendados, SSD com uns 100 GB livres.
@@ -25,6 +29,9 @@ No Mac funciona também: troque o Visual Studio pelo **Xcode** da App Store.
 ## 2. Abrir o projeto
 
 1. Baixe o repositório e vá para a branch `claude/post-apocalyptic-piaui-game-xzy9r3`.
+   Deixe o projeto num **caminho curto e sem espaços nem parênteses**, por exemplo
+   `C:\LODO\unreal\LODO\LODO.uproject`: a compilação gera arquivos com nomes longos e o
+   Windows falha acima de 260 caracteres.
 2. Se um dia usar outra versão: clique com o botão direito em
    `unreal/LODO/LODO.uproject` → **Switch Unreal Engine version** → escolha a sua.
 3. Dê dois cliques em `LODO.uproject`. A Unreal vai perguntar se quer **compilar os
