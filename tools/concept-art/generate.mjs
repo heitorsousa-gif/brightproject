@@ -150,12 +150,16 @@ for (const img of spec.images) {
     ? [img.prompt, spec.character_style].join(' ')
     : [img.prompt, spec.setting, spec.style].join(' ');
   for (let v = 1; v <= variants; v++) {
-    const file = path.join(outDir, variants > 1 ? `${img.id}_v${v}.png` : `${img.id}.png`);
-    if (!force && (await exists(file))) { console.log(`= ${path.basename(file)} (já existe)`); continue; }
+    const base = path.join(outDir, variants > 1 ? `${img.id}_v${v}` : img.id);
+    const found = (await Promise.all(['.jpg', '.png', '.webp'].map(async (e) => ((await exists(base + e)) ? base + e : null)))).find(Boolean);
+    const file = found || base + '.png';
+    if (!force && found) { console.log(`= ${path.basename(file)} (já existe)`); continue; }
     process.stdout.write(`> ${path.basename(file)} [${provider}] ... `);
     try {
-      await writeFile(file, await generate(img, prompt, v));
-      console.log('ok');
+      const buf = await generate(img, prompt, v);
+      const ext = buf[0] === 0xff && buf[1] === 0xd8 ? '.jpg' : buf[0] === 0x89 ? '.png' : buf.slice(8, 12).toString() === 'WEBP' ? '.webp' : '.png';
+      await writeFile(base + ext, buf);
+      console.log('ok', path.basename(base + ext));
     } catch (e) {
       console.log('ERRO');
       console.error(`  ${e.message}`);
