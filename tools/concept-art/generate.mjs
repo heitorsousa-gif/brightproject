@@ -3,7 +3,8 @@
 //
 // Provedores (escolhidos pela variável de ambiente presente):
 //   GEMINI_API_KEY  -> Google. Modelo em GEMINI_IMAGE_MODEL:
-//                      "gemini-2.5-flash-image" (padrão; aceita imagens de referência de estilo)
+//                      "gemini-3-pro-image" (padrão; aceita imagens de referência de estilo)
+//                      "gemini-2.5-flash-image" / "gemini-3.1-flash-image" (mais rápidos)
 //                      "imagen-4.0-generate-001" / "imagen-4.0-ultra-generate-001"
 //   OPENAI_API_KEY  -> OpenAI Images (gpt-image-1 ou dall-e-3, via OPENAI_IMAGE_MODEL)
 //
@@ -94,7 +95,10 @@ async function genGeminiFlash(model, prompt, aspect, ref) {
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
     body: JSON.stringify({
       contents: [{ parts }],
-      generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: aspect } },
+      generationConfig: {
+        responseModalities: ['IMAGE'],
+        imageConfig: { aspectRatio: aspect, ...(model.includes('pro') || model.includes('3.1') ? { imageSize: process.env.GEMINI_IMAGE_SIZE || '2K' } : {}) },
+      },
     }),
   });
   const json = await res.json();
@@ -106,7 +110,7 @@ async function genGeminiFlash(model, prompt, aspect, ref) {
 
 async function generate(img, prompt) {
   if (provider === 'openai') return genOpenAI(prompt, img.aspect);
-  const model = process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image';
+  const model = process.env.GEMINI_IMAGE_MODEL || 'gemini-3-pro-image';
   if (model.startsWith('imagen')) return genImagen(model, prompt, img.aspect);
   return genGeminiFlash(model, prompt, img.aspect, await findRef(img.ref || (img.id.startsWith('char_') ? 'ref_joel_costume' : null)));
 }
