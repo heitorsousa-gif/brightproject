@@ -45,7 +45,7 @@ No máximo 2 ou 3 marcas de Teresina por cena. Vegetação presente, nunca cobri
 | Floresta alagada com dois personagens | água na cintura, raios de luz, lentilha-d'água, troncos com musgo | Parque Encontro dos Rios alagado: mangueiras, babaçus, carnaúbas, aguapé | `hero_02_parque_alagado` |
 | Cânion urbano com passarela tomada por trepadeiras | trepadeiras em cascata, carros brancos, espelho d'água com plantas | Av. Frei Serafim: passarela de pedestres desabando, palmeiras do canteiro central | `hero_03_frei_serafim` |
 | Interior escuro com luz quente | luz pelas janelas, poeira, silhueta, objetos de uma vida interrompida | sobrado colonial do Centro: janelas de madeira, rede, altar de santo, escada sumindo na água | `hero_04_interior_sobrado` |
-| Figurino do Joel | realismo de tecido, desgaste, xadrez desbotado, alças de couro com argolas | Tião: camisa xadrez, chapéu de couro de vaqueiro, botas de borracha com lama do rio | `char_01_tiao` |
+| Figurino do Joel | realismo de tecido, desgaste, xadrez desbotado, alças de couro com argolas | Tião: camisa xadrez de manga curta, boné "Piauí sem Fome", botas de borracha com lama do rio | `approved/char_tiao.webp` |
 
 ## Paleta
 
@@ -82,11 +82,20 @@ No máximo 2 ou 3 marcas de Teresina por cena. Vegetação presente, nunca cobri
 
 A vista do `hero_01_mirante_centro` funciona como a imagem-chave do jogo (capa, tela de título).
 
+## Personagens aprovados
+
+As fichas em `docs/concept/approved/` são a referência oficial (canon) para concept,
+modelagem e jogo. Onde elas diferem do texto antigo, valem as fichas.
+
+- **Tião** (`char_tiao.webp`): cabelo curto cacheado grisalho, bigode grosso com barba rala grisalha, boné bege desbotado com "Piauí sem Fome" (o programa de governo de antes da Cheia), camisa xadrez de manga curta em bege, marrom e laranja desbotados, aberta no peito, mochila militar verde-oliva com bolsos laterais, lanterna preta na alça esquerda, revólver em coldre de couro marrom, relógio de pulso preto, calça cargo verde-oliva rasgada com remendo no joelho, botas de borracha pretas enlameadas, cajado de madeira.
+- **Jaci** (`char_jaci.webp`): coque com pano vermelho, camisa de futebol listrada em vermelho e bege, grande demais, bermuda cargo verde-oliva desfiada, descalça, tornozeleiras de contas, pernas com lama seca, bolsa de lona a tiracolo, remo de madeira amarrado nas costas, baladeira na cintura.
+- **Maria Clara** (`char_maria_clara.webp`): cabelo preto longo, ondulado e molhado, com tranças finas amarradas, sardas, bata de linho cru rasgada e molhada, pontas dos dedos sujas de tinta vermelha, olhar desconfiado. As marcas do fungo no pescoço não aparecem na ficha: ficam escondidas e são reveladas mais tarde na história.
+
 ## Silhuetas dos personagens
 
 Cada personagem precisa ser reconhecível só pelo contorno, de longe, num telhado:
 
-- **Tião:** chapéu de couro com a aba frontal levantada em meia-lua, mochila alta com rolo de corda, cano na mão.
+- **Tião:** boné desbotado, bigode grosso, mochila militar alta, cajado de madeira na mão.
 - **Jaci:** baixa e magra, coque preso com pano vermelho, remo curto nas costas, baladeira na cintura, descalça.
 - **Febril:** postura humana torta, cabeça caída para um lado, braços à frente.
 - **Matraca:** cabeça aberta em placas de fungo como uma flor, corpo magro curvado.

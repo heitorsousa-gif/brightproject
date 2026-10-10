@@ -44,7 +44,21 @@ EVITAR: excesso de detalhe espalhado pelo quadro, cidade inteira submersa, cores
 
 ## Bloco A · Personagens (ficha de personagem)
 
-### A1 · Tião
+**A1, A2 e A3 já estão aprovados** (`docs/concept/approved/`). O Tião aprovado usa boné
+"Piauí sem Fome" e cajado de madeira no lugar do chapéu de couro e do cano. Se o
+ChatGPT perder a consistência numa cena, cole a descrição canônica abaixo junto com o prompt:
+
+```
+Tião (use exatamente a ficha aprovada): homem de 52 anos, cabelo curto cacheado grisalho, bigode grosso com barba rala grisalha, boné bege desbotado escrito "Piauí sem Fome", camisa xadrez de manga curta em bege, marrom e laranja desbotados, mochila militar verde-oliva, lanterna preta na alça esquerda, revólver em coldre de couro marrom, calça cargo verde-oliva rasgada, botas de borracha pretas enlameadas, cajado de madeira.
+```
+```
+Jaci (use exatamente a ficha aprovada): menina de 15 anos, magra, pele morena queimada de sol, cabelo preso num coque com pano vermelho, camisa de futebol listrada vermelha e bege grande demais, bermuda cargo verde-oliva desfiada, descalça com tornozeleiras de contas, lama seca nas pernas, bolsa de lona a tiracolo, remo de madeira nas costas, baladeira na cintura.
+```
+```
+Maria Clara (use exatamente a ficha aprovada): mulher de 24 anos, cabelo preto longo ondulado e molhado com tranças finas, sardas, bata de linho cru rasgada e molhada, pontas dos dedos sujas de tinta vermelha, olhar desconfiado.
+```
+
+### A1 · Tião (aprovado, prompt original)
 
 ```
 Ficha de personagem, fundo cinza neutro liso, três vistas lado a lado do mesmo homem: frente, perfil e costas. Corpo inteiro, iluminação de estúdio suave.
@@ -56,7 +70,7 @@ Figurino (realista e gasto, tecido com textura visível): chapéu de couro de va
 Sem pose heroica. Postura natural, levemente curvada.
 ```
 
-### A2 · Jaci
+### A2 · Jaci (aprovada)
 
 ```
 Mesma composição de ficha (frente, perfil, costas), mesmo fundo e luz da ficha do Tião.
@@ -66,7 +80,7 @@ Jaci, 15 anos, nasceu durante a Cheia e cresceu com os barqueiros. Baixa, magra 
 Figurino: camisa de time de futebol grande demais e desbotada, calça cortada na altura do joelho, descalça com pulseiras de corda nos tornozelos, lama do rio nas pernas. Um remo curto preso nas costas e uma baladeira (estilingue de madeira) na cintura. Pequena bolsa de pano a tiracolo.
 ```
 
-### A3 · Maria Clara
+### A3 · Maria Clara (aprovada)
 
 ```
 Retrato de meio corpo, fundo neutro escuro, luz lateral suave.
@@ -237,13 +251,13 @@ Segundo andar de um sobrado colonial no Centro. A escada desce e some na água e
 
 ## Bloco D · Sequência narrativa da Fase 1 "A Laje" (storyboard)
 
-Peça antes: **"Agora vamos fazer uma sequência de 6 quadros da mesma história. Mantenha o Tião, a luz e o lugar consistentes entre os quadros. Proporção 16:9, estilo de storyboard pintado."**
+Peça antes: **"Agora vamos fazer uma sequência de 6 quadros da mesma história. Mantenha o Tião da ficha aprovada (boné, bigode, camisa xadrez, cajado), a luz e o lugar consistentes entre os quadros. Proporção 16:9, estilo de storyboard pintado."**
 
 ```
 Quadro 1: Fim de tarde. Tião acorda na rede do refúgio na laje, a fogueira quase apagada, e olha para as torres da Catedral ao longe, onde uma vela acaba de acender numa janela.
 ```
 ```
-Quadro 2: Tião pega a mochila na bancada, confere as 3 balas do revólver e amarra o chapéu. Plano fechado nas mãos.
+Quadro 2: Tião pega a mochila na bancada, confere as 3 balas do revólver e ajeita o boné. Plano fechado nas mãos.
 ```
 ```
 Quadro 3: Tião atravessa uma prancha de madeira estreita entre duas lajes, água escura três andares abaixo. Câmera de baixo para cima.
