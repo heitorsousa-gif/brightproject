@@ -424,9 +424,26 @@ def flat(color=(0.03, 0.03, 0.03), name='Chapado', rough=0.8, var=0.25, speck_co
     return m
 
 
+def stripes(colors=((0.3, 0.03, 0.03), (0.35, 0.3, 0.22)), width=0.06, name='Listras', dirt=0.3, axis='X'):
+    """Listras verticais (camisa de time) em coordenadas do objeto, com sujeira pintada."""
+    m, n = new_material(name)
+    if n is None:
+        return m
+    co = n.coord('Object')
+    comp = {'X': 0, 'Y': 1, 'Z': 2}[axis]
+    v = n.sep(co)[comp]
+    band = n.math('FRACT', n.math('DIVIDE', v, width * 2))
+    mask = n.math('GREATER_THAN', band, 0.5)
+    col = n.mix(colors[0], colors[1], mask)
+    grime = n.ramp(n.noise(co, 5, 6), [(0.45, (0, 0, 0)), (0.75, (1, 1, 1))])
+    col = n.mix(col, (0.06, 0.045, 0.03), n.math('MULTIPLY', grime, dirt))
+    n.principled(**{'Base Color': col, 'Roughness': 0.85})
+    return m
+
+
 LIB = {
     'skin': skin, 'eye': eye, 'plaid': plaid, 'fabric': fabric, 'leather': leather, 'rubber': rubber,
     'metal': metal, 'canvas': canvas, 'plaster': plaster, 'concrete': concrete, 'clay_tile': clay_tile,
     'wood': wood, 'plastic': plastic, 'glass_dirty': glass_dirty, 'floodwater': floodwater,
-    'leaves': leaves, 'fungus': fungus, 'orelhao_shell': orelhao_shell, 'flat': flat,
+    'leaves': leaves, 'fungus': fungus, 'orelhao_shell': orelhao_shell, 'flat': flat, 'stripes': stripes,
 }

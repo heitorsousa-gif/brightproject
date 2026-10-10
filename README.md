@@ -3,6 +3,7 @@
 Survival horror em terceira pessoa numa Teresina alagada, quinze anos depois da Cheia.
 
 ![Tião](docs/concept/models/tiao_ficha_lowpoly.png)
+![Jaci](docs/concept/models/jaci_ficha_lowpoly.png)
 
 | Onde | O quê |
 |---|---|

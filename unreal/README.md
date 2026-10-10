@@ -51,24 +51,26 @@ importa sozinho e usa caixa d'água, orelhão, cadeiras, rede, casas meio submer
 carnaúbas e aguapé no cenário. Depois aperte **Play** (Alt+P). Rodar o script de novo
 reconstrói o mapa.
 
-## 5. Importar o Tião (modelo 3D)
+## 5. Importar os personagens (Tião e Jaci)
 
-O modelo low-poly do Tião sai do Blender em `unreal/LODO/SourceArt/Characters/Tiao/`
-(`SK_Tiao.fbx` com esqueleto de 163 ossos e `SM_Cajado.fbx`). As cores vêm como
-**cores de vértice**, então ele não precisa de texturas.
+Os modelos low-poly saem do Blender em `unreal/LODO/SourceArt/Characters/`:
+`Tiao/SK_Tiao.fbx` (com `SM_Cajado.fbx`) e `Jaci/SK_Jaci.fbx` (remo, bolsa e baladeira
+já presos ao corpo). Os dois usam o mesmo esqueleto e as cores vêm como
+**cores de vértice**, então não precisam de texturas.
 
 No editor: **Tools** → **Execute Python Script...** →
-`unreal/LODO/Content/Python/lodo_importar_tiao.py`. Ele importa os dois arquivos para
-`/Game/LODO/Characters/Tiao` e aplica o material `M_LODO_CorDeVertice`.
+`unreal/LODO/Content/Python/lodo_importar_personagens.py`. Ele importa tudo para
+`/Game/LODO/Characters/<Nome>` e aplica o material `M_LODO_CorDeVertice`.
 
 O esqueleto já sai **com os nomes do Manny** (`root`, `pelvis`, `spine_01`…`spine_05`,
 `clavicle_l`, `upperarm_l`, `hand_l`, `thigh_l`, `calf_l`, `foot_l`, dedos…), o que deixa o
 redirecionamento das animações quase automático: com o pacote Third Person no projeto,
 clique com o botão direito numa animação do Manny → **Retarget Animations** → escolha
-`SK_Tiao` como alvo. Enquanto isso, o jogo usa o boneco provisório ou o Manny.
+`SK_Tiao` ou `SK_Jaci` como alvo. Enquanto isso, o jogo usa o boneco provisório ou o Manny.
 
 Para regenerar o modelo depois de mudanças no Blender:
 `python art/blender/characters/tiao_lowpoly.py -- art/renders/tmp --part corpo --fbx unreal/LODO/SourceArt/Characters/Tiao/SK_Tiao.fbx`
+(para a Jaci, `jaci_lowpoly.py` com `--fbx .../Jaci/SK_Jaci.fbx`)
 (precisa do módulo `bpy` 4.2 e dos dados do MakeHuman: `art/blender/fetch_assets.sh`).
 
 ## 6. Importar o kit de cenário de Teresina

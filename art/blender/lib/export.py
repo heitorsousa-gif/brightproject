@@ -106,7 +106,7 @@ def to_ue_skeleton(rig):
         bpy.ops.object.mode_set(mode='OBJECT')
 
 
-def export_character_fbx(rig, path, exclude=('Cajado',), bake_colors=True, ue_names=True):
+def export_character_fbx(rig, path, exclude=('Cajado',), bake_colors=True, ue_names=True, mesh_name=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     coll = bpy.context.scene.collection
     rig.rotation_euler = (0, 0, 0)
@@ -128,7 +128,7 @@ def export_character_fbx(rig, path, exclude=('Cajado',), bake_colors=True, ue_na
     main = baked[0]
     with bpy.context.temp_override(active_object=main, object=main, selected_objects=baked, selected_editable_objects=baked):
         bpy.ops.object.join()
-    main.name = 'SK_Tiao'
+    main.name = mesh_name or os.path.splitext(os.path.basename(path))[0]
     main.parent = None
     with bpy.context.temp_override(active_object=main, object=main, selected_objects=[main], selected_editable_objects=[main]):
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)

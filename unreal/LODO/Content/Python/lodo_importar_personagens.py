@@ -1,17 +1,22 @@
-"""Importa o Tião (modelo low-poly do Blender) para /Game/LODO/Characters/Tiao.
+"""Importa os personagens low-poly do Blender (Tião e Jaci) para /Game/LODO/Characters.
 
 No editor: Tools > Execute Python Script... e escolha este arquivo.
 
-As cores do personagem vêm como cores de vértice (assadas no Blender). O script
+As cores dos personagens vêm como cores de vértice (assadas no Blender). O script
 cria o material M_LODO_CorDeVertice, que lê essas cores, e aplica em todas as
-seções do modelo e do cajado.
+seções dos modelos e dos objetos de mão.
 """
 import os
 
 import unreal
 
-SRC = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), 'SourceArt', 'Characters', 'Tiao')
-DEST = '/Game/LODO/Characters/Tiao'
+SRC = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), 'SourceArt', 'Characters')
+DEST = '/Game/LODO/Characters'
+# pasta: [(arquivo, é esqueletal)]
+CHARACTERS = {
+    'Tiao': [('SK_Tiao.fbx', True), ('SM_Cajado.fbx', False)],
+    'Jaci': [('SK_Jaci.fbx', True)],
+}
 MAT_PATH = '/Game/LODO/Materials/M_LODO_CorDeVertice'
 
 asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -33,10 +38,10 @@ def vertex_color_material():
     return mat
 
 
-def import_fbx(filename, skeletal):
+def import_fbx(folder, filename, skeletal):
     task = unreal.AssetImportTask()
-    task.set_editor_property('filename', os.path.join(SRC, filename))
-    task.set_editor_property('destination_path', DEST)
+    task.set_editor_property('filename', os.path.join(SRC, folder, filename))
+    task.set_editor_property('destination_path', f'{DEST}/{folder}')
     task.set_editor_property('automated', True)
     task.set_editor_property('save', True)
     task.set_editor_property('replace_existing', True)
@@ -82,9 +87,13 @@ def apply_material(paths, mat):
 
 def run():
     mat = vertex_color_material()
-    apply_material(import_fbx('SK_Tiao.fbx', True), mat)
-    apply_material(import_fbx('SM_Cajado.fbx', False), mat)
-    unreal.log('LODO: Tião importado em ' + DEST)
+    for folder, files in CHARACTERS.items():
+        for filename, skeletal in files:
+            if not os.path.exists(os.path.join(SRC, folder, filename)):
+                unreal.log_warning(f'LODO: {folder}/{filename} não encontrado, pulando')
+                continue
+            apply_material(import_fbx(folder, filename, skeletal), mat)
+    unreal.log('LODO: personagens importados em ' + DEST)
 
 
 run()

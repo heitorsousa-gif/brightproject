@@ -27,7 +27,7 @@ Quinze anos depois, a regra de quem sobrou é uma só: **a água é deles, o alt
 | **Seu Raimundo Barqueiro** | Comerciante do mercado flutuante sob a Ponte Estaiada. Toca o sino quando chega. | Comércio e informação. |
 | **Dona Socorro** | Rezadeira e curandeira, conhece as plantas do sertão. | Cura e lore. |
 
-Fichas aprovadas: `docs/concept/approved/`. Modelo 3D do Tião: `docs/concept/models/`.
+Fichas aprovadas: `docs/concept/approved/`. Modelos 3D low-poly (Tião e Jaci): `docs/concept/models/`.
 
 ## 3. Infectados
 
