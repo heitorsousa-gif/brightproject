@@ -38,6 +38,7 @@ public final class ModCommands {
 	private static int darKit(ServerPlayer player, int blocos) {
 		player.getInventory().add(new ItemStack(ModItems.VARINHA_DO_TROVAO));
 		player.getInventory().add(new ItemStack(ModBlocks.BLOCO_BRILHANTE, blocos));
+		player.getInventory().add(new ItemStack(ModItems.SANDERO));
 		player.sendSystemMessage(Component.translatable("commands.meumod.kit"));
 		return 1;
 	}

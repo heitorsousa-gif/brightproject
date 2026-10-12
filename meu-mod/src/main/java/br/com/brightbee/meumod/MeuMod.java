@@ -16,6 +16,7 @@ public class MeuMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ModBlocks.init();
+		ModEntities.init();
 		ModItems.init();
 		ModCreativeTab.init();
 		ModCommands.init();

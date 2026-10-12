@@ -16,7 +16,7 @@ o Gradle e os arquivos do Minecraft. Isso leva alguns minutos. Depois, abre em s
 Crie um mundo no modo **Criativo** e:
 
 - Abra o inventário (E) e procure a aba **Meu Mod**.
-- Ou digite `/meumod kit` para receber a Varinha do Trovão e 16 Blocos Brilhantes.
+- Ou digite `/meumod kit` para receber a Varinha do Trovão, 16 Blocos Brilhantes e o Sandero Vermelho.
 - `/meumod ola` responde no chat.
 - Varinha do Trovão: segure e clique com o botão direito olhando para um bloco. Cai um raio lá.
 - Bloco Brilhante: emite luz máxima e quebra com picareta.
@@ -72,3 +72,25 @@ girar). A escolha fica salva em `run/config/meumod-skin.txt` e vale só na sua t
   (PNG 64x64 no padrão de skin do Minecraft; dá para editar no Blockbench ou num editor online).
 - A lista, os nomes e o tipo de braço (`WIDE` = Steve, `SLIM` = Alex) ficam em
   `src/client/java/.../client/Skins.java`.
+
+## Sandero Vermelho
+
+Um carro dirigível em tamanho real (4 blocos), com a placa ATB-5016. Pegue o item **Sandero
+Vermelho** na aba Meu Mod (ou no `/meumod kit`) e clique com o botão direito no chão: ele fica de
+frente para onde você está olhando. Também dá para usar `/summon meumod:sandero`.
+
+| Tecla | O que faz |
+| --- | --- |
+| botão direito no carro | entra (cabem 4: motorista na esquerda e mais 3) |
+| W / S | acelera / freia e dá ré |
+| A / D | vira (o volante pega mais conforme a velocidade) |
+| espaço | freio de mão |
+| shift | sai do carro |
+
+Chega a 54 km/h, mostra o velocímetro em cima da barra de itens e sobe meio-fio e degraus de 1
+bloco. Para guardar o carro, bata nele (no criativo some com um soco; no sobrevivência volta como
+item). Em primeira pessoa os vidros somem para não atrapalhar a visão.
+
+O modelo e a textura são gerados por `ferramentas/sandero.py`: o formato de cada peça e as cores
+ficam lá (`python ferramentas/sandero.py` refaz o `SanderoModel.java` e a `sandero.png`; precisa do
+Pillow). O comportamento do carro fica em `src/main/java/.../entity/SanderoEntity.java`.

@@ -2,6 +2,7 @@ package br.com.brightbee.meumod;
 
 import java.util.function.Function;
 
+import br.com.brightbee.meumod.item.SanderoItem;
 import br.com.brightbee.meumod.item.VarinhaDoTrovaoItem;
 
 import net.minecraft.core.Registry;
@@ -14,6 +15,8 @@ import net.minecraft.world.item.Rarity;
 public final class ModItems {
 	public static final Item VARINHA_DO_TROVAO = register("varinha_do_trovao", VarinhaDoTrovaoItem::new,
 			new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+	public static final Item SANDERO = register("sandero", SanderoItem::new,
+			new Item.Properties().stacksTo(1).rarity(Rarity.RARE));
 
 	private ModItems() {
 	}

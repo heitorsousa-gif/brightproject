@@ -25,6 +25,7 @@ public final class ModCreativeTab {
 				.displayItems((parameters, output) -> {
 					output.accept(ModItems.VARINHA_DO_TROVAO);
 					output.accept(ModBlocks.BLOCO_BRILHANTE);
+					output.accept(ModItems.SANDERO);
 				})
 				.build());
 	}

@@ -3,5 +3,7 @@
   "block.meumod.bloco_brilhante": "Bloco Brilhante",
   "itemGroup.meumod.principal": "Meu Mod",
   "commands.meumod.ola": "Olá, %s! O Meu Mod está funcionando.",
-  "commands.meumod.kit": "Você recebeu o kit do Meu Mod."
+  "commands.meumod.kit": "Você recebeu o kit do Meu Mod.",
+  "item.meumod.sandero": "Sandero Vermelho",
+  "entity.meumod.sandero": "Sandero Vermelho"
 }
