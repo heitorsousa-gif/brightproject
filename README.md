@@ -55,7 +55,7 @@ A tela é uma página HTML (`brightlauncher/web`) aberta numa janela do WebView2
 Windows 10 e 11. Se ele faltar, o launcher abre a tela clássica.
 As fontes Bungee e Chakra Petch vão junto (licença SIL OFL, em `brightlauncher/web/fonts`).
 
-A tela começa no **modo simples**: só as notícias, o campo do nome e o botão. O botão
+A tela começa no **modo simples**: só os mods em alta, o campo do nome e o botão. O botão
 **Modo desenvolvedor** (embaixo, à direita) abre a tela clássica com instâncias, login
 Microsoft e as ferramentas do mod. Para abrir direto nela: `CajuCraft.exe --classico`.
 
