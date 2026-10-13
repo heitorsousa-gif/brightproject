@@ -29,20 +29,30 @@ Testado com Minecraft 26.3 + Fabric 0.19.5 + Fabric API e com Minecraft 1.8.9 va
 
 A tela inicial tem clima de praia nordestina com cara de jogo: sol listrado, coqueiros,
 bandeirinhas de São João e uma grade neon na areia. De dia ela fica azul turquesa e à noite
-vira fim de tarde no litoral (o botão ☀/☾ troca). Em cima ficam a temperatura de Canoas e
-Teresina e as notícias, em cartões que se abrem ao passar o mouse, separadas em abas:
+vira fim de tarde no litoral (o botão ☀/☾ troca).
 
-| Aba | Fontes |
-| --- | --- |
-| Piauí | g1 Piauí e Portal O Dia (só matérias do Piauí e de Teresina) |
-| Tecnologia | Tecnoblog, Canaltech e TecMundo |
-| Jogos | IGN Brasil, Eurogamer PT, GameBlast e Minecraft.net |
+Em cima ficam dois cartões de clima: **o lugar mais quente do Brasil agora** e Teresina. Para achar
+o mais quente, o launcher consulta de uma vez cerca de 190 cidades (todas as capitais e as cidades
+do interior que costumam bater recorde de calor, de `brightlauncher/cidades_br.py`) no Open-Meteo
+e mostra a de maior temperatura. O resultado fica guardado por 10 minutos.
 
-Os cartões mostram só a manchete e a categoria; clique num cartão aberto para ler a matéria no
-navegador. Ofertas, links de afiliados e galerias de fotos são filtrados. Ao lado do nome, o
-boneco reveza entre as skins da turma (lidas do próprio mod) e os olhos dele seguem o mouse;
-clique nele para trocar. A tela é uma página HTML (`brightlauncher/web`) aberta numa janela do
-WebView2, que já vem no Windows 10 e 11. Se ele faltar, o launcher abre a tela clássica.
+No lugar das notícias ficam os **mods em alta da semana**, em cartões que se abrem ao passar o
+mouse. Cada um mostra a categoria, os downloads e se tem versão para o seu jogo (Fabric 26.3). Os
+que têm ganham o botão **Instalar**, que baixa o mod e as dependências dele e coloca no jogo do
+"Entre sem ter trabalho". A aba **No seu jogo** mostra só esses. Clique no cartão aberto para ver
+a página do mod.
+
+- A lista vem do Modrinth (mods atualizados nos últimos 7 dias, sem bibliotecas).
+- "Em alta" é quanto cada mod cresceu em downloads na semana. Como os sites não dão esse número
+  pronto, o launcher guarda uma foto diária dos downloads (`%APPDATA%\.cajucraft\em_alta.json`)
+  e compara com a de 7 dias antes. No primeiro uso ele ordena pelos mais baixados entre os
+  atualizados na semana; depois de um dia já usa o crescimento real, e com 7 dias fica semanal.
+- **CurseForge:** a API do CurseForge só funciona com chave. Crie uma em console.curseforge.com e
+  coloque em `%APPDATA%\.cajucraft\config.json` como `"curseforge_chave": "SUA_CHAVE"`. Os mods
+  populares de lá entram junto, com a aba CurseForge e o botão Instalar.
+
+A tela é uma página HTML (`brightlauncher/web`) aberta numa janela do WebView2, que já vem no
+Windows 10 e 11. Se ele faltar, o launcher abre a tela clássica.
 As fontes Bungee e Chakra Petch vão junto (licença SIL OFL, em `brightlauncher/web/fonts`).
 
 A tela começa no **modo simples**: só as notícias, o campo do nome e o botão. O botão

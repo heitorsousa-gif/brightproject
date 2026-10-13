@@ -276,7 +276,7 @@ class App:
         clima = ttk.Frame(self.root, padding=(16, 0, 16, 8))
         clima.pack(fill="x")
         self.weather_lbls = []
-        for city, _, _ in feeds.CITIES:
+        for city in [feeds.HOTTEST_LABEL] + [c[0] for c in feeds.CITIES]:
             lbl = ttk.Label(clima, text=f"{city}: carregando...", style="Weather.TLabel")
             lbl.pack(side="left", padx=(0, 8))
             self.weather_lbls.append(lbl)
@@ -468,15 +468,15 @@ class App:
     # Notícias e clima (rodam em segundo plano para não travar a janela)
     def refresh_home(self):
         def work():
-            for w in feeds.all_weather():
-                self._post("weather", w)
+            for i, w in enumerate(feeds.all_weather()):
+                self._post("weather", i, w)
             self._post("news", feeds.latest_news(6))
         threading.Thread(target=work, daemon=True).start()
 
-    def _on_weather(self, w):
-        lbl = self.weather_lbls[[c[0] for c in feeds.CITIES].index(w.city)]
+    def _on_weather(self, i, w):
         temp = f"{w.temp:.0f}°C" if w.temp is not None else "--"
-        lbl.configure(text=f"{w.city}: {temp}  {w.text}".strip())
+        nome = f"{w.label}: {w.city}" if w.label else w.city
+        self.weather_lbls[i].configure(text=f"{nome}: {temp}  {w.text}".strip())
 
     def _on_news(self, items):
         self.news.show(items)

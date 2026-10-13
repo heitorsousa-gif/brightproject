@@ -19,7 +19,7 @@ import webbrowser
 from pathlib import Path
 from typing import Optional
 
-from . import NAME, VERSION, devtools, feeds, modmanager, paths
+from . import NAME, VERSION, devtools, emalta, feeds, modmanager, net, paths
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 THUMB_MAX = (960, 540)
@@ -107,37 +107,63 @@ class Api:
     def inicio(self):
         cfg = load_config()
         return {"nome": cfg.get("nome_jogador", ""), "versao": VERSION, "app": NAME,
-                "categorias": feeds.CATEGORIES, "autoteste": bool(self._autoteste)}
+                "autoteste": bool(self._autoteste)}
 
     def clima(self):
-        return [{"cidade": w.city, "temp": w.temp, "texto": w.text} for w in feeds.all_weather()]
+        return [{"cidade": w.city, "temp": w.temp, "texto": w.text, "rotulo": w.label} for w in feeds.all_weather()]
 
-    def noticias(self):
-        self.marca("python: buscando notícias")
-        items = feeds.latest_news()
-        self.marca(f"python: {len(items)} notícias")
-        out = []
-        for i, n in enumerate(items):
-            key = f"n{i}"
-            self._news[key] = n
-            out.append({"id": key, "fonte": n.source, "categoria": n.category, "titulo": n.title,
-                        "resumo": n.summary, "link": n.link, "data": n.date.isoformat()})
-        return out
+    def em_alta(self):
+        """Mods em alta da semana (Modrinth, e CurseForge quando houver chave)."""
+        self.marca("python: buscando mods em alta")
+        r = emalta.em_alta()
+        self._news = {m["id"]: m for m in r["mods"]}
+        self.marca(f"python: {len(r['mods'])} mods em alta ({r['criterio']})")
+        campos = ("id", "fonte", "titulo", "resumo", "autor", "link", "categoria", "downloads", "ganho", "dias", "compativel")
+        return {"mods": [{k: m.get(k) for k in campos} for m in r["mods"]], "criterio": r["criterio"],
+                "avisos": r["avisos"]}
 
     def imagem(self, key):
-        """Miniatura da notícia como data URI (baixada aqui para não depender do site deixar)."""
+        """Imagem do cartão como data URI (baixada aqui para não depender do site deixar)."""
         if key in self._images:
             return self._images[key]
-        n = self._news.get(key)
-        if n is None:
-            return None
-        try:
-            url = n.image or feeds.page_image(n.link)
-            uri = _data_uri(feeds.fetch_image(url)) if url else None
-        except (OSError, ValueError):
-            uri = None
+        m = self._news.get(key)
+        uri = None
+        for url in (m or {}).get("imagem"), (m or {}).get("icone"):
+            if not url:
+                continue
+            try:
+                uri = _data_uri(feeds.fetch_image(url))
+                break
+            except (OSError, ValueError):
+                continue
         self._images[key] = uri
         return uri
+
+    def instalar_mod(self, key):
+        """Baixa a versão Fabric 26.3 do mod e instala pela área de mods (com as dependências)."""
+        m = self._news.get(key)
+        if not m:
+            return {"erro": "mod não encontrado, atualize a lista"}
+        try:
+            if m["fonte"] == "Modrinth":
+                arquivos = emalta.modrinth_com_dependencias(m["projeto"])
+            else:
+                arq = emalta.curseforge_arquivo(m["projeto"], m.get("arquivo"))
+                arquivos = [arq] if arq else []
+            if not arquivos:
+                return {"erro": "não achei uma versão Fabric para o Minecraft 26.3 que dê para baixar"}
+            destinos = []
+            for arq in arquivos:
+                destino = modmanager.game_dir() / "downloads-cajucraft" / arq["nome"]
+                net.fetch(net.Download(arq["url"], destino, arq.get("sha1")))
+                destinos.append(str(destino))
+        except (OSError, ValueError, RuntimeError) as e:
+            return {"erro": f"falha no download ({e})"}
+        result = self._mods(modmanager.install, destinos)
+        if isinstance(result, dict) and result.get("itens"):   # o mod escolhido primeiro na resposta
+            principal = arquivos[0]["nome"]
+            result["itens"].sort(key=lambda i: i.get("arquivo") != principal)
+        return result
 
     def skins(self):
         """Rostos (8x8) das skins da turma, lidos do próprio mod, com a posição dos olhos."""

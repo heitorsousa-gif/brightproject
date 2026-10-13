@@ -4,6 +4,7 @@ import email.utils
 import html
 import json
 import re
+import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -12,7 +13,9 @@ from typing import List, Optional, Tuple
 
 from . import net, paths
 
-CITIES = [("Canoas", -29.92, -51.18), ("Teresina", -5.09, -42.80)]
+CITIES = [("Teresina", -5.09, -42.80)]
+# o primeiro cartão de clima é o lugar mais quente do Brasil agora; depois vêm as CITIES
+HOTTEST_LABEL = "Mais quente do Brasil"
 
 CATEGORIES = ["Piauí", "Tecnologia", "Jogos"]
 
@@ -45,6 +48,7 @@ class Weather:
     city: str
     temp: Optional[float]
     text: str
+    label: str = ""   # título do cartão ("Mais quente do Brasil"); vazio = nome da cidade
 
 
 @dataclass
@@ -138,9 +142,71 @@ def weather(city: str, lat: float, lon: float) -> Weather:
     return Weather(city, None, "sem conexão")
 
 
+def _hottest_batch(lote) -> Optional[tuple]:
+    lat = ",".join(f"{c[2]:.2f}" for c in lote)
+    lon = ",".join(f"{c[3]:.2f}" for c in lote)
+    data = None
+    for tentativa in range(2):   # um lote que falha deixaria de fora justo a cidade mais quente
+        try:
+            data = json.loads(_get(f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+                                   f"&current=temperature_2m,weather_code&timezone=America%2FSao_Paulo",
+                                   timeout=8))
+            break
+        except (OSError, ValueError):
+            continue
+    if data is None:
+        return None
+    best = None
+    for cidade, item in zip(lote, data if isinstance(data, list) else [data]):
+        cur = item.get("current") or {}
+        temp = cur.get("temperature_2m")
+        if temp is not None and (best is None or temp > best[1]):
+            best = (cidade, temp, _WMO.get(int(cur.get("weather_code", -1)), ""))
+    return best
+
+
+_HOTTEST_CACHE = paths.HOME / "mais_quente.json"
+
+
+def hottest_in_brazil() -> Weather:
+    """Consulta ~190 cidades no Open-Meteo (em lotes paralelos) e devolve a mais quente neste momento.
+
+    Guarda o resultado por 10 minutos: o Open-Meteo conta cada cidade como uma consulta.
+    """
+    try:
+        cache = json.loads(_HOTTEST_CACHE.read_text())
+        if time.time() - cache["quando"] < 600:
+            return Weather(cache["cidade"], cache["temp"], cache["texto"], HOTTEST_LABEL)
+    except (OSError, ValueError, KeyError):
+        pass
+    w = _hottest_now()
+    if w.temp is not None:
+        try:
+            _HOTTEST_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            _HOTTEST_CACHE.write_text(json.dumps({"quando": time.time(), "cidade": w.city, "temp": w.temp,
+                                                  "texto": w.text}, ensure_ascii=False))
+        except OSError:
+            pass
+    return w
+
+
+def _hottest_now() -> Weather:
+    from .cidades_br import CIDADES
+    lotes = [CIDADES[i:i + 50] for i in range(0, len(CIDADES), 50)]
+    with ThreadPoolExecutor(len(lotes)) as pool:
+        achados = [b for b in pool.map(_hottest_batch, lotes) if b]
+    if not achados:
+        return Weather("sem conexão", None, "", HOTTEST_LABEL)
+    (nome, uf, _, _), temp, text = max(achados, key=lambda b: b[1])
+    return Weather(f"{nome} ({uf})", temp, text, HOTTEST_LABEL)
+
+
 def all_weather() -> List[Weather]:
-    with ThreadPoolExecutor(len(CITIES)) as pool:
-        return list(pool.map(lambda c: weather(*c), CITIES))
+    """Primeiro o lugar mais quente do Brasil agora, depois as cidades fixas (Teresina)."""
+    with ThreadPoolExecutor(len(CITIES) + 1) as pool:
+        quente = pool.submit(hottest_in_brazil)
+        fixas = list(pool.map(lambda c: weather(*c), CITIES))
+        return [quente.result()] + fixas
 
 
 def _parse_date(text: Optional[str]) -> datetime:

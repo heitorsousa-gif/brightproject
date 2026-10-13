@@ -290,6 +290,20 @@ body.leve .vidro{backdrop-filter:none;-webkit-backdrop-filter:none;background:va
 .mods .aviso-jogo{display:none;font-size:12px;color:var(--sun)}
 .mods.jogo-aberto .aviso-jogo{display:inline}
 @media (max-width:980px){.mods-grade{grid-template-columns:1fr}.listas{grid-template-columns:1fr}}
+
+.chip.quente{border-color:rgba(255,106,43,.75);box-shadow:var(--shadow),0 0 18px rgba(255,90,40,.35)}
+.chip .c small{display:block;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--sun)}
+.criterio{font-size:12px;color:var(--muted);white-space:nowrap;text-shadow:none}
+.selo.ok{background:#2f9e44;color:#fff}
+.card .stat{display:none;font-size:12px;color:#f6e6d6;margin-top:6px;letter-spacing:.5px}
+.card.aberto .stat{display:block}
+.card .instalar,.card .semver{display:none;margin-top:10px;font:400 14px "Bungee",sans-serif;letter-spacing:1px}
+.card.aberto .instalar{display:inline-block;color:#2a0d06;padding:9px 14px;border-radius:12px;cursor:pointer;
+  background:linear-gradient(180deg,#ffe36b,var(--sun) 40%,var(--caju-2));box-shadow:0 4px 0 #9c2a12}
+.card.aberto .instalar:hover{filter:brightness(1.08)}
+.card.aberto .instalar.indo{filter:saturate(.4);cursor:wait}
+.card.aberto .instalar.feito{background:#2f9e44;color:#fff;box-shadow:0 4px 0 #1d6a2c;cursor:default}
+.card.aberto .semver{display:block;font:600 12px "Chakra Petch",sans-serif;color:#f2c9b5}
 @media (max-height:760px){
   .app{gap:10px}
   .detalhes.on{max-height:84px}
@@ -358,7 +372,7 @@ body.leve .vidro{backdrop-filter:none;-webkit-backdrop-filter:none;background:va
 
   <main>
     <div class="titulo-sec">
-      <h2>Notícias <em>quentinhas</em></h2>
+      <h2>Mods <em>em alta</em></h2><span class="criterio" id="criterio"></span>
       <div class="abas" id="abas"></div>
       <div class="pager">
         <button class="vidro" id="ant" title="Anteriores">‹</button>
@@ -541,18 +555,27 @@ const frase=t=>t>=35?"calor de rachar":t>=30?"quente":t>=24?"agradável":t>=17?"
 function mostraClima(lista){
   $("clima").innerHTML=lista.map(c=>{
     const ok=typeof c.temp==="number", t=ok?Math.round(c.temp):null;
-    return `<div class="chip vidro"><div class="termo"><i style="height:${ok?Math.min(100,Math.max(10,(t-5)/38*100)):0}%"></i></div>
+    const titulo=c.rotulo?`<small>🔥 ${esc(c.rotulo)}</small><b>${esc(c.cidade)}</b>`:`<b>${esc(c.cidade)}</b>`;
+    return `<div class="chip vidro${c.rotulo?" quente":""}"><div class="termo"><i style="height:${ok?Math.min(100,Math.max(10,(t-5)/38*100)):0}%"></i></div>
       <div class="t">${ok?t+"°":"--"}</div>
-      <div class="c"><b>${esc(c.cidade)}</b>${esc(c.texto||"")}<br><span>${ok?frase(t):"tentando de novo já já"}</span></div></div>`;}).join("");
+      <div class="c">${titulo}${esc(c.texto||"")}${c.rotulo?"":`<br><span>${ok?frase(t):"tentando de novo já já"}</span>`}</div></div>`;}).join("");
 }
+const CLIMA_VAZIO=t=>[{rotulo:"Mais quente do Brasil",cidade:"procurando…",texto:t},{cidade:"Teresina",texto:t}];
 async function carregaClima(){
-  mostraClima([{cidade:"Canoas",texto:"carregando…"},{cidade:"Teresina",texto:"carregando…"}]);
-  try{mostraClima(await api.clima());}catch(e){mostraClima([{cidade:"Canoas",texto:"sem conexão"},{cidade:"Teresina",texto:"sem conexão"}]);}
+  mostraClima(CLIMA_VAZIO("carregando…"));
+  try{mostraClima(await api.clima());}catch(e){mostraClima(CLIMA_VAZIO("sem conexão"));}
 }
 
-// ---------- notícias ----------
+// ---------- mods em alta da semana ----------
 const POR_PAGINA=6;
-let noticias=[], categorias=["Piauí","Tecnologia","Jogos"], aba=guarda.get("aba")||"Tudo", pagina=0, aberto=0;
+let noticias=[], fontes=[], criterio="", aba=guarda.get("aba-mods")||"Tudo", pagina=0, aberto=0;
+const ABA_JOGO="No seu jogo";
+const instalados=new Set();
+function numero(n){return n>=1e6?(n/1e6).toFixed(n>=1e7?0:1).replace(".",",")+" mi":n>=1e3?Math.round(n/1e3)+" mil":String(n);}
+function estatistica(n){
+  if(n.ganho!=null&&n.dias){const sem=Math.round(n.ganho*7/Math.max(n.dias,1));return `+${numero(sem)} downloads na semana`;}
+  return `${numero(n.downloads)} downloads`;
+}
 const imagens={};
 function quando(iso){
   const d=new Date(iso), m=Math.round((Date.now()-d)/60000);
@@ -573,9 +596,10 @@ function pixel(seed,cat){
     if(r()>.93){x.fillStyle="#5b3a1e";x.fillRect(i,y-12,3,12);x.fillStyle="#2f7d32";x.fillRect(i-3,y-18,9,6);}}
   return cv.toDataURL();
 }
-function filtradas(){return aba==="Tudo"?noticias:noticias.filter(n=>n.categoria===aba);}
+function filtradas(){return aba==="Tudo"?noticias:aba===ABA_JOGO?noticias.filter(n=>n.compativel):noticias.filter(n=>n.fonte===aba);}
 function montaAbas(){
-  $("abas").innerHTML=["Tudo",...categorias].map(c=>`<button class="tag" aria-pressed="${aba===c}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+  const abas=["Tudo",ABA_JOGO,...fontes]; if(!abas.includes(aba)) aba="Tudo";
+  $("abas").innerHTML=abas.map(c=>`<button class="tag" aria-pressed="${aba===c}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
 }
 function esqueleto(){$("sanfona").innerHTML=Array.from({length:POR_PAGINA},(_,i)=>`<div class="card vazio${i===0?" aberto":""}"></div>`).join("");}
 function montaCards(){
@@ -584,15 +608,17 @@ function montaCards(){
   $("pagina").textContent=`${pagina+1} / ${paginas}`;
   $("ant").disabled=pagina===0; $("prox").disabled=pagina>=paginas-1;
   const s=$("sanfona");
-  if(!lista.length){s.innerHTML=`<div class="aviso vidro">Não consegui carregar as notícias agora.<br>Clique em ↻ para tentar de novo.</div>`;return;}
+  if(!lista.length){s.innerHTML=`<div class="aviso vidro">Não consegui carregar os mods agora.<br>Clique em ↻ para tentar de novo.</div>`;return;}
   const visiveis=lista.slice(pagina*POR_PAGINA,(pagina+1)*POR_PAGINA);
   aberto=Math.min(aberto,visiveis.length-1);
   s.innerHTML="";
   visiveis.forEach((n,i)=>{
     const a=document.createElement("button");a.className="card"+(i===aberto?" aberto":"");
-    a.title=`${n.fonte} · ${quando(n.data)} · clique para ler`;
-    a.innerHTML=`<img alt=""><div class="selos"><span class="selo cat ${esc(n.categoria)}">${esc(n.categoria)}</span></div>
-      <div class="info"><h3>${esc(n.titulo)}</h3></div>`;
+    a.title=`${n.titulo}${n.autor?" · por "+n.autor:""} · ${n.fonte}\n${n.resumo||""}\nClique para ver a página do mod`;
+    a.innerHTML=`<img alt=""><div class="selos"><span class="selo cat">${esc(n.categoria)}</span>${n.compativel?`<span class="selo ok">✔ seu jogo</span>`:""}</div>
+      <div class="info"><h3>${esc(n.titulo)}</h3><div class="stat">${esc(estatistica(n))} · ${esc(n.fonte)}</div>
+      ${n.compativel?`<span class="instalar${instalados.has(n.id)?" feito":""}" data-id="${esc(n.id)}">${instalados.has(n.id)?"✔ INSTALADO":"⬇ INSTALAR"}</span>`
+        :`<span class="semver">sem versão para o seu jogo</span>`}</div>`;
     const img=a.querySelector("img");
     const poe=src=>{if(!src){src=pixel(noticias.indexOf(n)+1,n.categoria);img.classList.add("pixel");}
       img.onload=()=>img.classList.add("ok");img.src=src;};
@@ -600,18 +626,38 @@ function montaCards(){
     else api.imagem(n.id).then(src=>{imagens[n.id]=src;poe(src);}).catch(()=>poe(null));
     const abre=()=>{aberto=i;s.querySelectorAll(".card").forEach(c=>c.classList.toggle("aberto",c===a));};
     a.addEventListener("mouseenter",abre);a.addEventListener("focus",abre);
-    a.addEventListener("click",()=>{ if(a.classList.contains("aberto")) api.abrir(n.link); else abre(); });
+    a.addEventListener("click",e=>{
+      const bt=e.target.closest(".instalar");
+      if(bt){e.stopPropagation();instala(n,bt);return;}
+      if(a.classList.contains("aberto")) api.abrir(n.link); else abre(); });
     s.appendChild(a);
   });
 }
 $("abas").addEventListener("click",e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;
-  aba=c;guarda.set("aba",c);pagina=0;aberto=0;montaAbas();montaCards();});
+  aba=c;guarda.set("aba-mods",c);pagina=0;aberto=0;montaAbas();montaCards();});
 $("ant").onclick=()=>{pagina--;aberto=0;montaCards();};
 $("prox").onclick=()=>{pagina++;aberto=0;montaCards();};
+async function instala(n,bt){
+  if(bt.classList.contains("feito")||bt.classList.contains("indo")) return;
+  bt.classList.add("indo"); bt.textContent="BAIXANDO…";
+  let r; try{r=await api.instalar_mod(n.id);}catch(e){r={erro:String(e)};}
+  bt.classList.remove("indo");
+  const item=r&&r.itens&&r.itens.find(i=>i.tipo==="mod"&&i.instalado);
+  if(item){instalados.add(n.id);bt.classList.add("feito");bt.textContent="✔ INSTALADO";
+    const extras=r.itens.filter(i=>i.instalado&&i!==item).length;
+    toast(`${n.titulo} instalado${extras?` (e mais ${extras} que ele precisa)`:""}. Ele abre junto no "Entre sem ter trabalho".`);}
+  else{bt.textContent="⬇ INSTALAR";
+    const motivo=r&&r.erro||(r&&r.itens&&r.itens.flatMap(i=>i.problemas).map(p=>p.simples)[0])||"não deu para instalar.";
+    toast(`${n.titulo}: ${motivo}`);}
+}
 async function carregaNoticias(){
   esqueleto();
-  try{noticias=await api.noticias();}catch(e){noticias=[];}
-  montaCards();
+  let r; try{r=await api.em_alta();}catch(e){r=null;}
+  noticias=r&&r.mods||[]; criterio=r&&r.criterio||"";
+  fontes=[...new Set(noticias.map(n=>n.fonte))];
+  $("criterio").textContent=criterio?`(${criterio})`:"";
+  if(r&&r.avisos&&r.avisos.length) marca("em alta: "+r.avisos.join("; "));
+  montaAbas(); montaCards();
 }
 $("atualizar").onclick=async()=>{const b=$("atualizar");if(b.classList.contains("gira"))return;
   b.classList.add("gira");await Promise.all([carregaClima(),carregaNoticias()]);b.classList.remove("gira");};
@@ -742,13 +788,12 @@ const mods=(() => {
   marca("ponte pronta");
   const ini=await api.inicio();
   marca("inicio ok");
-  categorias=ini.categorias||categorias; if(aba!=="Tudo"&&!categorias.includes(aba)) aba="Tudo";
   $("versao").textContent=`TEST EDITION · ${ini.versao}`;
   $("nome").value=ini.nome||"";
   if(!ini.nome) $("nome").focus();
   montaAbas();
   if(api.skins) api.skins().then(l=>avatar.usa(l)).catch(()=>{});
-  const carga=Promise.all([carregaClima(),carregaNoticias()]).then(()=>marca("clima e notícias ok"));
+  const carga=Promise.all([carregaClima(),carregaNoticias()]).then(()=>marca("clima e mods ok"));
   if(ini.autoteste) await Promise.race([carga,new Promise(r=>setTimeout(r,45000))]); else await carga;
   const e=await api.estado(0); if(e.ocupado){$("jogar").disabled=true;$("progresso").classList.add("on");timer=setInterval(acompanha,400);}
   if(ini.autoteste){
@@ -756,7 +801,7 @@ const mods=(() => {
     const fontes=["Bungee","Chakra Petch"].map(f=>[f,document.fonts.check(`16px "${f}"`)]);
     let estadoMods; try{estadoMods=await api.mods_estado();}catch(err){estadoMods={erro:String(err)};}
     marca("mods: "+(estadoMods.erro?"erro "+estadoMods.erro:estadoMods.mods.length+" mods, pasta "+estadoMods.pastas.mods));
-    api.autoteste({ok:!estadoMods.erro,noticias:noticias.length,imagens:Object.values(imagens).filter(Boolean).length,
+    api.autoteste({ok:!estadoMods.erro,mods:noticias.length,imagens:Object.values(imagens).filter(Boolean).length,
       fontes:Object.fromEntries(fontes),largura:innerWidth,altura:innerHeight,agente:navigator.userAgent});
   }
 })();

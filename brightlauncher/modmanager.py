@@ -409,6 +409,18 @@ def _download_dir() -> Path:
     return game_dir() / "downloads-cajucraft"
 
 
+def _modrinth_search(mod_id: str) -> List[str]:
+    """Projetos do Modrinth com versão para o jogo cujo nome parece com o id do mod."""
+    termo = re.sub(r"[_-]+", " ", re.sub(r"_?v\d+$", "", mod_id)).strip()
+    facets = json.dumps([["project_type:mod"], [f"versions:{game_version()}"], ["categories:fabric"]])
+    try:
+        hits = net.get_json(f"{MODRINTH}/search?limit=5&query={urllib.parse.quote(termo)}"
+                            f"&facets={urllib.parse.quote(facets)}").get("hits", [])
+    except (OSError, ValueError):
+        return []
+    return [h["project_id"] for h in hits]
+
+
 def _modrinth_file(project: str) -> Optional[Path]:
     """Baixa a versão Fabric mais nova de um projeto do Modrinth para o jogo (None se não existir)."""
     try:
@@ -457,12 +469,18 @@ def install(paths: Iterable[str], fetch_missing: bool = True) -> dict:
             break
         for dep, who in missing.items():
             tried.add(dep)
-            path = _modrinth_file(dep)
-            if path is None:
+            extra = None
+            for projeto in [dep] + _modrinth_search(dep):   # pelo nome exato e, se não der, procurando
+                path = _modrinth_file(projeto)
+                if path is None:
+                    continue
+                achado = analyze(path)
+                if achado["id"] == dep or dep in achado["provides"]:
+                    extra = achado
+                    break
+                path.unlink(missing_ok=True)   # o projeto com esse nome é outra coisa
+            if extra is None:
                 continue
-            extra = analyze(path)
-            if extra["id"] != dep and dep not in extra["provides"]:
-                continue  # o projeto do Modrinth com esse nome é outra coisa
             extra["problemas"].append(_problem(
                 "info", f"Baixado sozinho do Modrinth porque {' e '.join(who)} precisa dele.",
                 f"dependência {dep} resolvida pelo projeto {dep} do Modrinth"))
