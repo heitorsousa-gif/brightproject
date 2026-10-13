@@ -560,7 +560,7 @@ function mostraClima(lista){
       <div class="t">${ok?t+"°":"--"}</div>
       <div class="c">${titulo}${esc(c.texto||"")}${c.rotulo?"":`<br><span>${ok?frase(t):"tentando de novo já já"}</span>`}</div></div>`;}).join("");
 }
-const CLIMA_VAZIO=t=>[{rotulo:"Mais quente do Brasil",cidade:"procurando…",texto:t},{cidade:"Teresina",texto:t}];
+const CLIMA_VAZIO=t=>[{rotulo:"Mais quente do Brasil",cidade:"procurando…",texto:t}];
 async function carregaClima(){
   mostraClima(CLIMA_VAZIO("carregando…"));
   try{mostraClima(await api.clima());}catch(e){mostraClima(CLIMA_VAZIO("sem conexão"));}

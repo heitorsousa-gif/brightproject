@@ -31,7 +31,7 @@ A tela inicial tem clima de praia nordestina com cara de jogo: sol listrado, coq
 bandeirinhas de São João e uma grade neon na areia. De dia ela fica azul turquesa e à noite
 vira fim de tarde no litoral (o botão ☀/☾ troca).
 
-Em cima ficam dois cartões de clima: **o lugar mais quente do Brasil agora** e Teresina. Para achar
+Em cima fica o cartão de clima com **o lugar mais quente do Brasil agora**. Para achar
 o mais quente, o launcher consulta de uma vez cerca de 190 cidades (todas as capitais e as cidades
 do interior que costumam bater recorde de calor, de `brightlauncher/cidades_br.py`) no Open-Meteo
 e mostra a de maior temperatura. O resultado fica guardado por 10 minutos.

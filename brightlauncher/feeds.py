@@ -13,8 +13,8 @@ from typing import List, Optional, Tuple
 
 from . import net, paths
 
-CITIES = [("Teresina", -5.09, -42.80)]
-# o primeiro cartão de clima é o lugar mais quente do Brasil agora; depois vêm as CITIES
+# cidades com cartão fixo de clima (além do lugar mais quente do Brasil, que vem sempre primeiro)
+CITIES = []
 HOTTEST_LABEL = "Mais quente do Brasil"
 
 CATEGORIES = ["Piauí", "Tecnologia", "Jogos"]
@@ -175,12 +175,17 @@ def hottest_in_brazil() -> Weather:
     """
     try:
         cache = json.loads(_HOTTEST_CACHE.read_text())
-        if time.time() - cache["quando"] < 600:
-            return Weather(cache["cidade"], cache["temp"], cache["texto"], HOTTEST_LABEL)
+        idade = time.time() - cache["quando"]
     except (OSError, ValueError, KeyError):
-        pass
-    w = _hottest_now()
-    if w.temp is not None:
+        cache, idade = None, None
+    if cache and idade < 600:
+        return Weather(cache["cidade"], cache["temp"], cache["texto"], HOTTEST_LABEL)
+    w, completo = _hottest_now()
+    if not completo and cache and idade < 6 * 3600:
+        # faltou resposta de algum lote: a mais quente pode ter ficado de fora, então vale o último completo
+        hora = time.strftime("%H:%M", time.localtime(cache["quando"]))
+        return Weather(cache["cidade"], cache["temp"], f"medido às {hora}", HOTTEST_LABEL)
+    if completo:
         try:
             _HOTTEST_CACHE.parent.mkdir(parents=True, exist_ok=True)
             _HOTTEST_CACHE.write_text(json.dumps({"quando": time.time(), "cidade": w.city, "temp": w.temp,
@@ -190,19 +195,21 @@ def hottest_in_brazil() -> Weather:
     return w
 
 
-def _hottest_now() -> Weather:
+def _hottest_now():
+    """(Weather, completo): completo é False quando algum lote de cidades não respondeu."""
     from .cidades_br import CIDADES
     lotes = [CIDADES[i:i + 50] for i in range(0, len(CIDADES), 50)]
     with ThreadPoolExecutor(len(lotes)) as pool:
-        achados = [b for b in pool.map(_hottest_batch, lotes) if b]
+        resultados = list(pool.map(_hottest_batch, lotes))
+    achados = [b for b in resultados if b]
     if not achados:
-        return Weather("sem conexão", None, "", HOTTEST_LABEL)
+        return Weather("sem conexão", None, "", HOTTEST_LABEL), False
     (nome, uf, _, _), temp, text = max(achados, key=lambda b: b[1])
-    return Weather(f"{nome} ({uf})", temp, text, HOTTEST_LABEL)
+    return Weather(f"{nome} ({uf})", temp, text, HOTTEST_LABEL), len(achados) == len(lotes)
 
 
 def all_weather() -> List[Weather]:
-    """Primeiro o lugar mais quente do Brasil agora, depois as cidades fixas (Teresina)."""
+    """O lugar mais quente do Brasil agora e, depois, as cidades fixas de CITIES (se houver)."""
     with ThreadPoolExecutor(len(CITIES) + 1) as pool:
         quente = pool.submit(hottest_in_brazil)
         fixas = list(pool.map(lambda c: weather(*c), CITIES))
