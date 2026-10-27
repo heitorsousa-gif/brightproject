@@ -10,13 +10,9 @@ conferir se o consumo está de acordo com a ficha técnica.
 - Calcula o consumo assim: litros gastos = litros colocados + o que tinha no tanque − o que fica quando
   a reserva acende (5 L por padrão, ajustável). Km/l = km até a reserva ÷ litros gastos.
 - O km pode ser informado depois, direto na tela Resumo, quando a reserva acender.
-- Também aceita o método do tanque cheio com hodômetro, para tirar a prova de vez em quando.
 - Mostra média dos últimos 3 tanques, média geral, custo por km, gasto do mês e quanto custa encher o tanque.
 - Compara com a ficha do carro e diz se está dentro do esperado, com dicas do que verificar quando cai.
-- Calculadora de etanol ou gasolina que usa o km/l medido de cada combustível (ou a ficha, se ainda
-  não houver medição), a temperatura de Teresina (Open-Meteo ao vivo na versão instalável; máxima típica
-  do mês quando não há acesso) e uma estimativa de evaporação no tanque.
-- Calculadora de custo de viagem.
+- Diz se compensa etanol ou gasolina usando o km/l que o seu carro fez com cada combustível.
 - Backup em texto (copiar e restaurar).
 
 ## Ficha de referência usada
