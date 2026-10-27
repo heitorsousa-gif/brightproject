@@ -5,13 +5,17 @@ conferir se o consumo está de acordo com a ficha técnica.
 
 ## O que ele faz
 
-- Registra cada abastecimento: data, hodômetro, litros, preço, combustível (gasolina ou etanol),
-  se completou o tanque e se rodou mais na cidade, na estrada ou misto.
-- Calcula o consumo pelo método do tanque cheio: km rodados entre dois tanques cheios divididos
-  pelos litros colocados nesse intervalo. Abastecimentos parciais entram na soma do próximo tanque cheio.
+- Registra cada abastecimento: quanto pagou, preço por litro, combustível, quanto tinha no tanque
+  e os km rodados até a reserva acender (zerando o contador parcial ao abastecer).
+- Calcula o consumo assim: litros gastos = litros colocados + o que tinha no tanque − o que fica quando
+  a reserva acende (5 L por padrão, ajustável). Km/l = km até a reserva ÷ litros gastos.
+- O km pode ser informado depois, direto na tela Resumo, quando a reserva acender.
+- Também aceita o método do tanque cheio com hodômetro, para tirar a prova de vez em quando.
 - Mostra média dos últimos 3 tanques, média geral, custo por km, gasto do mês e quanto custa encher o tanque.
 - Compara com a ficha do carro e diz se está dentro do esperado, com dicas do que verificar quando cai.
-- Calculadora de etanol ou gasolina usando a proporção da própria ficha do Sandero.
+- Calculadora de etanol ou gasolina que usa o km/l medido de cada combustível (ou a ficha, se ainda
+  não houver medição), a temperatura de Teresina (Open-Meteo ao vivo na versão instalável; máxima típica
+  do mês quando não há acesso) e uma estimativa de evaporação no tanque.
 - Calculadora de custo de viagem.
 - Backup em texto (copiar e restaurar).
 
