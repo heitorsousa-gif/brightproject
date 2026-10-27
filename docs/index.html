@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b6e8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bomba Sandero">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Bomba Sandero</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: coluna única de celular, painel de instrumentos no topo, abas fixas embaixo */
+:root {
+  --bg: #eef1f3;
+  --surface: #ffffff;
+  --ink: #16212b;
+  --muted: #5b6a76;
+  --line: #d5dce2;
+  --accent: #0b6e8a;
+  --accent-ink: #ffffff;
+  --accent-soft: #dceef4;
+  --ok: #1d7a46;
+  --ok-soft: #dff1e6;
+  --warn: #9a5b00;
+  --warn-soft: #fbecd2;
+  --bad: #b3261e;
+  --bad-soft: #f9e0de;
+  --band: rgba(11, 110, 138, 0.12);
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f161c; --surface: #18222b; --ink: #e6edf2; --muted: #93a3af; --line: #2a3742;
+    --accent: #4fb6d3; --accent-ink: #06222b; --accent-soft: #163541;
+    --ok: #5cc98a; --ok-soft: #173326; --warn: #f0b04d; --warn-soft: #3a2c13; --bad: #f2867d; --bad-soft: #3d1c1a;
+    --band: rgba(79, 182, 211, 0.16);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f161c; --surface: #18222b; --ink: #e6edf2; --muted: #93a3af; --line: #2a3742;
+  --accent: #4fb6d3; --accent-ink: #06222b; --accent-soft: #163541;
+  --ok: #5cc98a; --ok-soft: #173326; --warn: #f0b04d; --warn-soft: #3a2c13; --bad: #f2867d; --bad-soft: #3d1c1a;
+  --band: rgba(79, 182, 211, 0.16);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 calc(84px + env(safe-area-inset-bottom, 0px));
+}
+.wrap { max-width: 560px; margin: 0 auto; display: grid; gap: 16px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: 0.01em; }
+h2 { font-size: 1.45rem; }
+h3 { font-size: 1.15rem; }
+p { margin: 0; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+
+header.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 14px; }
+header.top h1 { font-size: 1.9rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
+header.top .car { font-size: 0.85rem; color: var(--muted); text-align: right; }
+.store-tag { font-size: 0.72rem; color: var(--muted); }
+
+.demo { background: var(--warn-soft); color: var(--ink); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; }
+.demo strong { color: var(--warn); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+
+/* Painel principal */
+.dash { display: grid; gap: 14px; }
+.dash-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.big { font-family: var(--font-display); font-size: 3.6rem; font-weight: 700; line-height: 0.9; }
+.big small { font-size: 1.2rem; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.none { background: var(--accent-soft); color: var(--accent); }
+
+.gauge { display: grid; gap: 6px; }
+.gauge-track { position: relative; height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--bad-soft) 0 var(--z1), var(--warn-soft) var(--z1) var(--z2), var(--ok-soft) var(--z2) 100%); border: 1px solid var(--line); }
+.gauge-mark { position: absolute; top: -5px; width: 3px; height: 22px; background: var(--ink); border-radius: 2px; transform: translateX(-50%); }
+.gauge-ref { position: absolute; top: -3px; height: 18px; border-left: 2px dashed var(--muted); }
+.gauge-scale { position: relative; display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); }
+.gauge-scale #gRefLabel { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.stat { background: var(--surface); padding: 12px 14px; display: grid; gap: 2px; }
+.stat .v { font-family: var(--font-mono); font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.verdict { display: grid; gap: 8px; }
+.verdict ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* Gráfico */
+.chart { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-family: var(--font-mono); font-size: 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.8rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+/* Formulário */
+form { display: grid; gap: 14px; }
+.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+input[type="text"], input[type="date"], input[type="number"], select, textarea {
+  width: 100%; font: inherit; font-size: 1.05rem; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 46px;
+}
+input.num { font-family: var(--font-mono); }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg label { flex: 1; text-align: center; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: block; padding: 11px 6px; font-weight: 600; font-size: 0.95rem; background: var(--bg); color: var(--muted); }
+.seg input:checked + span { background: var(--accent); color: var(--accent-ink); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.95rem; }
+.check input { width: 22px; height: 22px; margin-top: 1px; accent-color: var(--accent); flex: none; }
+.hint { font-size: 0.85rem; padding: 8px 10px; border-radius: 8px; }
+.hint.warn { background: var(--warn-soft); color: var(--warn); }
+.hint.bad { background: var(--bad-soft); color: var(--bad); }
+.hint.ok { background: var(--ok-soft); color: var(--ok); }
+
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 10px 14px; font-weight: 600; min-height: 44px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 1.05rem; }
+button.ghost { background: transparent; }
+button.danger { color: var(--bad); }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Histórico */
+.list { display: grid; gap: 0; }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.entry:last-child { border-bottom: 0; }
+.entry .t { font-weight: 600; }
+.entry .r { text-align: right; }
+.entry .kml { font-family: var(--font-mono); font-weight: 600; }
+.tag { font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
+.tag.e { background: var(--ok-soft); color: var(--ok); }
+.entry-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.entry-actions button { min-height: 34px; padding: 4px 10px; font-size: 0.85rem; }
+
+/* Especificações */
+table.spec { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+table.spec th, table.spec td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+table.spec td.n { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+table.spec th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+
+.result { font-family: var(--font-display); font-size: 1.6rem; font-weight: 600; }
+
+nav.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  background: var(--surface); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+}
+nav.tabs button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 10px 4px 12px; font-family: var(--font-display); font-size: 1rem; letter-spacing: 0.03em; text-transform: uppercase; min-height: 56px; }
+nav.tabs button[aria-current="page"] { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-weight: 600; z-index: 30; }
+textarea { min-height: 120px; font-family: var(--font-mono); font-size: 0.8rem; }
+@media (prefers-reduced-motion: no-preference) { .gauge-mark { transition: left 0.4s ease; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Bomba Sandero</h1>
+    <div class="car">Sandero 2011<br>1.0 16V Hi-Flex<br><span class="store-tag" id="storeTag">Salvo neste aparelho</span></div>
+  </header>
+
+  <div class="demo" id="demoBanner" hidden>
+    <p><strong>Dados de exemplo.</strong> Estes abastecimentos são fictícios e só mostram como o app funciona. Nada aqui foi salvo.</p>
+    <div class="btns"><button type="button" class="primary" id="startReal">Começar meu registro</button></div>
+  </div>
+
+  <!-- RESUMO -->
+  <section id="view-resumo" class="wrap" aria-label="Resumo">
+    <div class="card dash">
+      <div class="dash-main">
+        <div>
+          <p class="label">Média dos últimos tanques cheios</p>
+          <p class="big" id="avgBig">--<small>km/l</small></p>
+        </div>
+        <span class="pill none" id="statusPill">Sem dados</span>
+      </div>
+      <div class="gauge" id="gauge">
+        <div class="gauge-track" id="gaugeTrack">
+          <div class="gauge-ref" id="gaugeRef"></div>
+          <div class="gauge-mark" id="gaugeMark" hidden></div>
+        </div>
+        <div class="gauge-scale"><span id="gMin">0</span><span id="gRefLabel">referência</span><span id="gMax">0</span></div>
+      </div>
+      <p class="small muted" id="refLine"></p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span class="label">Gasto no mês</span><span class="v" id="sMonth">--</span></div>
+      <div class="stat"><span class="label">Custo por km</span><span class="v" id="sCpk">--</span></div>
+      <div class="stat"><span class="label">Km rodados (medidos)</span><span class="v" id="sKm">--</span></div>
+      <div class="stat"><span class="label">Média geral</span><span class="v" id="sAll">--</span></div>
+      <div class="stat"><span class="label">Último preço</span><span class="v" id="sPrice">--</span></div>
+      <div class="stat"><span class="label">Tanque cheio custa</span><span class="v" id="sTank">--</span></div>
+    </div>
+
+    <div class="card verdict" id="verdict">
+      <h3>Está batendo com o carro?</h3>
+      <p id="verdictText" class="muted">Registre pelo menos dois abastecimentos de tanque cheio para o app calcular o consumo.</p>
+      <ul id="verdictTips" hidden></ul>
+    </div>
+
+    <div class="card">
+      <h3>Consumo a cada tanque</h3>
+      <svg class="chart" id="chart" viewBox="0 0 340 170" role="img" aria-label="Gráfico de consumo por tanque"></svg>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--accent)"></i>Gasolina</span>
+        <span><i class="sw" style="background:var(--ok)"></i>Etanol</span>
+        <span><i class="sw" style="background:var(--warn)"></i>Mistura</span>
+        <span><i class="sw" style="background:var(--band)"></i>Faixa esperada</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABASTECER -->
+  <section id="view-abastecer" class="wrap" aria-label="Abastecer" hidden>
+    <div class="card">
+      <h2 id="formTitle">Novo abastecimento</h2>
+      <form id="form" novalidate>
+        <div class="row">
+          <div class="field"><label for="fData">Data</label><input type="date" id="fData" required></div>
+          <div class="field"><label for="fOdo">Hodômetro (km)</label><input type="text" inputmode="numeric" class="num" id="fOdo" placeholder="ex. 152340" required></div>
+        </div>
+        <div class="field">
+          <span class="label">Combustível</span>
+          <div class="seg" role="radiogroup" aria-label="Combustível">
+            <label><input type="radio" name="comb" value="gasolina" id="fCombG" checked><span>Gasolina</span></label>
+            <label><input type="radio" name="comb" value="etanol" id="fCombE"><span>Etanol</span></label>
+          </div>
+        </div>
+        <div class="row3">
+          <div class="field"><label for="fLitros">Litros</label><input type="text" inputmode="decimal" class="num" id="fLitros" placeholder="35,20"></div>
+          <div class="field"><label for="fPreco">R$ / litro</label><input type="text" inputmode="decimal" class="num" id="fPreco" placeholder="6,29"></div>
+          <div class="field"><label for="fTotal">Total R$</label><input type="text" inputmode="decimal" class="num" id="fTotal" placeholder="221,41"></div>
+        </div>
+        <p class="small muted">Preencha dois dos três valores e o app calcula o terceiro.</p>
+        <label class="check"><input type="checkbox" id="fCheio" checked><span><b>Completei o tanque</b> (bomba desarmou). O consumo só é calculado entre dois tanques cheios.</span></label>
+        <div class="field">
+          <span class="label">Como o carro rodou desde o último abastecimento</span>
+          <div class="seg" role="radiogroup" aria-label="Uso">
+            <label><input type="radio" name="uso" value="cidade" id="fUsoC"><span>Cidade</span></label>
+            <label><input type="radio" name="uso" value="misto" id="fUsoM" checked><span>Misto</span></label>
+            <label><input type="radio" name="uso" value="estrada" id="fUsoE"><span>Estrada</span></label>
+          </div>
+        </div>
+        <div class="field"><label for="fObs">Posto / observação</label><input type="text" id="fObs" placeholder="opcional"></div>
+        <div id="formHints" class="wrap" style="gap:8px"></div>
+        <div class="btns">
+          <button type="submit" class="primary" id="fSave">Salvar abastecimento</button>
+          <button type="button" class="ghost" id="fCancel" hidden>Cancelar edição</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- HISTÓRICO -->
+  <section id="view-historico" class="wrap" aria-label="Histórico" hidden>
+    <div class="card">
+      <h2>Histórico</h2>
+      <div class="list" id="list"></div>
+    </div>
+    <div class="card">
+      <h3>Backup</h3>
+      <p class="small muted">Copie o texto para guardar em um lugar seguro, ou cole um backup para restaurar.</p>
+      <textarea id="backupText" aria-label="Texto do backup" spellcheck="false"></textarea>
+      <div class="btns">
+        <button type="button" id="bExport">Copiar backup</button>
+        <button type="button" id="bImport">Restaurar do texto</button>
+      </div>
+      <p class="small" id="backupMsg" role="status"></p>
+    </div>
+  </section>
+
+  <!-- CARRO E CONTAS -->
+  <section id="view-carro" class="wrap" aria-label="Carro e contas" hidden>
+    <div class="card">
+      <h2>Etanol ou gasolina?</h2>
+      <div class="row">
+        <div class="field"><label for="cE">Etanol R$/l</label><input type="text" inputmode="decimal" class="num" id="cE" placeholder="4,19"></div>
+        <div class="field"><label for="cG">Gasolina R$/l</label><input type="text" inputmode="decimal" class="num" id="cG" placeholder="6,29"></div>
+      </div>
+      <p class="result" id="cRes">Digite os dois preços</p>
+      <p class="small muted" id="cExp"></p>
+    </div>
+
+    <div class="card">
+      <h2>Quanto vai custar a viagem?</h2>
+      <div class="row">
+        <div class="field"><label for="tKm">Distância (km)</label><input type="text" inputmode="decimal" class="num" id="tKm" placeholder="250"></div>
+        <div class="field"><label for="tPreco">R$ / litro</label><input type="text" inputmode="decimal" class="num" id="tPreco" placeholder="6,29"></div>
+      </div>
+      <div class="field">
+        <span class="label">Consumo usado na conta</span>
+        <div class="seg" role="radiogroup" aria-label="Consumo">
+          <label><input type="radio" name="tBase" value="meu" id="tBaseM" checked><span>Minha média</span></label>
+          <label><input type="radio" name="tBase" value="fab" id="tBaseF"><span>Ficha (estrada)</span></label>
+        </div>
+      </div>
+      <p class="result" id="tRes">--</p>
+    </div>
+
+    <div class="card">
+      <h2>Ficha do Sandero 2011 1.0 16V</h2>
+      <p class="small muted">Valores de referência do fabricante (Expression 1.0 16V Hi-Flex, Carros na Web e fichas técnicas da época). Se o seu manual ou a etiqueta mostrar outro número, ajuste aqui.</p>
+      <div style="overflow-x:auto">
+        <table class="spec">
+          <thead><tr><th>Consumo (km/l)</th><th>Cidade</th><th>Estrada</th></tr></thead>
+          <tbody>
+            <tr><td>Gasolina</td><td><input type="text" inputmode="decimal" class="num" id="rGC" aria-label="Gasolina cidade"></td><td><input type="text" inputmode="decimal" class="num" id="rGE" aria-label="Gasolina estrada"></td></tr>
+            <tr><td>Etanol</td><td><input type="text" inputmode="decimal" class="num" id="rEC" aria-label="Etanol cidade"></td><td><input type="text" inputmode="decimal" class="num" id="rEE" aria-label="Etanol estrada"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <table class="spec">
+        <tbody>
+          <tr><td>Motor</td><td class="n">D4D 999 cm³ 16V flex</td></tr>
+          <tr><td>Potência</td><td class="n">≈ 77 cv</td></tr>
+          <tr><td>Tanque</td><td class="n"><input type="text" inputmode="decimal" class="num" id="rTank" aria-label="Tanque em litros" style="max-width:90px;text-align:right"> L</td></tr>
+        </tbody>
+      </table>
+      <div class="btns">
+        <button type="button" class="primary" id="rSave">Salvar ficha</button>
+        <button type="button" class="ghost" id="rReset">Voltar ao padrão</button>
+      </div>
+      <p class="small muted">Esses números foram medidos em laboratório, pelo método antigo (antes de 2012). Na rua o carro costuma fazer de 10% a 15% menos, então o app considera normal ficar a partir de 85% da ficha.</p>
+    </div>
+  </section>
+</div>
+
+<nav class="tabs" aria-label="Seções">
+  <button type="button" data-view="resumo" aria-current="page">Resumo</button>
+  <button type="button" data-view="abastecer">Abastecer</button>
+  <button type="button" data-view="historico">Histórico</button>
+  <button type="button" data-view="carro">Carro</button>
+</nav>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const DEFAULT_SPEC = { gc: 12.1, ge: 13.0, ec: 8.0, ee: 8.8, tank: 50 };
+  const LS_KEY = "bomba-sandero.v1";
+  const OK_RATIO = 0.85, WARN_RATIO = 0.75, HIGH_RATIO = 1.15;
+
+  const $ = (id) => document.getElementById(id);
+  const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  const n1 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const n2 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const n3 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  const n0 = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+
+  // Aceita "6,29", "6.29", "1.234,5" e "152.340"
+  function parseNum(v) {
+    if (v == null) return NaN;
+    let s = String(v).trim().replace(/\s|R\$/g, "");
+    if (!s) return NaN;
+    if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+    return Number(s);
+  }
+  const today = () => new Date().toISOString().slice(0, 10);
+  const fmtDate = (d) => { const [y, m, dd] = d.split("-"); return `${dd}/${m}/${y.slice(2)}`; };
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  // ---------- estado ----------
+  const state = {
+    entries: [],
+    spec: { ...DEFAULT_SPEC },
+    demo: false,
+    backend: "local",
+    editing: null,
+    view: "resumo",
+  };
+
+  // ---------- armazenamento ----------
+  const local = {
+    load() {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch { return null; }
+    },
+    save() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify({ entries: state.entries, spec: state.spec })); } catch {}
+    },
+  };
+
+  let cloud = null; // { entriesCol, profileDoc }
+
+  async function saveEntry(e) {
+    const i = state.entries.findIndex((x) => x.id === e.id);
+    if (i >= 0) state.entries[i] = e; else state.entries.push(e);
+    if (cloud) await cloud.entriesCol.doc(e.id).set(e);
+    else local.save();
+  }
+  async function removeEntry(id) {
+    state.entries = state.entries.filter((x) => x.id !== id);
+    if (cloud) await cloud.entriesCol.doc(id).delete();
+    else local.save();
+  }
+  async function saveSpec() {
+    if (cloud) await cloud.profileDoc.set({ spec: state.spec });
+    else local.save();
+  }
+
+  async function connectCloud() {
+    if (!window.claude || typeof window.claude.use !== "function") return;
+    try {
+      const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+      if (!db || !user) return;
+      const uid = await user.id();
+      if (!uid) return;
+      const profileDoc = db.doc(`data/users/${uid}/perfil`);
+      const entriesCol = profileDoc.collection("abastecimentos");
+      cloud = { profileDoc, entriesCol };
+      state.backend = "cloud";
+      const localData = local.load();
+      let firstSnap = true;
+      entriesCol.onSnapshot((snap) => {
+        const list = snap.docs.map((d) => d.data()).filter(Boolean).map((d) => ({ ...d }));
+        // Na primeira conexão, leva para a nuvem o que já estava salvo no aparelho
+        if (firstSnap && !snap.metadata.fromCache) {
+          firstSnap = false;
+          if (snap.empty && localData && localData.entries && localData.entries.length) {
+            migrate(localData);
+            return;
+          }
+        }
+        state.entries = list;
+        if (list.length) state.demo = false;
+        render();
+      }, () => { cloud = null; state.backend = "local"; render(); });
+      profileDoc.onSnapshot((s) => {
+        const d = s.exists ? s.data() : null;
+        if (d && d.spec) { state.spec = { ...DEFAULT_SPEC, ...d.spec }; fillSpecForm(); render(); }
+      });
+      render();
+    } catch { cloud = null; state.backend = "local"; }
+  }
+  async function migrate(data) {
+    for (const e of data.entries) { try { await cloud.entriesCol.doc(e.id).set(e); } catch {} }
+    if (data.spec) { try { await cloud.profileDoc.set({ spec: data.spec }); } catch {} }
+  }
+
+  // ---------- cálculos ----------
+  function sorted() {
+    return [...state.entries].sort((a, b) => a.odo - b.odo || a.data.localeCompare(b.data));
+  }
+
+  function refFor(comb, uso) {
+    const s = state.spec;
+    const c = comb === "etanol" ? s.ec : s.gc;
+    const e = comb === "etanol" ? s.ee : s.ge;
+    if (uso === "cidade") return c;
+    if (uso === "estrada") return e;
+    return c * 0.55 + e * 0.45; // ponderação cidade/estrada do Inmetro
+  }
+
+  // Método do tanque cheio: entre dois tanques cheios, km rodados / litros colocados depois do primeiro
+  function segments() {
+    const list = sorted();
+    const segs = [];
+    let lastFull = -1;
+    for (let i = 0; i < list.length; i++) {
+      if (!list[i].cheio) continue;
+      if (lastFull >= 0) {
+        const fills = list.slice(lastFull + 1, i + 1);
+        const km = list[i].odo - list[lastFull].odo;
+        const litros = fills.reduce((s, f) => s + f.litros, 0);
+        const custo = fills.reduce((s, f) => s + f.total, 0);
+        const litE = fills.filter((f) => f.comb === "etanol").reduce((s, f) => s + f.litros, 0);
+        const fracE = litros ? litE / litros : 0;
+        const comb = fracE > 0.95 ? "etanol" : fracE < 0.05 ? "gasolina" : "mistura";
+        const uso = list[i].uso || "misto";
+        const ref = refFor("gasolina", uso) * (1 - fracE) + refFor("etanol", uso) * fracE;
+        if (km > 0 && litros > 0) {
+          segs.push({ end: list[i], km, litros, custo, kml: km / litros, comb, fracE, uso, ref, ratio: (km / litros) / ref });
+        }
+      }
+      lastFull = i;
+    }
+    return segs;
+  }
+
+  function classify(ratio) {
+    if (ratio == null) return { cls: "none", txt: "Sem dados" };
+    if (ratio > HIGH_RATIO) return { cls: "warn", txt: "Acima da ficha" };
+    if (ratio >= OK_RATIO) return { cls: "ok", txt: "Dentro do esperado" };
+    if (ratio >= WARN_RATIO) return { cls: "warn", txt: "Um pouco abaixo" };
+    return { cls: "bad", txt: "Abaixo do esperado" };
+  }
+
+  // ---------- exemplo ----------
+  function demoEntries() {
+    const out = [];
+    let odo = 148210;
+    const d = new Date(); d.setDate(d.getDate() - 96);
+    const plan = [
+      ["gasolina", 38.4, 6.19, "misto"], ["gasolina", 33.1, 6.24, "cidade"], ["gasolina", 34.6, 6.24, "cidade"],
+      ["etanol", 36.2, 4.09, "misto"], ["etanol", 35.0, 4.15, "cidade"], ["gasolina", 31.8, 6.29, "estrada"],
+      ["gasolina", 34.9, 6.32, "misto"], ["gasolina", 33.7, 6.29, "cidade"],
+    ];
+    const kmlFor = { gasolina: { cidade: 10.2, misto: 10.9, estrada: 12.3 }, etanol: { cidade: 7.1, misto: 7.6, estrada: 8.6 } };
+    plan.forEach(([comb, lit, preco, uso], i) => {
+      if (i > 0) odo += Math.round(lit * kmlFor[comb][uso] * (0.96 + ((i * 37) % 9) / 100));
+      d.setDate(d.getDate() + 12);
+      out.push({ id: "demo" + i, data: d.toISOString().slice(0, 10), odo, litros: lit, preco, total: Math.round(lit * preco * 100) / 100, comb, cheio: true, uso, obs: i === 3 ? "Posto da avenida" : "" });
+    });
+    return out;
+  }
+
+  // ---------- render ----------
+  function withData(fn) {
+    const saved = state.entries;
+    if (state.demo) state.entries = demoEntries();
+    try { return fn(); } finally { state.entries = saved; }
+  }
+
+  function render() {
+    if (!state.entries.length && !state.demoDismissed) state.demo = true;
+    $("demoBanner").hidden = !state.demo;
+    $("storeTag").textContent = state.backend === "cloud" ? "Salvo na sua conta Claude" : "Salvo neste aparelho";
+    withData(() => { renderResumo(); renderList(); });
+    renderTrip();
+  }
+
+  function renderResumo() {
+    const segs = segments();
+    const list = sorted();
+    const last = segs.slice(-3);
+    let avg = null, ratio = null;
+    if (last.length) {
+      const km = last.reduce((s, x) => s + x.km, 0), lit = last.reduce((s, x) => s + x.litros, 0);
+      const refW = last.reduce((s, x) => s + x.ref * x.litros, 0) / lit;
+      avg = km / lit; ratio = avg / refW;
+      state.lastRef = refW;
+    }
+    state.myAvg = avg;
+    const st = classify(ratio);
+    $("avgBig").innerHTML = `${avg ? n1.format(avg) : "--"}<small>km/l</small>`;
+    const pill = $("statusPill"); pill.className = "pill " + st.cls; pill.textContent = st.txt;
+
+    // medidor de 50% a 130% da referência
+    const lo = 0.5, hi = 1.3, pos = (r) => ((Math.min(hi, Math.max(lo, r)) - lo) / (hi - lo)) * 100;
+    const track = $("gaugeTrack");
+    track.style.setProperty("--z1", pos(WARN_RATIO) + "%");
+    track.style.setProperty("--z2", pos(OK_RATIO) + "%");
+    $("gaugeRef").style.left = pos(1) + "%";
+    $("gRefLabel").style.left = pos(1) + "%";
+    const mark = $("gaugeMark");
+    if (ratio) { mark.hidden = false; mark.style.left = pos(ratio) + "%"; } else mark.hidden = true;
+    const refShown = state.lastRef && avg ? state.lastRef : refFor("gasolina", "misto");
+    $("gMin").textContent = n1.format(refShown * lo);
+    $("gMax").textContent = n1.format(refShown * hi);
+    $("gRefLabel").textContent = "ficha " + n1.format(refShown);
+    $("refLine").textContent = avg
+      ? `Você está fazendo ${n0.format(ratio * 100)}% do que a ficha promete para o seu tipo de uso e combustível (${n1.format(state.lastRef)} km/l).`
+      : "A barra mostra quanto do consumo da ficha você está conseguindo.";
+
+    // estatísticas
+    const ym = today().slice(0, 7);
+    const month = list.filter((e) => e.data.slice(0, 7) === ym).reduce((s, e) => s + e.total, 0);
+    const kmAll = segs.reduce((s, x) => s + x.km, 0);
+    const litAll = segs.reduce((s, x) => s + x.litros, 0);
+    const custoAll = segs.reduce((s, x) => s + x.custo, 0);
+    const lastE = list[list.length - 1];
+    $("sMonth").textContent = list.length ? brl.format(month) : "--";
+    $("sCpk").textContent = kmAll ? brl.format(custoAll / kmAll) : "--";
+    $("sKm").textContent = kmAll ? n0.format(kmAll) + " km" : "--";
+    $("sAll").textContent = litAll ? n1.format(kmAll / litAll) + " km/l" : "--";
+    $("sPrice").textContent = lastE ? brl.format(lastE.preco) + " " + (lastE.comb === "etanol" ? "E" : "G") : "--";
+    $("sTank").textContent = lastE ? brl.format(lastE.preco * state.spec.tank) : "--";
+
+    renderVerdict(segs, avg, ratio);
+    renderChart(segs);
+  }
+
+  function renderVerdict(segs, avg, ratio) {
+    const t = $("verdictText"), ul = $("verdictTips");
+    ul.innerHTML = ""; ul.hidden = true;
+    if (!avg) {
+      t.textContent = "Registre pelo menos dois abastecimentos de tanque cheio para o app calcular o consumo.";
+      return;
+    }
+    const tips = [];
+    if (ratio > HIGH_RATIO) {
+      t.textContent = "Seu consumo está melhor do que a ficha. Isso costuma ser erro de registro.";
+      tips.push("Confira se completou mesmo o tanque nas duas vezes (sempre até a bomba desarmar, sem chorinho).", "Confira se digitou o hodômetro certo.", "Tente abastecer sempre no mesmo posto e na mesma bomba.");
+    } else if (ratio >= OK_RATIO) {
+      t.textContent = `Está batendo. ${n1.format(avg)} km/l é normal para um Sandero 1.0 16V de 2011 com esse uso.`;
+    } else {
+      t.textContent = ratio >= WARN_RATIO
+        ? "Está um pouco abaixo do esperado. Pode ser só o jeito de rodar, mas vale conferir:"
+        : "Está bem abaixo do esperado para esse motor. Vale levar para revisão. Itens mais comuns:";
+      tips.push(
+        "Calibragem dos pneus. Use a pressão da etiqueta na coluna da porta do motorista.",
+        "Filtro de ar sujo e velas gastas. Confira no manual se as trocas estão em dia.",
+        "Sonda lambda e bicos injetores, principalmente se a luz da injeção acendeu.",
+        "Muito trânsito, trajetos curtos com motor frio e ar-condicionado ligado derrubam o consumo.",
+        "Combustível ruim. Se piorou depois de trocar de posto, desconfie."
+      );
+    }
+    const lastTwo = segs.slice(-2);
+    if (lastTwo.length === 2 && lastTwo[1].kml < lastTwo[0].kml * 0.85) {
+      tips.push(`O último tanque (${n1.format(lastTwo[1].kml)} km/l) caiu mais de 15% em relação ao anterior. Se nada mudou no seu uso, investigue.`);
+    }
+    if (tips.length) { ul.hidden = false; tips.forEach((x) => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); }); }
+  }
+
+  function renderChart(segs) {
+    const svg = $("chart");
+    const W = 340, H = 170, L = 30, R = 8, T = 10, B = 24;
+    const pts = segs.slice(-10);
+    if (!pts.length) {
+      svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">O gráfico aparece depois de dois tanques cheios</text>`;
+      return;
+    }
+    const maxV = Math.max(14, ...pts.map((p) => p.kml), ...pts.map((p) => p.ref)) * 1.05;
+    const minV = 0;
+    const y = (v) => T + (H - T - B) * (1 - (v - minV) / (maxV - minV));
+    const bw = (W - L - R) / pts.length;
+    const color = (c) => c === "etanol" ? "var(--ok)" : c === "mistura" ? "var(--warn)" : "var(--accent)";
+    let g = "";
+    for (let v = 0; v <= maxV; v += 4) {
+      g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/>`;
+      g += `<text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
+    }
+    pts.forEach((p, i) => {
+      const x = L + i * bw;
+      const top = y(p.ref), bot = y(p.ref * OK_RATIO);
+      g += `<rect x="${x + 2}" y="${top}" width="${bw - 4}" height="${bot - top}" fill="var(--band)"/>`;
+      const bx = x + bw * 0.22, w = bw * 0.56;
+      g += `<rect x="${bx}" y="${y(p.kml)}" width="${w}" height="${y(0) - y(p.kml)}" rx="2" fill="${color(p.comb)}"/>`;
+      g += `<text x="${x + bw / 2}" y="${y(p.kml) - 3}" text-anchor="middle">${n1.format(p.kml)}</text>`;
+      g += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${fmtDate(p.end.data).slice(0, 5)}</text>`;
+    });
+    svg.innerHTML = g;
+  }
+
+  function renderList() {
+    const box = $("list");
+    const list = sorted().reverse();
+    const kmlById = {};
+    segments().forEach((s) => { kmlById[s.end.id] = s; });
+    if (!list.length) { box.innerHTML = '<p class="muted">Nenhum abastecimento ainda. Use a aba Abastecer.</p>'; return; }
+    box.innerHTML = "";
+    list.forEach((e) => {
+      const s = kmlById[e.id];
+      const st = s ? classify(s.ratio) : null;
+      const div = document.createElement("div");
+      div.className = "entry";
+      div.innerHTML = `
+        <div>
+          <div class="t">${fmtDate(e.data)} <span class="tag ${e.comb === "etanol" ? "e" : ""}">${e.comb}</span>${e.cheio ? "" : ' <span class="tag">parcial</span>'}</div>
+          <div class="small muted num">${n0.format(e.odo)} km · ${n2.format(e.litros)} l · ${brl.format(e.preco)}/l</div>
+          ${e.obs ? `<div class="small muted"></div>` : ""}
+        </div>
+        <div class="r">
+          <div class="num">${brl.format(e.total)}</div>
+          ${s ? `<div class="kml" style="color:var(--${st.cls === "none" ? "muted" : st.cls})">${n1.format(s.kml)} km/l</div><div class="small muted">${n0.format(s.km)} km · ${s.uso}</div>` : '<div class="small muted">sem média</div>'}
+        </div>`;
+      if (e.obs) div.querySelector(".small.muted:not(.num)").textContent = e.obs;
+      if (!state.demo) {
+        const act = document.createElement("div");
+        act.className = "entry-actions";
+        const ed = document.createElement("button"); ed.type = "button"; ed.textContent = "Editar";
+        ed.addEventListener("click", () => startEdit(e.id));
+        const del = document.createElement("button"); del.type = "button"; del.className = "danger"; del.textContent = "Apagar";
+        del.addEventListener("click", async () => {
+          if (del.dataset.armed) { await removeEntry(e.id); toast("Abastecimento apagado"); render(); }
+          else { del.dataset.armed = "1"; del.textContent = "Toque de novo para apagar"; setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = "Apagar"; } }, 3000); }
+        });
+        act.append(ed, del);
+        div.appendChild(act);
+      }
+      box.appendChild(div);
+    });
+  }
+
+  // ---------- formulário ----------
+  const editOrder = []; // os dois campos editados por último ficam; o terceiro é calculado
+  function touch(field) {
+    const i = editOrder.indexOf(field); if (i >= 0) editOrder.splice(i, 1);
+    editOrder.push(field);
+    const filled = ["litros", "preco", "total"].filter((f) => !isNaN(parseNum($(fieldId(f)).value)));
+    const calc = ["litros", "preco", "total"].find((f) => !editOrder.slice(-2).includes(f));
+    if (filled.filter((f) => f !== calc).length < 2) return;
+    const L = parseNum($("fLitros").value), P = parseNum($("fPreco").value), T = parseNum($("fTotal").value);
+    if (calc === "total" && L && P) $("fTotal").value = n2.format(L * P);
+    if (calc === "litros" && T && P) $("fLitros").value = n3.format(T / P);
+    if (calc === "preco" && T && L) $("fPreco").value = n3.format(T / L);
+    hints();
+  }
+  function fieldId(f) { return { litros: "fLitros", preco: "fPreco", total: "fTotal" }[f]; }
+  ["litros", "preco", "total"].forEach((f) => $(fieldId(f)).addEventListener("input", () => touch(f)));
+  $("fOdo").addEventListener("input", hints);
+
+  function readForm() {
+    return {
+      data: $("fData").value || today(),
+      odo: parseNum($("fOdo").value),
+      litros: parseNum($("fLitros").value),
+      preco: parseNum($("fPreco").value),
+      total: parseNum($("fTotal").value),
+      comb: document.querySelector('input[name="comb"]:checked').value,
+      cheio: $("fCheio").checked,
+      uso: document.querySelector('input[name="uso"]:checked').value,
+      obs: $("fObs").value.trim(),
+    };
+  }
+
+  function hints() {
+    const f = readForm();
+    const box = $("formHints"); box.innerHTML = "";
+    const add = (cls, txt) => { const p = document.createElement("p"); p.className = "hint " + cls; p.textContent = txt; box.appendChild(p); };
+    const others = sorted().filter((e) => e.id !== state.editing);
+    const prev = others.filter((e) => e.data <= f.data).pop();
+    if (f.litros > state.spec.tank) add("bad", `O tanque do Sandero tem ${state.spec.tank} litros. ${n2.format(f.litros)} litros não cabem: confira o valor.`);
+    else if (f.litros > state.spec.tank * 0.96) add("warn", "Quase o tanque inteiro. Só acontece se a luz da reserva estava acesa há bastante tempo.");
+    if (prev && f.odo && f.odo <= prev.odo) add("bad", `O hodômetro precisa ser maior que o do abastecimento anterior (${n0.format(prev.odo)} km).`);
+    if (prev && f.odo > prev.odo && f.litros && prev.cheio && f.cheio) {
+      const kml = (f.odo - prev.odo) / f.litros;
+      const ref = refFor(f.comb, f.uso);
+      const st = classify(kml / ref);
+      add(st.cls, `Prévia deste tanque: ${n1.format(kml)} km/l (ficha: ${n1.format(ref)}). ${st.txt}.`);
+    }
+  }
+
+  function resetForm() {
+    state.editing = null;
+    $("form").reset();
+    $("fData").value = today();
+    $("fCheio").checked = true;
+    const last = sorted().pop();
+    if (last) {
+      (last.comb === "etanol" ? $("fCombE") : $("fCombG")).checked = true;
+      $("fPreco").value = n2.format(last.preco);
+    }
+    editOrder.length = 0; if (last) editOrder.push("preco");
+    $("formTitle").textContent = "Novo abastecimento";
+    $("fSave").textContent = "Salvar abastecimento";
+    $("fCancel").hidden = true;
+    $("formHints").innerHTML = "";
+  }
+
+  function startEdit(id) {
+    const e = state.entries.find((x) => x.id === id); if (!e) return;
+    state.editing = id;
+    $("fData").value = e.data; $("fOdo").value = String(e.odo);
+    $("fLitros").value = n3.format(e.litros); $("fPreco").value = n3.format(e.preco); $("fTotal").value = n2.format(e.total);
+    (e.comb === "etanol" ? $("fCombE") : $("fCombG")).checked = true;
+    $("fCheio").checked = !!e.cheio;
+    ({ cidade: $("fUsoC"), estrada: $("fUsoE") }[e.uso] || $("fUsoM")).checked = true;
+    $("fObs").value = e.obs || "";
+    editOrder.length = 0; editOrder.push("litros", "preco");
+    $("formTitle").textContent = "Editar abastecimento";
+    $("fSave").textContent = "Salvar alterações";
+    $("fCancel").hidden = false;
+    show("abastecer");
+    hints();
+  }
+  $("fCancel").addEventListener("click", () => { resetForm(); show("historico"); });
+
+  $("form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const f = readForm();
+    if (!isNaN(f.litros) && !isNaN(f.preco) && isNaN(f.total)) f.total = f.litros * f.preco;
+    if (isNaN(f.litros) && !isNaN(f.total) && f.preco) f.litros = f.total / f.preco;
+    if (isNaN(f.preco) && !isNaN(f.total) && f.litros) f.preco = f.total / f.litros;
+    const missing = [];
+    if (!(f.odo > 0)) missing.push("o hodômetro");
+    if (!(f.litros > 0)) missing.push("os litros");
+    if (!(f.preco > 0)) missing.push("o preço");
+    if (missing.length) { toast("Falta preencher " + missing.join(", ")); return; }
+    if (f.litros > state.spec.tank * 1.1) { toast(`Mais de ${state.spec.tank} litros não cabe no tanque`); return; }
+    const entry = {
+      id: state.editing || newId(), ...f,
+      litros: Math.round(f.litros * 1000) / 1000,
+      preco: Math.round(f.preco * 1000) / 1000,
+      total: Math.round(f.total * 100) / 100,
+      odo: Math.round(f.odo),
+    };
+    if (state.demo) { state.demo = false; state.demoDismissed = true; }
+    try { await saveEntry(entry); } catch { toast("Não foi possível salvar. Tente de novo."); return; }
+    toast(state.editing ? "Alterações salvas" : "Abastecimento salvo");
+    resetForm();
+    render();
+    show("resumo");
+  });
+
+  // ---------- ferramentas ----------
+  function renderCalc() {
+    const e = parseNum($("cE").value), g = parseNum($("cG").value);
+    if (!(e > 0 && g > 0)) { $("cRes").textContent = "Digite os dois preços"; $("cExp").textContent = ""; return; }
+    // usa a proporção da própria ficha do carro em vez dos 70% genéricos
+    const s = state.spec;
+    const prop = ((s.ec + s.ee) / 2) / ((s.gc + s.ge) / 2);
+    const r = e / g;
+    $("cRes").textContent = r < prop ? "Abasteça com etanol" : "Abasteça com gasolina";
+    $("cExp").textContent = `O etanol custa ${n0.format(r * 100)}% da gasolina. No seu Sandero ele rende ${n0.format(prop * 100)}% do que a gasolina rende, então compensa enquanto custar menos que ${brl.format(g * prop)}.`;
+  }
+  ["cE", "cG"].forEach((id) => $(id).addEventListener("input", renderCalc));
+
+  function renderTrip() {
+    const km = parseNum($("tKm").value), p = parseNum($("tPreco").value);
+    const base = document.querySelector('input[name="tBase"]:checked').value;
+    const kml = base === "meu" ? state.myAvg : state.spec.ge;
+    if (!(km > 0 && p > 0)) { $("tRes").textContent = "--"; return; }
+    if (!kml) { $("tRes").textContent = "Ainda sem média própria"; return; }
+    const lit = km / kml;
+    $("tRes").textContent = `${brl.format(lit * p)} · ${n1.format(lit)} l`;
+  }
+  ["tKm", "tPreco"].forEach((id) => $(id).addEventListener("input", renderTrip));
+  document.querySelectorAll('input[name="tBase"]').forEach((r) => r.addEventListener("change", renderTrip));
+
+  function fillSpecForm() {
+    const s = state.spec;
+    $("rGC").value = n1.format(s.gc); $("rGE").value = n1.format(s.ge);
+    $("rEC").value = n1.format(s.ec); $("rEE").value = n1.format(s.ee);
+    $("rTank").value = n0.format(s.tank);
+  }
+  $("rSave").addEventListener("click", async () => {
+    const v = { gc: parseNum($("rGC").value), ge: parseNum($("rGE").value), ec: parseNum($("rEC").value), ee: parseNum($("rEE").value), tank: parseNum($("rTank").value) };
+    if (Object.values(v).some((x) => !(x > 0))) { toast("Preencha todos os valores da ficha"); return; }
+    state.spec = v;
+    try { await saveSpec(); } catch { toast("Não foi possível salvar"); return; }
+    toast("Ficha salva"); render(); renderCalc();
+  });
+  $("rReset").addEventListener("click", async () => {
+    state.spec = { ...DEFAULT_SPEC }; fillSpecForm();
+    try { await saveSpec(); } catch {}
+    toast("Ficha original restaurada"); render(); renderCalc();
+  });
+
+  // ---------- backup ----------
+  $("bExport").addEventListener("click", () => {
+    const txt = JSON.stringify({ app: "bomba-sandero", versao: 1, entries: state.entries, spec: state.spec });
+    const ta = $("backupText"); ta.value = txt;
+    const done = () => { $("backupMsg").textContent = `Backup copiado (${state.entries.length} abastecimentos). Cole em uma nota ou mande para você mesmo.`; };
+    try {
+      navigator.clipboard.writeText(txt).then(done, () => { ta.select(); $("backupMsg").textContent = "Texto selecionado. Copie manualmente."; });
+    } catch { ta.select(); $("backupMsg").textContent = "Texto selecionado. Copie manualmente."; }
+  });
+  $("bImport").addEventListener("click", async () => {
+    let d;
+    try { d = JSON.parse($("backupText").value); } catch { $("backupMsg").textContent = "Esse texto não é um backup válido. Cole o texto inteiro que você copiou."; return; }
+    if (!d || !Array.isArray(d.entries)) { $("backupMsg").textContent = "Esse texto não é um backup do Bomba Sandero."; return; }
+    const known = new Set(state.entries.map((e) => e.id));
+    let added = 0;
+    state.demo = false; state.demoDismissed = true;
+    for (const e of d.entries) {
+      if (!e || known.has(e.id) || !(e.odo > 0) || !(e.litros > 0)) continue;
+      try { await saveEntry(e); added++; } catch {}
+    }
+    if (d.spec) { state.spec = { ...DEFAULT_SPEC, ...d.spec }; try { await saveSpec(); } catch {} fillSpecForm(); }
+    $("backupMsg").textContent = `${added} abastecimentos restaurados.`;
+    render();
+  });
+
+  // ---------- navegação ----------
+  function show(view) {
+    state.view = view;
+    ["resumo", "abastecer", "historico", "carro"].forEach((v) => { $("view-" + v).hidden = v !== view; });
+    document.querySelectorAll("nav.tabs button").forEach((b) => b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"));
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("nav.tabs button").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.view === "abastecer" && !state.editing) resetForm();
+    show(b.dataset.view);
+  }));
+  $("startReal").addEventListener("click", () => { state.demo = false; state.demoDismissed = true; render(); resetForm(); show("abastecer"); });
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+
+  // ---------- início ----------
+  const saved = local.load();
+  if (saved) {
+    state.entries = Array.isArray(saved.entries) ? saved.entries : [];
+    state.spec = { ...DEFAULT_SPEC, ...(saved.spec || {}) };
+    if (state.entries.length) state.demoDismissed = true;
+  }
+  fillSpecForm();
+  resetForm();
+  render();
+  connectCloud();
+})();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
