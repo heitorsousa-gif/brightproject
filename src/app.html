@@ -749,6 +749,12 @@ textarea { min-height: 90px; font-size: 0.8rem; }
   }
   document.querySelectorAll("nav.tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
   $("fab").addEventListener("click", () => { resetForm(); show("abastecer"); });
+  // botão Voltar do Android: volta ao Início antes de fechar o app
+  window.bombaVoltar = () => {
+    if (!$("view-inicio").hidden) return false;
+    if (state.editing) { resetForm(); show("historico"); } else show("inicio");
+    return true;
+  };
   $("startReal").addEventListener("click", () => { state.demo = false; state.demoDismissed = true; render(); resetForm(); show("abastecer"); });
 
   let toastTimer;

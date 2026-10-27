@@ -1,0 +1,42 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "br.com.bombasandero"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "br.com.bombasandero"
+        minSdk 24
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+        versionName "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    // Chave fixa para que cada APK novo instale por cima do anterior sem perder os dados
+    signingConfigs {
+        release {
+            storeFile file("bomba.keystore")
+            storePassword "bombasandero"
+            keyAlias "bomba"
+            keyPassword "bombasandero"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.11.0"
+}

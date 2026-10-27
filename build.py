@@ -34,3 +34,16 @@ if ("serviceWorker" in navigator) {
 out = root / "docs" / "index.html"
 out.write_text(head + app + tail, encoding="utf-8")
 print(f"ok: {out}")
+
+# Versão do APK: mesma página, com a fonte embutida para funcionar sem internet
+FONT_LINK = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap">'
+assert FONT_LINK in app, "link da fonte mudou; atualize build.py"
+local_font = """<style>
+@font-face { font-family: "Comic Neue"; font-weight: 400; src: url("fonts/ComicNeue-400.woff2") format("woff2"); }
+@font-face { font-family: "Comic Neue"; font-weight: 700; src: url("fonts/ComicNeue-700.woff2") format("woff2"); }
+</style>"""
+android_app = "\n".join(l for l in app.replace(FONT_LINK, local_font).splitlines() if "fonts.g" not in l)
+android_head = head.replace('<link rel="manifest" href="manifest.webmanifest">\n', "").replace('<link rel="icon" href="icon.svg" type="image/svg+xml">\n', "").replace('<link rel="apple-touch-icon" href="icon-192.png">\n', "")
+out = root / "android" / "app" / "src" / "main" / "assets" / "index.html"
+out.write_text(android_head + android_app + "\n</body>\n</html>\n", encoding="utf-8")
+print(f"ok: {out}")
