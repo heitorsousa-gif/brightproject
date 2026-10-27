@@ -27,11 +27,22 @@ método antigo (antes da etiquetagem Inmetro atual), que costuma ficar 10% a 15%
 Por isso o app considera normal a partir de 85% da ficha, atenção entre 75% e 85% e abaixo disso
 recomenda revisão. Todos os valores podem ser ajustados na aba **Carro**.
 
+## APK para Android
+
+O workflow `.github/workflows/apk.yml` compila o APK a cada mudança em `src/`, `android/` ou `build.py`
+e publica em **Releases** do repositório (arquivo `BombaSandero.apk`). Também dá para rodar na mão
+em Actions > APK Android > Run workflow.
+
+O APK é uma WebView que abre a mesma página do app, com a fonte embutida para funcionar sem internet.
+Os dados ficam salvos no celular. Todas as versões são assinadas com a mesma chave
+(`android/app/bomba.keystore`), então uma versão nova instala por cima da anterior sem apagar nada.
+
 ## Estrutura
 
 - `src/app.html`: código do app (HTML, CSS e JS em um arquivo, sem dependências).
 - `build.py`: gera `docs/index.html` com manifest e service worker para instalar no celular.
 - `docs/`: versão pronta para hospedar (GitHub Pages, Netlify etc.).
+- `android/`: projeto Android do APK (`build.py` gera `android/app/src/main/assets/index.html`).
 
 Depois de mudar `src/app.html`, rode `python3 build.py`.
 
