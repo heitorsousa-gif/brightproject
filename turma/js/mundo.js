@@ -27,6 +27,10 @@ export class Mundo {
     tex.generateMipmaps = false;
     tex.colorSpace = THREE.SRGBColorSpace;
     this.material = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, alphaTest: 0.5, side: THREE.FrontSide });
+    // terreno sólido sem "recorte": a placa de vídeo descarta logo o que fica escondido (bem mais rápido)
+    this.materialOpaco = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, side: THREE.FrontSide });
+    this.materialOpaco.color = this.material.color;      // dia e noite mudam os dois juntos
+    this.materiais = [this.materialOpaco, this.material];
     for (let cx = 0; cx < L / CH; cx++) for (let cz = 0; cz < L / CH; cz++) this.sujos.add(cx + "," + cz);
   }
 
@@ -314,7 +318,7 @@ export class Mundo {
       if (antiga) { this.grupo.remove(antiga); antiga.geometry.dispose(); }
       const geo = this.malhaDoPedaco(cx, cz);
       if (geo) {
-        const m = new THREE.Mesh(geo, this.material);
+        const m = new THREE.Mesh(geo, this.materiais);
         this.malhas.set(chave, m);
         this.grupo.add(m);
         this.vazios?.delete(chave);
@@ -324,7 +328,7 @@ export class Mundo {
   }
 
   malhaDoPedaco(cx, cz) {
-    const pos = [], uv = [], cor = [], ind = [];
+    const pos = [], uv = [], cor = [], indO = [], indT = [];   // sólidos e recortados (folhas, vidro, água, flores)
     const x0 = cx * CH, z0 = cz * CH;
     for (let y = 1; y < H; y++) for (let z = z0; z < z0 + CH; z++) for (let x = x0; x < x0 + CH; x++) {
       const b = this.blocos[idx(x, y, z)];
@@ -337,7 +341,7 @@ export class Mundo {
           pos.push(x + ax, y, z + az, x + bx, y, z + bz, x + bx, y + 1, z + bz, x + ax, y + 1, z + az);
           for (let k = 0; k < 4; k++) cor.push(0.9, 0.9, 0.9);
           uv.push(u0, 1 - v1, u1, 1 - v1, u1, 1 - v0, u0, 1 - v0);
-          ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          indT.push(base, base + 1, base + 2, base, base + 2, base + 3);
         }
         continue;
       }
@@ -359,7 +363,7 @@ export class Mundo {
           cor.push(s, s, s);
         });
         uv.push(u0, 1 - v1, u1, 1 - v1, u1, 1 - v0, u0, 1 - v0);
-        ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        (TRANSPARENTE(b) ? indT : indO).push(base, base + 1, base + 2, base, base + 2, base + 3);
       }
     }
     if (!pos.length) return null;
@@ -367,7 +371,9 @@ export class Mundo {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute("color", new THREE.Float32BufferAttribute(cor, 3));
-    g.setIndex(ind);
+    g.setIndex(indO.concat(indT));
+    g.addGroup(0, indO.length, 0);
+    g.addGroup(indO.length, indT.length, 1);
     g.computeBoundingSphere();
     return g;
   }

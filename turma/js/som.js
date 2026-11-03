@@ -1,22 +1,28 @@
 // Sons gerados na hora (sem arquivos): blocos, passos, água, balão e soco.
-let ctx = null, ligado = true;
+let ctx = null, ligado = true, ruidoPronto = null;
+const ultimo = {};
 export const som = {
   liga(sim) { ligado = sim; },
   ligado: () => ligado,
   toca(tipo, volume = 1) {
     if (!ligado) return;
+    const agora = performance.now();
+    if (agora - (ultimo[tipo] || 0) < 60) return;    // o mesmo som várias vezes no mesmo instante só pesa
+    ultimo[tipo] = agora;
     try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
     if (ctx.state === "suspended") ctx.resume();
     const t = ctx.currentTime;
     const ganho = ctx.createGain();
     ganho.connect(ctx.destination);
     const ruido = (dur, freq, q = 1) => {
-      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-      const src = ctx.createBufferSource(); src.buffer = buf;
+      if (!ruidoPronto) {                       // um segundo de chiado feito uma vez só e reaproveitado
+        ruidoPronto = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const d = ruidoPronto.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const src = ctx.createBufferSource(); src.buffer = ruidoPronto;
       const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q;
-      src.connect(f); f.connect(ganho); src.start(t);
+      src.connect(f); f.connect(ganho); src.start(t, Math.random() * 0.5); src.stop(t + dur);
     };
     const tom = (f0, f1, dur, forma = "sine") => {
       const o = ctx.createOscillator(); o.type = forma;

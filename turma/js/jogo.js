@@ -996,6 +996,18 @@ function atualizaMao(dt, velH) {
 
 // ---------------------------------------------------------------- quadro
 let ultimo = 0, ultEnvio = 0, ultPos = new THREE.Vector3(), quadros = 0, ultFps = 0;
+// resolução automática: se o FPS cai, desenha com menos pixels (fica um tiquinho mais borrado e bem mais liso);
+// quando sobra folga por uns segundos, volta a subir
+let escala = params.get("hd") ? Math.min(devicePixelRatio, 2) : 1, folga = 0;
+function ajustaResolucao(fps) {
+  if (!document.hasFocus() || document.hidden) return;
+  const max = params.get("hd") ? Math.min(devicePixelRatio, 2) : 1;
+  if (fps < 48 && escala > 0.55) { escala = Math.max(0.55, escala - 0.1); folga = 0; }
+  else if (fps >= 57) { if (++folga >= 4 && escala < max) { escala = Math.min(max, escala + 0.1); folga = 0; } else return; }
+  else { folga = 0; return; }
+  renderer.setPixelRatio(escala);
+  renderer.setSize(innerWidth, innerHeight, false);
+}
 function molha() {
   window.__molhados = (window.__molhados || 0) + 1;
   $("molhado").classList.remove("esconde");
@@ -1044,7 +1056,11 @@ function quadro(agora) {
   if (slotBalao) slotBalao.style.opacity = falta > 0 ? String(0.3 + 0.7 * (1 - falta)) : "";
   // FPS
   quadros++;
-  if (agora - ultFps > 1000) { if (mostraFps) $("fps").textContent = quadros + " FPS"; quadros = 0; ultFps = agora; }
+  if (agora - ultFps > 1000) {
+    if (mostraFps) $("fps").textContent = quadros + " FPS" + (escala < 1 ? ` (${Math.round(escala * 100)}%)` : "");
+    ajustaResolucao(quadros);
+    quadros = 0; ultFps = agora;
+  }
   abelhas.atualiza(t, luz);
   vagalumes.atualiza(t, luz);
   // câmera
