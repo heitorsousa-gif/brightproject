@@ -1,0 +1,81 @@
+name: Gerar executável
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Só a compilação mais recente publica a release (evita um .exe antigo sobrescrever o novo)
+concurrency:
+  group: build-exe
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar PyInstaller, Pillow e pywebview
+        run: pip install pyinstaller==6.11.1 pillow==12.3.0 pywebview==6.2.1
+
+      - name: Gerar CajuCraft.exe
+        run: >
+          pyinstaller --noconfirm --onefile --windowed --name CajuCraft
+          --icon assets/CajuCraft.ico
+          --add-data "meu-mod;meu-mod"
+          --add-data "assets/icon.png;assets"
+          --add-data "brightlauncher/web;brightlauncher/web"
+          --collect-submodules brightlauncher
+          CajuCraft.py
+
+      # Abre o .exe de verdade, confere se a tela web carregou (notícias, fontes, ponte com o Python),
+      # tira um print da janela e fecha. Se a janela não abrir, a release não é publicada.
+      - name: Autoteste da janela
+        shell: pwsh
+        env:
+          BRIGHT_HOME: ${{ runner.temp }}\cajuhome
+        run: |
+          $res = Join-Path $env:RUNNER_TEMP "autoteste.json"
+          $p = Start-Process dist\CajuCraft.exe -ArgumentList "--autoteste", "`"$res`"" -PassThru
+          Start-Sleep -Seconds 18
+          try {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("dist\autoteste.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          } catch { Write-Host "Sem print da tela: $_" }
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "A janela não fechou sozinha" }
+          if (-not (Test-Path $res)) { throw "O autoteste não gerou resultado" }
+          Get-Content $res -Encoding utf8
+          $j = Get-Content $res -Raw -Encoding utf8 | ConvertFrom-Json
+          if (-not $j.ok) { throw "Autoteste falhou: $($j.erro)" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CajuCraft-windows
+          path: |
+            dist/CajuCraft.exe
+            dist/autoteste.png
+
+      - name: Publicar na release "ultima-versao"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ultima-versao --yes --cleanup-tag || true
+          files=(dist/CajuCraft.exe)
+          [ -f dist/autoteste.png ] && files+=(dist/autoteste.png)
+          gh release create ultima-versao "${files[@]}" \
+            --target "${{ github.sha }}" --prerelease \
+            --title "CajuCraft (última versão)" \
+            --notes "Executável gerado automaticamente a partir de ${{ github.ref_name }} (${{ github.sha }}). Baixe CajuCraft.exe e dê dois cliques. Não precisa de administrador."

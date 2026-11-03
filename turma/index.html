@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRIGHT</title>
+<style>
+:root{--am:#f6c22d;--am2:#ffd84a;--pr:#1c1c20;--br:#f4f5f7;--cin:#2a2b30;--ok:#2f9e44;--erro:#e5484d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#7fc4e8;font-family:system-ui,"Segoe UI",Roboto,sans-serif;color:#fff;overflow:hidden}
+button{font:inherit;cursor:pointer}
+canvas#tela{position:fixed;inset:0;width:100%;height:100%;display:block}
+.esconde{display:none!important}
+
+/* ---------- entrada (estilo tela inicial do Minecraft) ---------- */
+@font-face{font-family:"Pixelify";src:url(vendor/pixelify-sans.woff2) format("woff2");font-weight:400 700;font-display:swap}
+#entrada{position:fixed;inset:0;z-index:10;overflow:auto;background:#3a6f96;font-family:"Pixelify",system-ui,sans-serif}
+#fundo{position:fixed;inset:0;width:100%;height:100%;display:block;filter:blur(4px) saturate(1.1) brightness(.75)}
+#entrada:after{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.25),rgba(0,0,0,.65));pointer-events:none}
+.menu{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:22px 18px 30px}
+.logo{text-align:center;position:relative;margin:6px 0 18px}
+.logo h1{margin:0;font-size:clamp(46px,8vw,92px);font-weight:700;letter-spacing:4px;line-height:1;color:#ffd84a;
+  text-shadow:0 4px 0 #b8860b,0 8px 0 #6b4a05,0 10px 18px rgba(0,0,0,.55);-webkit-text-stroke:2px #3b2a03}
+.logo small{display:block;margin-top:14px;font-size:18px;color:#fff;text-shadow:0 2px 0 #000;letter-spacing:2px}
+.splash{position:absolute;right:max(4%,calc(50% - 400px));top:58%;color:#ffff55;font-size:22px;font-weight:700;
+  text-shadow:2px 2px 0 #3f3f00;transform:rotate(-16deg);animation:pulsa .55s ease-in-out infinite alternate;white-space:nowrap}
+@keyframes pulsa{to{transform:rotate(-16deg) scale(1.1)}}
+.paineis{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.painel-mc{background:#1b1b20;border:3px solid #000;box-shadow:inset 0 0 0 3px #5b5b66,0 10px 30px rgba(0,0,0,.45);padding:16px 18px;color:#fff}
+.painel-mc h2{margin:0 0 6px;font-size:24px;color:#ffd84a;text-shadow:0 2px 0 #000}
+.aluno{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px}
+.previa{position:relative;min-height:330px;background:linear-gradient(#87c9ec,#cfeafa);border:3px solid #000;box-shadow:inset 0 0 0 2px #5b5b66}
+.previa canvas{position:absolute;inset:0;width:100%;height:100%}
+.previa span{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:14px;text-shadow:0 2px 0 #000}
+label.t{display:block;font-size:14px;letter-spacing:1px;color:#c9c9cf;margin:10px 0 5px}
+input.txt{width:100%;font:600 20px "Pixelify",system-ui,sans-serif;padding:9px 12px;border:3px solid #000;box-shadow:inset 0 0 0 2px #6b6b75;background:#0d0d10;color:#fff;outline:none}
+input.txt:focus{box-shadow:inset 0 0 0 2px #ffd84a}
+.opcoes{display:flex;flex-wrap:wrap;gap:6px}
+.op,.mc{font:600 15px "Pixelify",system-ui,sans-serif;color:#fff;padding:7px 12px;border:3px solid #000;cursor:pointer;
+  background:linear-gradient(#8b8b8b,#6f6f6f);box-shadow:inset 0 3px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.35);text-shadow:0 2px 0 #3a3a3a}
+.op:hover,.mc:hover{background:linear-gradient(#9fa9d8,#7d87bd)}
+.op[aria-pressed="true"]{background:linear-gradient(#ffd84a,#e0a91f);color:#2b1d00;text-shadow:none}
+.cor{width:32px;height:32px;border:3px solid #000;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+.cor[aria-pressed="true"]{outline:3px solid #ffd84a;outline-offset:1px}
+.mc.grande{width:100%;padding:13px;font-size:22px;letter-spacing:1px}
+.mc.amarelo{background:linear-gradient(#ffd84a,#e0a91f);color:#2b1d00;text-shadow:0 2px 0 rgba(255,255,255,.4)}
+.mc.amarelo:hover{background:linear-gradient(#ffe57a,#f0b92a)}
+.linha{display:flex;gap:8px} .linha input{flex:1;text-transform:uppercase;letter-spacing:6px;text-align:center}
+.divisor{height:3px;background:#000;box-shadow:0 2px 0 #5b5b66;margin:16px 0}
+details.prof summary{cursor:pointer;font-size:18px;color:#ffd84a;list-style:none}
+details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] summary:before{content:"▼ "}
+.dica{font-size:13px;color:#a9a9b3;margin:6px 0 0;line-height:1.4}
+#erro{color:#ff9b9e;min-height:22px;margin-top:10px;font-size:16px;text-shadow:0 2px 0 #000}
+.rodape{margin-top:14px;text-align:center;color:#f1f1f1;font-size:14px;text-shadow:0 2px 0 #000;line-height:1.5}
+@media (max-width:860px){.paineis{grid-template-columns:1fr}.aluno{grid-template-columns:1fr}.previa{min-height:260px}.splash{display:none}}
+
+/* ---------- jogo ---------- */
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none}
+#hud.modofoto>*:not(#digita):not(#chat.aberto):not(#aviso){display:none}
+#mira{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%)}
+#mira:before,#mira:after{content:"";position:absolute;background:#fff;mix-blend-mode:difference}
+#mira:before{left:10px;top:0;width:2px;height:22px} #mira:after{top:10px;left:0;height:2px;width:22px}
+#barra{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:rgba(0,0,0,.45);border-radius:10px}
+.slot{width:48px;height:48px;border:3px solid rgba(255,255,255,.25);border-radius:6px;position:relative;background:rgba(0,0,0,.25)}
+.slot canvas{width:36px;height:36px;position:absolute;left:3px;top:3px;image-rendering:pixelated}
+.slot.ativo{border-color:var(--am)}
+.slot u{position:absolute;right:3px;bottom:1px;font-size:13px;font-weight:800;text-decoration:none;text-shadow:0 1px 2px #000}
+#vida{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font-size:20px;color:#ff4d5e;letter-spacing:1px;text-shadow:0 1px 2px #000}
+#inventario button.receita{display:flex;flex-direction:column;align-items:center;gap:2px}
+#inventario button.receita small{color:#999;font-size:10px}
+#inventario button:disabled{opacity:.4;cursor:default}
+.slot i{position:absolute;right:2px;top:0;font-size:10px;font-style:normal;color:#ddd}
+#nomebloco{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);font-weight:700;text-shadow:0 2px 3px #000;transition:opacity .4s}
+#info{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:10px;font-size:14px;line-height:1.5}
+#info b{color:var(--am)}
+#status{position:absolute;right:12px;top:12px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:10px;font-size:13px}
+#chat{position:absolute;left:12px;bottom:84px;width:min(460px,60vw);display:flex;flex-direction:column;gap:3px}
+.msg{background:rgba(0,0,0,.45);padding:4px 8px;border-radius:6px;font-size:14px;text-shadow:0 1px 2px #000;animation:some 12s forwards}
+.msg b{color:var(--am)} .msg.sis{color:#bfe3ff}
+@keyframes some{0%,85%{opacity:1}100%{opacity:0}}
+#chat.aberto .msg{animation:none;opacity:1}
+#digita{position:absolute;left:12px;bottom:50px;width:min(460px,60vw);pointer-events:auto;font:15px system-ui;padding:8px 10px;border-radius:8px;border:2px solid var(--am);background:rgba(0,0,0,.7);color:#fff;outline:none}
+#aviso{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:var(--am);color:var(--pr);font-weight:800;padding:10px 18px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:80vw;text-align:center}
+#lista{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:12px 18px;border-radius:12px;min-width:260px}
+#lista h3{margin:0 0 8px;color:var(--am)} #lista div{padding:2px 0}
+.painel{position:fixed;inset:0;z-index:7;display:grid;place-items:center;background:rgba(0,0,0,.6);pointer-events:auto;font-family:"Pixelify",system-ui,sans-serif}
+.painel>div{background:#1b1b20;border:3px solid #000;box-shadow:inset 0 0 0 3px #5b5b66,0 10px 30px rgba(0,0,0,.5);padding:20px 24px;max-width:640px;width:calc(100% - 32px);max-height:90vh;overflow:auto}
+.painel h2{margin:0 0 10px;color:var(--am)}
+.painel table{border-collapse:collapse;width:100%;font-size:14px} .painel td{padding:4px 6px;border-bottom:1px solid #333} .painel td:first-child{color:var(--am);font-weight:700;white-space:nowrap}
+.painel .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px}
+.painel .grade button{background:#26272c;border:2px solid #333;border-radius:8px;padding:6px;color:#ddd;font-size:11px;font-family:inherit}
+.painel .grade button:hover{border-color:var(--am)}
+.painel .grade canvas{display:block;margin:0 auto 4px;width:40px;height:40px;image-rendering:pixelated}
+#pausa>div{max-width:420px;text-align:center}
+#pausa .botoes{display:flex;flex-direction:column;gap:8px}
+#pausa .mc.grande{font-size:17px;padding:7px}
+#pausa .botoes{gap:6px!important}
+#pausa h2{margin-bottom:8px}
+#pausa .codigo{background:linear-gradient(#ffd84a,#e0a91f);color:#2b1d00;border:3px solid #000;margin:-4px 0 14px;padding:8px 10px 10px}
+#pausa .codigo b{display:block;font-size:40px;letter-spacing:10px;line-height:1.15}
+#pausa .codigo small{display:block;font-size:14px}
+#emotes .lista{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#emotes .mc{padding:14px;font-size:20px}
+#emotes .mc small{display:block;font-size:13px;opacity:.85}
+#fps{position:absolute;right:12px;top:120px;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:6px;font:700 13px monospace;color:#9f9}
+#subagua{position:fixed;inset:0;z-index:4;background:rgba(30,80,170,.38);pointer-events:none}
+#molhado{position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse at center,rgba(120,190,255,0) 40%,rgba(90,160,255,.55));animation:pinga .9s forwards}
+@keyframes pinga{to{opacity:0}}
+#batalha{position:absolute;right:12px;top:84px;background:#c2410c;padding:6px 10px;border-radius:10px;font-size:13px;font-weight:700}
+#travado{position:absolute;right:12px;top:48px;background:var(--erro);padding:6px 10px;border-radius:10px;font-size:13px;font-weight:700}
+</style>
+</head>
+<body>
+
+<div id="entrada">
+  <canvas id="fundo"></canvas>
+  <div class="menu">
+    <div class="logo">
+      <h1>BRIGHT</h1>
+      <div class="splash" id="splash">Boas férias!</div>
+      <small>edição da turma · boas férias!</small>
+    </div>
+    <div class="paineis">
+      <section class="painel-mc">
+        <h2>Seu aluno</h2>
+        <div class="aluno">
+          <div>
+            <label class="t" for="nome">Nome</label>
+            <input class="txt" id="nome" maxlength="16" placeholder="ex.: Ana_7B" autocomplete="off">
+            <label class="t">Camisa</label><div class="opcoes" id="opCamisa"></div>
+            <label class="t">Parte de baixo</label><div class="opcoes" id="opBaixo"></div>
+            <label class="t">Cabelo</label><div class="opcoes" id="opCabelo"></div>
+            <label class="t">Cor do cabelo</label><div class="opcoes" id="opCabeloCor"></div>
+            <label class="t">Tom de pele</label><div class="opcoes" id="opPele"></div>
+          </div>
+          <div class="previa"><canvas id="previa"></canvas><span>esse é você</span></div>
+        </div>
+      </section>
+      <section class="painel-mc">
+        <h2>Jogar</h2>
+        <label class="t" for="codigo">Código da sala</label>
+        <div class="linha"><input class="txt" id="codigo" maxlength="6" placeholder="ABCD1" autocomplete="off"></div>
+        <button class="mc grande amarelo" id="entrar" style="margin-top:10px">Entrar no mundo</button>
+        <label class="t">Gráficos</label>
+        <div class="opcoes" id="opGraficos"></div>
+        <p class="dica">Chromebook travando? Use <b>Leve</b>.</p>
+        <div class="divisor"></div>
+        <details class="prof">
+          <summary>Sou o professor</summary>
+          <label class="t" for="senha">Senha de criação de mundo</label>
+          <input class="txt" id="senha" type="password" inputmode="numeric" maxlength="12" placeholder="••••" autocomplete="off">
+          <label class="t">Turma (só entram os primeiros nomes da lista)</label>
+          <div class="opcoes" id="opTurma"></div>
+          <label class="t" for="listaTurma">Nomes extras (opcional, um por linha)</label>
+          <textarea class="txt" id="listaTurma" rows="2" placeholder="ex.: visitante" style="font-size:15px;resize:vertical"></textarea>
+          <p class="dica" id="contaLista"></p>
+          <button class="mc grande" id="criar" style="margin-top:10px">Criar mundo da turma</button>
+          <p class="dica">Gera um código para a turma. Deixe esta aba aberta durante a aula.</p>
+        </details>
+        <div id="erro"></div>
+      </section>
+    </div>
+    <div class="rodape">W A S D anda · espaço pula · W duas vezes corre · Shift agacha · clique esquerdo bate e minera · clique direito coloca, abre baú e joga balão · E inventário · G emotes · Esc menu · H ajuda</div>
+  </div>
+</div>
+
+<canvas id="tela" class="esconde"></canvas>
+<div id="hud" class="esconde">
+  <div id="mira"></div>
+  <div id="info"></div>
+  <div id="status">conectando…</div>
+  <div id="travado" class="esconde">construção travada pelo professor</div>
+  <div id="batalha" class="esconde">⚔ modo batalha (B desliga)</div>
+  <div id="aviso" class="esconde"></div>
+  <div id="lista" class="esconde"></div>
+  <div id="chat"></div>
+  <input id="digita" class="esconde" maxlength="200" placeholder="Escreva e aperte Enter (Esc cancela)">
+  <div id="nomebloco"></div>
+  <div id="vida"></div>
+  <div id="barra"></div>
+  <div id="fps" class="esconde">-- FPS</div>
+</div>
+<div id="subagua" class="esconde"></div>
+<div id="molhado" class="esconde"></div>
+<div id="pausa" class="painel esconde"><div><div class="codigo esconde"></div><h2>Jogo pausado</h2><div class="botoes"></div></div></div>
+<div id="bau" class="painel esconde"><div><h2>Baú</h2><p style="color:#bbb;margin-top:0"></p><div class="grade"></div><p style="color:#888;font-size:13px">Esc ou E fecha.</p></div></div>
+<div id="emotes" class="painel esconde"><div>
+  <h2>Emotes</h2>
+  <p style="color:#bbb;margin-top:0">Clique ou aperte o número. Todo mundo perto vê o seu boneco fazendo por 3 segundos. Andar cancela.</p>
+  <div class="lista">
+    <button class="mc" data-emote="67">1 · 6-7<small>mexe os braços pra cima e pra baixo</small></button>
+    <button class="mc" data-emote="tchau">2 · Tchau<small>acena com a mão</small></button>
+    <button class="mc" data-emote="danca">3 · Dança<small>dancinha de férias</small></button>
+    <button class="mc" data-emote="palmas">4 · Palmas<small>bate palmas</small></button>
+    <button class="mc" data-emote="jamal">5 · Passinho do Jamal<small>abre e fecha os pés no ritmo</small></button>
+  </div>
+</div></div>
+<div id="inventario" class="painel esconde"><div><h2>Todos os blocos</h2><p style="color:#bbb;margin-top:0">Clique num bloco para colocá-lo no espaço selecionado da barra.</p><div class="grade"></div></div></div>
+<div id="ajuda" class="painel esconde"><div>
+  <h2>Como jogar</h2>
+  <table>
+    <tr><td>W A S D</td><td>andar</td></tr>
+    <tr><td>W duas vezes</td><td>correr (segure o W depois do segundo toque)</td></tr>
+    <tr><td>Espaço</td><td>pular · na água, segure para nadar para cima e sair pela beirada</td></tr>
+    <tr><td>Shift</td><td>agachar (você não cai da beirada) · voando: descer</td></tr>
+    <tr><td>Espaço duas vezes ou F</td><td>voar (no modo criativo, ou para quem achou o Modo Voo)</td></tr>
+    <tr><td>Clique esquerdo</td><td>soquinho · segure num bloco para minerar · num colega, empurra</td></tr>
+    <tr><td>Clique direito</td><td>coloca bloco · abre baú · com o balão na mão, joga</td></tr>
+    <tr><td>1 a 9 / rodinha</td><td>escolher da barra (o 9 é sempre o balão d'água)</td></tr>
+    <tr><td>E</td><td>inventário e receitas (criativo: todos os blocos e ferramentas)</td></tr>
+    <tr><td>Bancada</td><td>faça com 4 tábuas; perto dela liberam ferramentas, porta e blocos novos. Clique direito nela abre as receitas</td></tr>
+    <tr><td>Ferramentas</td><td>picareta (pedra e minérios), machado (madeira) e pá (terra e areia) quebram bem mais rápido</td></tr>
+    <tr><td>Porta</td><td>ocupa dois blocos; clique direito abre e fecha</td></tr>
+    <tr><td>Fornalha</td><td>8 pedregulhos na bancada. Clique direito nela: derrete minério de ferro e de ouro em barras (gasta carvão), areia em vidro, tronco em carvão. Ela acende enquanto trabalha</td></tr>
+    <tr><td>Minérios</td><td>carvão e ferro nas cavernas; ouro e diamante bem lá embaixo. Picareta de ferro e de diamante saem das barras e dos diamantes</td></tr>
+    <tr><td>G</td><td>emotes (6-7, tchau, dança, palmas, passinho do Jamal)</td></tr>
+    <tr><td>V</td><td>ver o seu boneco de fora</td></tr>
+    <tr><td>T ou Enter</td><td>chat · Tab mostra quem está na sala</td></tr>
+    <tr><td>Esc</td><td>menu: balões e socos ligados ou desligados, modo batalha, FPS, gráficos, sensibilidade, som, sair</td></tr>
+    <tr><td>R</td><td>voltar para a praça</td></tr>
+  </table>
+  <h2 style="margin-top:16px">Brincadeiras</h2>
+  <table>
+    <tr><td>Balão d'água</td><td>Todo mundo começa com 32 e dá para jogar um a cada 0,7 segundo. Acertar um colega empurra ele uns 2 ou 3 blocos e molha a tela dele. <b>Não tira vida.</b> Acabou? É só encostar na água que enchem na hora. Quer só construir? No Esc, desligue "Balões e socos": aí você não joga nem bate, e ninguém te molha nem te empurra.</td></tr>
+    <tr><td>Modo Voo</td><td>Tem um par de asas escondido na ilha, e só o primeiro que achar ganha. Comece pelo <b>totem misterioso</b> no fim do caminho de pedra da praça: clique direito nele.</td></tr>
+    <tr><td>Baús da praça</td><td>Têm todos os blocos de construção: clique direito e pegue 16 de cada, quantas vezes quiser.</td></tr>
+    <tr><td>Baús do tesouro</td><td>Estão escondidos pela ilha (alguns em cavernas). Cada aluno pode pegar o tesouro de cada baú uma vez.</td></tr>
+    <tr><td>Placa BOAS FÉRIAS</td><td>Não quebra: é o símbolo da turma.</td></tr>
+    <tr><td>Ilha flutuante</td><td>O mundo é uma ilha no céu. Se cair pela borda, você volta para a praça sem perder vida.</td></tr>
+    <tr><td>Modo batalha (B)</td><td>Só quando o professor libera. Aí o soco tira vida, mas só entre quem ligou o B.</td></tr>
+  </table>
+  <h2 style="margin-top:16px">Comandos do professor (no chat)</h2>
+  <table>
+    <tr><td>/aviso texto</td><td>mostra um aviso grande para todos</td></tr>
+    <tr><td>/combate</td><td>libera ou desliga o modo batalha</td></tr>
+    <tr><td>/criativo · /sobrevivencia</td><td>troca o modo de jogo da sala toda</td></tr>
+    <tr><td>/travar · /destravar</td><td>trava ou libera a construção</td></tr>
+    <tr><td>/expulsar nome</td><td>tira alguém da sala</td></tr>
+    <tr><td>/foto · /foto fim</td><td>leva todo mundo para a frente da placa BOAS FÉRIAS, dançando, por 40 segundos. Você fica voando na frente, sem a barra na tela, para tirar o print</td></tr>
+    <tr><td>/encerrar</td><td>fecha a sala no fim da aula</td></tr>
+  </table>
+  <p style="color:#bbb">Aperte H ou Esc para fechar.</p>
+</div></div>
+
+<script src="vendor/mqtt.min.js"></script>
+<script type="module" src="js/jogo.js"></script>
+</body>
+</html>

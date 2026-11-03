@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "meumod",
+  "version": "${version}",
+  "name": "Meu Mod",
+  "description": "Mod de testes: skin personalizada, Varinha do Trovão, Bloco Brilhante e comando /meumod.",
+  "authors": [
+    "Heitor"
+  ],
+  "license": "CC0-1.0",
+  "icon": "assets/meumod/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "br.com.brightbee.meumod.MeuMod"
+    ],
+    "client": [
+      "br.com.brightbee.meumod.client.MeuModClient"
+    ]
+  },
+  "mixins": [
+    "meumod.mixins.json",
+    {
+      "config": "meumod.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

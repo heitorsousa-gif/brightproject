@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.brightlauncher/
+accounts.json
+.doubleeight/
+.cajucraft/

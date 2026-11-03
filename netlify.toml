@@ -1,0 +1,9 @@
+# Site do CajuCraft da Turma: o Netlify publica o jogo já empacotado num arquivo só.
+[build]
+  publish = "turma/dist"
+  command = ""
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300"
