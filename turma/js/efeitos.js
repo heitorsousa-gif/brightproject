@@ -131,3 +131,72 @@ export class Vagalumes {
     this.geo.attributes.color.needsUpdate = true;
   }
 }
+
+// ---------------------------------------------------------------- céu: sol, lua, estrelas e nuvens
+function quadrado(cor, tam, brilho) {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 16;
+  const g = cv.getContext("2d");
+  g.fillStyle = cor; g.fillRect(3, 3, 10, 10);
+  if (brilho) { g.fillStyle = brilho; g.fillRect(5, 5, 6, 6); }
+  const t = new THREE.CanvasTexture(cv);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(tam, tam), new THREE.MeshBasicMaterial({ map: t, transparent: true, fog: false, depthWrite: false }));
+  m.renderOrder = -1;
+  return m;
+}
+
+export class Ceu {
+  constructor(cena, alturaNuvens) {
+    this.sol = quadrado("#fff3a0", 24, "#ffffff");
+    this.lua = quadrado("#dfe6ef", 18, "#b8c2cf");
+    cena.add(this.sol, this.lua);
+    // estrelas
+    const n = 400, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+      pos.set([Math.cos(a) * r * 140, Math.abs(u) * 140 + 10, Math.sin(a) * r * 140], i * 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    this.estrelas = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, fog: false, depthWrite: false }));
+    cena.add(this.estrelas);
+    // nuvens no estilo do Minecraft: placas retas que andam devagar
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 64;
+    const c = cv.getContext("2d");
+    let s = 99;
+    const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      const v = Math.sin(x * 0.35) + Math.cos(y * 0.28) + Math.sin((x + y) * 0.17) * 1.4 + r() * 0.6;
+      if (v > 1.25) { c.fillStyle = "#ffffff"; c.fillRect(x, y, 1, 1); }
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 4);
+    this.texNuvem = tex;
+    this.nuvens = new THREE.Mesh(new THREE.PlaneGeometry(768, 768),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+    this.nuvens.rotation.x = -Math.PI / 2;
+    this.nuvens.position.y = alturaNuvens;
+    cena.add(this.nuvens);
+  }
+
+  atualiza(camera, hora, luz, t) {
+    const ang = hora * Math.PI * 2;                 // 0 = meio-dia (sol em cima)
+    const p = camera.position;
+    const d = camera.far * 0.8, k = d / 120;          // fica sempre dentro do alcance da câmera
+    const dir = new THREE.Vector3(Math.sin(ang) * 0.9, Math.cos(ang), 0.25).normalize();
+    this.sol.position.copy(p).addScaledVector(dir, d);
+    this.lua.position.copy(p).addScaledVector(dir, -d);
+    this.sol.scale.setScalar(k); this.lua.scale.setScalar(k);
+    this.sol.lookAt(p); this.lua.lookAt(p);
+    this.estrelas.position.copy(p);
+    this.estrelas.scale.setScalar(d / 150);
+    this.estrelas.material.opacity = Math.max(0, 1 - luz * 1.6);
+    this.nuvens.position.x = p.x; this.nuvens.position.z = p.z;
+    this.texNuvem.offset.set((p.x / 768) * 4 + t * 0.0018, -(p.z / 768) * 4);
+    this.nuvens.material.color.setScalar(0.35 + 0.65 * luz);
+  }
+}

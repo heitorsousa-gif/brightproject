@@ -36,13 +36,15 @@ export const BLOCOS = [
   ["Minério de diamante", "min_diamante", "min_diamante", "min_diamante"],
   ["Flor amarela", "flor_amarela", "flor_amarela", "flor_amarela", true],
   ["Flor vermelha", "flor_vermelha", "flor_vermelha", "flor_vermelha", true],
+  ["Baú", "bau_topo", "bau_frente", "bau_topo"],
 ];
+export const BAU = 32;
 export const ROCHA = 20;
 export const AGUA = 25;
 export const FLORES = new Set([30, 31]);
 /** Blocos que não seguram ninguém (dá para atravessar). */
 export const PASSAVEL = id => id === AR || id === AGUA || FLORES.has(id);
-export const QUEBRAVEL = id => id !== AR && id !== ROCHA;
+export const QUEBRAVEL = id => id !== AR && id !== ROCHA && id !== 32;   // baús ficam no lugar
 export const TRANSPARENTE = id => id === AR || !!(BLOCOS[id] && BLOCOS[id][4]);
 export const PALETA_INICIAL = [1, 2, 3, 7, 8, 9, 10, 11, 14];
 export const NAO_MIRA = id => id === AGUA;
@@ -148,6 +150,18 @@ const DESENHOS = {
   bright(p) {
     DESENHOS.bright_topo(p);
     abelha(p, 3, 4);
+  },
+  bau_topo(p) {
+    const r = rnd(51);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const borda = x === 0 || y === 0 || x === 15 || y === 15;
+      p.px(x, y, borda ? "#4a2f14" : ["#a0682c", "#97612a", "#aa7232"][Math.floor(r() * 3)]);
+    }
+  },
+  bau_frente(p) {
+    DESENHOS.bau_topo(p);
+    for (let x = 1; x < 15; x++) p.px(x, 5, "#4a2f14");
+    for (let y = 4; y < 9; y++) for (let x = 6; x < 10; x++) p.px(x, y, y === 4 || y === 8 || x === 6 || x === 9 ? "#3a3a3a" : "#c9c9c9");
   },
   agua(p) {
     const r = rnd(31);

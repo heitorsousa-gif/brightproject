@@ -108,10 +108,10 @@ export class Rede {
     if (this.cli?.connected) this.cli.publish(this.t("evento"), JSON.stringify({ ...m, i: this.id }), { qos: 0 });
   }
 
-  enviaEstado(p, r, v, f, b = false) {
+  enviaEstado(p, r, v, f, b = false, a = false) {
     if (!this.cli?.connected) return;
     const agora = Date.now();
-    const msg = { p: p.map(n => Math.round(n * 100) / 100), r: r.map(n => Math.round(n * 1000) / 1000), v: Math.round(v * 10) / 10, f: f ? 1 : 0, b: b ? 1 : 0 };
+    const msg = { p: p.map(n => Math.round(n * 100) / 100), r: r.map(n => Math.round(n * 1000) / 1000), v: Math.round(v * 10) / 10, f: f ? 1 : 0, b: b ? 1 : 0, a: a ? 1 : 0 };
     if (!this._ultIdent || agora - this._ultIdent > 2000) { msg.n = this.nome; msg.ap = this.aparencia; this._ultIdent = agora; }
     if (this.ehHost) this.recebeUp(this.id, msg);
     else this.cli.publish(this.t("up/" + this.id), JSON.stringify(msg), { qos: 0 });
@@ -162,7 +162,7 @@ export class Rede {
     if (m.ap) j.ap = m.ap;
     if (Array.isArray(m.p) && m.p.length === 3) j.p = m.p.map(Number);
     if (Array.isArray(m.r) && m.r.length === 2) j.r = m.r.map(Number);
-    j.v = Number(m.v) || 0; j.f = m.f ? 1 : 0; j.b = m.b ? 1 : 0;
+    j.v = Number(m.v) || 0; j.f = m.f ? 1 : 0; j.b = m.b ? 1 : 0; j.a = m.a ? 1 : 0;
     j.visto = Date.now();
     this.jogadores.set(id, j);
   }
@@ -174,7 +174,7 @@ export class Rede {
     const comInfo = !this._ultInfo || agora - this._ultInfo > 1500;
     for (const [id, j] of this.jogadores) {
       if (!j.p) continue;
-      lista.push([id, ...j.p, ...(j.r || [0, 0]), j.v || 0, j.f || 0, j.b || 0]);
+      lista.push([id, ...j.p, ...(j.r || [0, 0]), j.v || 0, j.f || 0, j.b || 0, j.a || 0]);
       if (comInfo) info[id] = { n: j.n, ap: j.ap };
     }
     const msg = { h: this.id, j: lista, lk: this.travado ? 1 : 0, md: this.modo, cb: this.combate ? 1 : 0, ini: this.inicio };
@@ -254,10 +254,10 @@ export class Rede {
     if (travar !== this.travado) { this.travado = travar; this.g.trava?.(travar); }
     const vistos = new Set();
     for (const linha of m.j || []) {
-      const [id, x, y, z, yaw, pitch, v, f, b] = linha;
+      const [id, x, y, z, yaw, pitch, v, f, b, ag] = linha;
       vistos.add(id);
       const j = this.jogadores.get(id) || { n: "?", ap: null };
-      j.p = [x, y, z]; j.r = [yaw, pitch]; j.v = v; j.f = f; j.b = b ? 1 : 0; j.visto = Date.now();
+      j.p = [x, y, z]; j.r = [yaw, pitch]; j.v = v; j.f = f; j.b = b ? 1 : 0; j.a = ag ? 1 : 0; j.visto = Date.now();
       if (m.i && m.i[id]) { j.n = String(m.i[id].n || "?").slice(0, 16); j.ap = m.i[id].ap; }
       this.jogadores.set(id, j);
     }

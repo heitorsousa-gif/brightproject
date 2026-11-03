@@ -5,7 +5,7 @@ Chrome, sem instalar nada e sem conta. Cada um entra com o nome e o código da s
 
 ## Testar no seu PC
 
-Abra `dist/index.html` com dois cliques (Chrome ou Edge). Clique em **CRIAR SALA**. Para testar
+Abra `dist/index.html` com dois cliques (Chrome ou Edge). Abra **Sou o professor**, digite a senha e clique em **Criar mundo da turma**. Para testar
 com mais gente, abra o mesmo arquivo em outra janela (ou em outro PC) e entre com o código.
 Precisa de internet: é ela que liga os jogadores.
 
@@ -29,14 +29,31 @@ atualiza o site.
 
 O jogo começa no modo sobrevivência: segure o clique para minerar, os blocos vão para o inventário
 (E), que também tem as receitas (tronco vira tábuas, areia com carvão vira vidro...). Queda de lugar
-alto tira corações; quem morre volta para a praça sem perder nada. A água escorre como no Minecraft:
-cave ao lado de um lago e ela desce e se espalha.
+alto tira corações. A água escorre como no Minecraft: cave ao lado de um lago e ela desce e se espalha.
+Para sair da água, nade até a beirada segurando espaço (ou W).
 
-**Combate (opcional):** o professor libera com `/combate`; cada aluno entra no modo batalha com **B**
-(fica com ⚔ no nome). Só quem está em modo batalha acerta e é acertado. Clique esquerdo num jogador
-dá um soco; com o **balão d'água** selecionado, o clique direito joga um balão que estoura com
-respingos e empurra (são 16 e enchem sozinhos). Os corações voltam aos poucos. Um dia dura 12 minutos, então a
-aula de 40 minutos passa por três dias e três noites (os vaga-lumes brilham mais à noite).
+Controles parecidos com os do Minecraft: W duas vezes corre, Shift agacha (e não deixa cair da
+beirada), espaço duas vezes voa no criativo, V mostra o boneco de fora. **Esc** abre o menu com
+mostrar FPS, gráficos (Leve/Normal/Longe), sensibilidade do mouse, som, emotes, ajuda e sair.
+
+**O mundo é uma ilha flutuante.** Quem cai pela borda volta para a praça, sem perder vida.
+
+**Baús:** os 4 baús da praça têm todos os blocos de construção (clique direito, pega 16 de cada
+quantas vezes quiser). Há também 28 baús do tesouro escondidos pela ilha; cada aluno pega o tesouro
+de cada um uma vez.
+
+**Balões d'água (todo mundo tem):** o 9 da barra é sempre o balão. Começa com 32; com ele na mão, o
+clique direito joga. Acertar um colega empurra uns 2 ou 3 blocos e molha a tela dele, **sem tirar
+vida**. Para encher de novo, entre em qualquer água e espere uns segundos. O clique esquerdo dá um
+soquinho (no ar também), e num colega empurra de leve.
+
+**Emotes (G):** 6-7 (mexe os braços para cima e para baixo), tchau, dança e palmas. Todo mundo vê.
+
+**Modo batalha (opcional):** o professor libera com `/combate`; cada aluno liga com **B** (fica com ⚔
+no nome). Só aí o soco tira vida, e só entre quem ligou. Os corações voltam aos poucos.
+
+Um dia dura 12 minutos, então a aula de 40 minutos passa por três dias e três noites, com sol, lua,
+estrelas e nuvens (os vaga-lumes brilham mais à noite).
 
 ## Como funciona
 
@@ -60,8 +77,9 @@ aula de 40 minutos passa por três dias e três noites (os vaga-lumes brilham ma
 | `js/mundo.js` | geração do mapa, praça BOAS FÉRIAS, malhas e mira |
 | `js/aluno.js` | uniforme (camisa branca ou polo preta; calça, bermuda ou saia amarela; "bright" e abelha) e o boneco |
 | `js/rede.js` | sala, anfitrião, sincronização e troca de anfitrião |
-| `js/efeitos.js` | dia e noite, abelhas e vaga-lumes |
-| `js/combate.js` | modo batalha, soco e balões d'água |
+| `js/efeitos.js` | dia e noite, céu (sol, lua, estrelas, nuvens), abelhas e vaga-lumes |
+| `js/som.js` | sons feitos na hora pelo navegador (sem arquivos de áudio) |
+| `js/combate.js` | balões d'água, soco e modo batalha |
 | `js/blocos.js` | blocos e texturas (desenhadas em código) |
 | `empacotar.py` | gera `dist/index.html` (precisa do Node) |
 

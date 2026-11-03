@@ -36,7 +36,7 @@ const TAM = 64 * E;
 // regiões do modelo clássico de skin: [u, v, largura, altura, profundidade]
 const PARTES = {
   cabeca: [0, 0, 8, 8, 8], corpo: [16, 16, 8, 12, 4], bracoD: [40, 16, 4, 12, 4], bracoE: [32, 48, 4, 12, 4],
-  pernaD: [0, 16, 4, 12, 4], pernaE: [16, 48, 4, 12, 4], saia: [0, 32, 9, 6, 5],
+  pernaD: [0, 16, 4, 12, 4], pernaE: [16, 48, 4, 12, 4], saia: [0, 32, 9, 6, 5], chapeu: [32, 0, 8, 8, 8],
 };
 
 function faces([u, v, w, h, d]) {
@@ -86,12 +86,7 @@ export function desenhaSkin(ap) {
   }
   ret(fx, fy, 8, ap.cabelo === "raspado" ? 1 : 2, cabelo);           // franja
   if (ap.cabelo === "comprido") { ret(fx, fy + 2, 1, 5, cabelo); ret(fx + 7, fy + 2, 1, 5, cabelo); }
-  if (ap.cabelo === "cacheado") {
-    for (const f of ["frente", "dir", "esq", "tras", "topo"]) {
-      const [x, y, w, h] = cab[f];
-      for (let i = 0; i < w; i += 2) retFino((x + i) * E, (y + (f === "topo" ? h - 1 : 2)) * E + E / 2, E, E, escurece(cabelo, 0.75));
-    }
-  }
+  if (ap.cabelo === "cacheado") cachos(g, faces(PARTES.chapeu), cabelo);
   if (ap.cabelo === "coque") { const [x, y] = cab.tras; ret(x + 3, y, 2, 2, escurece(cabelo, 0.8)); }
   // rosto
   retFino(fx * E + 4, (fy + 3) * E + 1, E * 3 - 4, E - 2, escurece(cabelo, 1));     // sobrancelhas
@@ -154,6 +149,32 @@ export function desenhaSkin(ap) {
       for (let i = 1; i < w; i += 2) retFino((x + i) * E, (y + 1) * E, 2, (h - 1) * E, "#d9a71f");
   }
   return cv;
+}
+
+/** Cachos: bolinhas de cabelo com sombra e brilho, cobrindo topo, lados e nuca; na frente só a franja. */
+function cachos(g, fs, cor) {
+  // cachos em pixel art (como numa skin do Minecraft): cada cachinho é um bloco 2x2 de pixels com
+  // um lado claro e outro escuro, desencontrados a cada linha; a franja tem a borda irregular
+  const escuro = escurece(cor, 0.6), claro = escurece(cor, 1.3), base = cor, fundo = escurece(cor, 0.78);
+  let semente = 7;
+  const r = () => ((semente = (semente * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  for (const [nome, [u, v, w, h]] of Object.entries(fs)) {
+    if (nome === "baixo") continue;
+    for (let px = 0; px < w; px++) {
+      // até onde o cabelo desce em cada coluna
+      let ate = h;
+      if (nome === "frente") ate = (px === 0 || px === w - 1) ? 4 + Math.round(r()) : 2 + Math.round(r());
+      else if (nome !== "topo" && nome !== "tras") ate = h - 2 + Math.round(r());
+      for (let py = 0; py < ate; py++) {
+        const desloca = Math.floor(py / 2) % 2;
+        const qx = (px + desloca) % 2, qy = py % 2;
+        let c = qx === 0 && qy === 0 ? claro : qx === 1 && qy === 1 ? escuro : base;
+        if (r() < 0.12) c = fundo;
+        g.fillStyle = c;
+        g.fillRect((u + px) * E, (v + py) * E, E, E);
+      }
+    }
+  }
 }
 
 /** Logotipo do uniforme: abelhinha e a palavra "bright" (fonte de 3x5 em pixels de textura). */
@@ -240,7 +261,7 @@ export class Boneco {
     const tex = new THREE.CanvasTexture(desenhaSkin(this.aparencia));
     tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     tex.colorSpace = THREE.SRGBColorSpace;
-    this.material = new THREE.MeshLambertMaterial({ map: tex, transparent: false });
+    this.material = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 });
     const m = this.material;
     const c = new THREE.Group();
     // pivôs: quadril (pernas), ombros (braços), pescoço (cabeça); origem nos pés
@@ -259,6 +280,12 @@ export class Boneco {
     this.bracoD = peca("bracoD", 4, 12, 4, 6, 18, 0, 22);
     this.bracoE = peca("bracoE", 4, 12, 4, -6, 18, 0, 22);
     this.cabeca = peca("cabeca", 8, 8, 8, 0, 28, 0, 24);
+    if (this.aparencia.cabelo === "cacheado") {             // volume dos cachos (camada de fora, um pouco maior)
+      const vol = caixa("chapeu", 8, 8, 8, m);
+      vol.scale.setScalar(1.12);
+      vol.position.y = 4 * PX + 0.4 * PX;
+      this.cabeca.add(vol);
+    }
     if (this.aparencia.baixo === "saia") {
       const s = caixa("saia", 9, 6, 5, m);
       s.position.y = 10.5 * PX;
@@ -278,14 +305,48 @@ export class Boneco {
     this.grupo.add(this.placa);
   }
 
-  /** Anda (balança braços e pernas conforme a velocidade) e vira a cabeça para onde olha. */
-  anima(dt, velocidade, pitch = 0, voando = false) {
+  fazEmote(nome) { this.emote = nome; this.tEmote = 0; }
+  bate() { this.golpe = 1; }
+  machuca() { this.dor = 0.35; }
+
+  /** Anda (balança braços e pernas conforme a velocidade), vira a cabeça, faz emotes e golpes. */
+  anima(dt, velocidade, pitch = 0, voando = false, agachado = false) {
     this.fase += dt * Math.min(velocidade, 6) * 2.2;
     const amp = Math.min(1, velocidade / 4) * 0.7 * (voando ? 0.2 : 1);
     const a = Math.sin(this.fase) * amp;
     this.pernaD.rotation.x = a; this.pernaE.rotation.x = -a;
-    this.bracoD.rotation.x = -a; this.bracoE.rotation.x = a;
+    this.bracoD.rotation.set(-a, 0, 0); this.bracoE.rotation.set(a, 0, 0);
     this.cabeca.rotation.x = pitch * 0.8;
+    this.tronco.rotation.x = agachado ? 0.45 : 0;
+    this.corpo.position.y = agachado ? -0.12 : 0;
+    // emotes (3 s)
+    if (this.emote) {
+      this.tEmote += dt;
+      const t = this.tEmote;
+      if (velocidade > 1.5 || t > 3.2) this.emote = null;
+      else if (this.emote === "67") {               // as duas mãos para a frente, subindo e descendo alternadas
+        const s = Math.sin(t * 9) * 0.38;
+        this.bracoD.rotation.set(-1.25 + s, 0, -0.15); this.bracoE.rotation.set(-1.25 - s, 0, 0.15);
+      } else if (this.emote === "tchau") {
+        this.bracoD.rotation.set(-2.7, 0, Math.sin(t * 10) * 0.45);
+      } else if (this.emote === "danca") {
+        const s = Math.sin(t * 7);
+        this.bracoD.rotation.set(-2.5, 0, s * 0.5); this.bracoE.rotation.set(-2.5, 0, s * 0.5);
+        this.corpo.rotation.z = s * 0.12; this.pernaD.rotation.x = s * 0.4; this.pernaE.rotation.x = -s * 0.4;
+      } else if (this.emote === "palmas") {
+        const s = (Math.sin(t * 14) + 1) / 2;
+        this.bracoD.rotation.set(-1.4, -0.45 * s - 0.1, 0); this.bracoE.rotation.set(-1.4, 0.45 * s + 0.1, 0);
+      }
+    }
+    if (!this.emote || this.emote !== "danca") this.corpo.rotation.z = 0;
+    // golpe: o braço direito bate para a frente
+    if (this.golpe > 0) {
+      this.golpe = Math.max(0, this.golpe - dt * 4);
+      this.bracoD.rotation.x = -Math.sin((1 - this.golpe) * Math.PI) * 1.6;
+    }
+    // vermelho por um instante ao levar golpe
+    if (this.dor > 0) { this.dor -= dt; this.material.color.setRGB(1, 0.45, 0.45); }
+    else if (this.dor !== undefined) { this.dor = undefined; this.material.color.setRGB(1, 1, 1); }
   }
 
   libera() {

@@ -1,9 +1,11 @@
-// Combate opcional: o professor libera com /combate e cada aluno entra no modo batalha com B.
-// Só quem está em modo batalha acerta e é acertado. Armas: soco e balão d'água (estoura com respingo).
+// Brincadeiras entre jogadores:
+//  - balão d'água: todo mundo tem; não tira vida, só empurra uns 2 a 3 blocos; enche de novo na água.
+//  - soco: empurra de leve. Só tira vida no modo batalha (o professor libera com /combate e cada
+//    aluno liga o seu com B; só quem está em batalha acerta e é acertado).
 import * as THREE from "../vendor/three.module.min.js";
 
 export const BALAO = 100;                 // "item" da barra (não é bloco)
-export const BALOES_MAX = 16;
+export const BALOES_MAX = 32;
 const GRAVIDADE = 22, VEL_BALAO = 19;
 
 export function iconeBalao(tamanho = 40) {
@@ -43,6 +45,16 @@ export class Combate {
 
   podeBrigar() { return this.liberado && this.ativo; }
 
+  /** Na água, os balões enchem (4 por quarto de segundo). Devolve true quando acabou de encher. */
+  enche(dt, naAgua) {
+    if (!naAgua || this.baloes >= BALOES_MAX) { this._enchendo = 0; return false; }
+    this._enchendo = (this._enchendo || 0) + dt;
+    if (this._enchendo < 0.25) return false;
+    this._enchendo = 0;
+    this.baloes = Math.min(BALOES_MAX, this.baloes + 4);
+    return this.baloes === BALOES_MAX;
+  }
+
   alterna() {
     if (!this.liberado) return this.ctx.mensagem("", "O professor ainda não liberou o combate.", true);
     this.ativo = !this.ativo;
@@ -68,18 +80,18 @@ export class Combate {
     return melhor ? { id: melhor, dist } : null;
   }
 
+  /** Soco num jogador mirado: empurra de leve; no modo batalha também tira vida. */
   soca(origem, dir) {
-    if (!this.podeBrigar() || performance.now() - this.ultimoGolpe < 450) return false;
+    if (performance.now() - this.ultimoGolpe < 400) return false;
     const alvo = this.jogadorMirado(origem, dir, 3.6);
     if (!alvo) return false;
     this.ultimoGolpe = performance.now();
-    this.acerta(alvo.id, 2, dir, "soco");
+    this.acerta(alvo.id, this.podeBrigar() ? 2 : 0, dir, "soco", this.podeBrigar() ? 5 : 3);
     return true;
   }
 
   joga(origem, dir) {
-    if (!this.podeBrigar()) return this.ctx.mensagem("", "Aperte B para entrar no modo batalha.", true);
-    if (this.baloes <= 0) return this.ctx.mensagem("", "Sem balões! Eles enchem sozinhos em alguns segundos.", true);
+    if (this.baloes <= 0) return this.ctx.mensagem("", "Sem balões! Entre na água para encher de novo.", true);
     this.baloes--;
     const p = origem.clone().addScaledVector(dir, 0.6);
     const v = dir.clone().multiplyScalar(VEL_BALAO);
@@ -94,9 +106,11 @@ export class Combate {
     this.voando.push({ m, v: v.clone(), meu, vida: 4 });
   }
 
-  acerta(id, dano, dir, arma) {
-    const kb = [dir.x * 6, 4, dir.z * 6].map(n => +n.toFixed(2));
+  acerta(id, dano, dir, arma, forca = 7) {
+    const h = Math.hypot(dir.x, dir.z) || 1;
+    const kb = [dir.x / h * forca, 4.2, dir.z / h * forca].map(n => +n.toFixed(2));
     this.ctx.rede.enviaEvento({ tipo: "golpe", para: id, dano, kb, arma });
+    this.ctx.outros.get(id)?.boneco.machuca();
   }
 
   respinga(p, forte = true) {
@@ -118,15 +132,15 @@ export class Combate {
       this.criaBalao(new THREE.Vector3(...m.p.map(Number)), new THREE.Vector3(...m.v.map(Number)), false);
     } else if (m.tipo === "respingo" && Array.isArray(m.p)) {
       this.respinga(new THREE.Vector3(...m.p.map(Number)), true);
-    } else if (m.tipo === "golpe" && m.para === this.ctx.rede.id && this.podeBrigar()) {
+    } else if (m.tipo === "golpe") {
+      if (m.para !== this.ctx.rede.id) { this.ctx.outros.get(m.para)?.boneco.machuca(); return; }
       const quem = this.ctx.outros.get(m.i)?.nome || "alguém";
-      if (!this.ctx.outros.get(m.i)?.batalha) return;     // só quem também está em modo batalha acerta
-      const eu = this.ctx.eu();
-      const kb = Array.isArray(m.kb) ? m.kb.map(Number) : [0, 4, 0];
-      eu.vel.x += kb[0]; eu.vel.y = Math.max(eu.vel.y, kb[1]); eu.vel.z += kb[2];
-      this.ultimoDano = performance.now();
-      const motivo = m.arma === "balao" ? `foi encharcado por ${quem}` : `foi derrubado por ${quem}`;
-      this.ctx.dano(Math.min(6, Number(m.dano) || 2), motivo, true);
+      const kb = Array.isArray(m.kb) ? m.kb.map(n => Math.max(-9, Math.min(9, Number(n) || 0))) : [0, 4, 0];
+      this.ctx.empurra(kb);                                  // balão e soco sempre empurram
+      if (m.arma === "balao") { this.ctx.molhado(); return; }  // balão não tira vida
+      if (this.podeBrigar() && this.ctx.outros.get(m.i)?.batalha && Number(m.dano) > 0) {
+        this.ctx.dano(Math.min(4, Number(m.dano)), `foi derrubado por ${quem}`, true);
+      }
     }
   }
 
@@ -144,7 +158,7 @@ export class Combate {
         if (b.meu) for (const [id, o] of this.ctx.outros) {
           const q = o.boneco.grupo.position;
           if (Math.abs(p.x - q.x) < 0.5 && Math.abs(p.z - q.z) < 0.5 && p.y > q.y && p.y < q.y + 1.9) {
-            this.acerta(id, 3, b.v.clone().normalize(), "balao"); bateu = true; break;
+            this.acerta(id, 0, b.v.clone().normalize(), "balao", 7); bateu = true; break;
           }
         }
       }
@@ -168,8 +182,7 @@ export class Combate {
       r.pts.material.opacity = Math.max(0, r.vida / 0.7);
       if (r.vida <= 0) { this.ctx.cena.remove(r.pts); r.pts.geometry.dispose(); r.pts.material.dispose(); this.respingos.splice(i, 1); }
     }
-    // balões enchem sozinhos (1 a cada 2,5 s)
-    if (this.baloes < BALOES_MAX) { this.recarga += dt; if (this.recarga > 2.5) { this.recarga = 0; this.baloes++; } }
+
   }
 }
 

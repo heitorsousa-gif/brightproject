@@ -1,7 +1,8 @@
 // CajuCraft da Turma: tela de entrada, controles, física, construção e jogadores da sala.
 import * as THREE from "../vendor/three.module.min.js";
-import { AGUA, AR, BLOCOS, FLORES, PALETA_INICIAL, PASSAVEL, QUEBRAVEL, icone } from "./blocos.js";
-import { Abelhas, Vagalumes, claridade, corDoCeu, horaDoDia } from "./efeitos.js";
+import { AGUA, AR, BAU, BLOCOS, FLORES, PALETA_INICIAL, PASSAVEL, QUEBRAVEL, icone } from "./blocos.js";
+import { Abelhas, Ceu, Vagalumes, claridade, corDoCeu, horaDoDia } from "./efeitos.js";
+import { som } from "./som.js";
 import { Mundo, L, H, geometriaBloco } from "./mundo.js";
 import { Boneco, OPCOES, aparenciaAleatoria, criaBraco, limpaAparencia } from "./aluno.js";
 import { BROKERS, Rede, leCodigo, novoCodigo, novoId } from "./rede.js";
@@ -160,7 +161,9 @@ let travado = false, terceiraPessoa = false, chatAberto = false;
 let modo = "sobrevivencia";                 // o professor troca para "criativo" com /criativo
 const inventario = new Map();               // id do bloco -> quantidade (sobrevivência)
 let vida = 20, abelhas, vagalumes;
-let combate;
+let combate, ceu;
+let mostraFps = !!guarda.get("fps"), sensib = guarda.get("sensib") || 1;
+som.liga(guarda.get("som") !== false);
 let cenaMao, cameraMao, mao, braco, blocoMao, blocoMaoId = -1, balanco = 0, passos = 0;
 
 // tempo (s) para quebrar cada bloco com a mão; o que cai quando quebra
@@ -182,14 +185,14 @@ const RECEITAS = [
   { faz: [14, 2], pede: [[30, 1], [31, 1], [7, 1]], nome: "2 Colmeias" },
 ];
 const criativo = () => modo === "criativo";
-const quantos = id => (id === BALAO ? (combate?.podeBrigar() ? combate.baloes : 0) : criativo() ? Infinity : inventario.get(id) || 0);
+const quantos = id => (id === BALAO ? (combate ? combate.baloes : 0) : criativo() ? Infinity : inventario.get(id) || 0);
 const nomeItem = id => (id === BALAO ? "Balão d'água" : BLOCOS[id]?.[0] || "");
 const iconeItem = (id, t) => (id === BALAO ? iconeBalao(t) : icone(id, t));
 function ganha(id, n = 1) {
   if (!id || criativo()) return;
   inventario.set(id, (inventario.get(id) || 0) + n);
   if (!paleta.includes(id)) {                 // entra na barra no primeiro espaço vazio
-    const vazio = paleta.findIndex(b => !quantos(b));
+    const vazio = paleta.findIndex((b, i) => i !== 8 && !quantos(b));   // o 9 é sempre do balão
     if (vazio >= 0) paleta[vazio] = id;
   }
   montaBarra();
@@ -218,7 +221,11 @@ async function inicia({ nome, sala, url, criar }) {
       trava: sim => { travado = sim; $("travado").classList.toggle("esconde", !sim); },
       modo: m => trocaModo(m),
       combate: sim => { combate?.libera(sim); ajustaBalao(); },
-      evento: m => combate?.recebe(m),
+      evento: m => {
+        if (m.tipo === "bate") outros.get(m.i)?.boneco.bate();
+        else if (m.tipo === "emote" && typeof m.e === "string") outros.get(m.i)?.boneco.fazEmote(m.e);
+        else combate?.recebe(m);
+      },
       expulso: () => { alert("O professor tirou você da sala."); location.reload(); },
     },
   });
@@ -236,11 +243,13 @@ async function inicia({ nome, sala, url, criar }) {
   montaCena();
   eu = { pos: new THREE.Vector3(...mundo.spawn), vel: new THREE.Vector3(), yaw: Math.PI, pitch: 0, chao: false, voando: false, nome, caiuDe: null };
   if (!criativo()) paleta = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  paleta[8] = BALAO;                           // todo mundo começa com balões d'água no último espaço
   montaBarra();
   montaInventario();
   mensagem("", criar ? `Sala criada! Código: ${sala}. Mostre para a turma.` : `Você entrou na sala ${sala}.`, true);
   if (criar) aviso(`Código da sala: ${sala}`, 15000);
-  $("clique").classList.remove("esconde");
+  $("fps").classList.toggle("esconde", !mostraFps);
+  abrePausa();
   setInterval(() => rede.vigia(), 1000);
   setInterval(atualizaInfo, 500);
   window.addEventListener("beforeunload", () => rede.cli?.end(true));
@@ -252,12 +261,12 @@ function montaCena() {
   renderer = new THREE.WebGLRenderer({ canvas: $("tela"), antialias: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(params.get("hd") ? Math.min(devicePixelRatio, 2) : 1);   // Chromebook: 1 pixel por pixel
   cena = new THREE.Scene();
-  const ceu = new THREE.Color(0x8fd0f2);
-  cena.background = ceu;
+  const corCeu = new THREE.Color(0x8fd0f2);
+  cena.background = corCeu;
   // distância de visão: leve (3 pedaços) para Chromebook fraco, normal (4) ou longe (6)
   mundo.raio = { leve: 3, normal: 4, longe: 6 }[guarda.get("graficos") || "normal"] || 4;
   const alcance = mundo.raio * 16;
-  cena.fog = new THREE.Fog(ceu, alcance * 0.55, alcance - 2);
+  cena.fog = new THREE.Fog(corCeu.clone(), alcance * 0.55, alcance - 2);
   camera = new THREE.PerspectiveCamera(75, 1, 0.05, alcance + 24);
   cena.add(mundo.grupo);
   const amb = new THREE.AmbientLight(0xffffff, 1.5); amb.userData.base = 1.5; cena.add(amb);
@@ -276,19 +285,28 @@ function montaCena() {
   cenaMao.add(luzMao, solMao);
   cena.userData.luzes.push(luzMao, solMao);
   cameraMao = new THREE.PerspectiveCamera(70, 1, 0.01, 10);
+  // o braço gira em volta do ombro, que fica fora da tela (embaixo, à direita), então nunca "solta" do corpo
   mao = new THREE.Group();
+  mao.position.set(0.6, -0.85, -0.2);
   braco = criaBraco(aparencia);
-  braco.rotation.set(-1.15, 0.25, 0.2);
-  braco.position.set(0.05, 0.02, 0.05);
+  braco.position.set(0, -0.34, 0);          // o ombro é a ponta de cima do braço
+  braco.scale.set(0.95, 1.25, 0.95);
+  const ombro = new THREE.Group();
+  ombro.add(braco);
+  mao.add(ombro);
+  mao.userData.ombro = ombro;
   blocoMao = new THREE.Mesh(new THREE.BufferGeometry(), mundo.material);
-  blocoMao.scale.setScalar(0.24);
+  blocoMao.scale.setScalar(0.26);
   blocoMao.rotation.set(0.25, 0.75, 0);
-  blocoMao.position.set(0.02, 0.06, -0.14);
-  mao.add(braco, blocoMao);
+  blocoMao.position.set(-0.2, 0.42, -0.55);
+  mao.add(blocoMao);
   cenaMao.add(mao);
   renderer.autoClear = false;
   combate = new Combate({ cena, rede, eu: () => eu, outros, solido: (x, y, z) => solido(x, y, z),
-    dano: (n, motivo, pvp) => dano(n, motivo, pvp), mensagem });
+    dano: (n, motivo, pvp) => dano(n, motivo, pvp), mensagem,
+    empurra: kb => { eu.vel.x += kb[0]; eu.vel.z += kb[2]; eu.vel.y = Math.max(eu.vel.y, kb[1]); eu.empurrado = 0.45; eu.chao = false; som.toca("soco"); },
+    molhado: () => { som.toca("respingo"); molha(); } });
+  ceu = new Ceu(cena, H + 14);
   meuBoneco = new Boneco(aparencia);
   meuBoneco.grupo.visible = false;
   cena.add(meuBoneco.grupo);
@@ -352,19 +370,17 @@ function trocaModo(m) {
   if (m === modo) return;
   modo = m;
   if (!eu) return;                            // ainda entrando: a barra é montada depois
-  if (criativo()) { paleta = guarda.get("paleta") || PALETA_INICIAL.slice(); vida = 20; }
+  if (criativo()) { paleta = (guarda.get("paleta") || PALETA_INICIAL.slice()).slice(0, 8).concat(BALAO); vida = 20; }
   else {
     eu.voando = false;
-    paleta = paleta.map(id => (inventario.get(id) ? id : 0));
+    paleta = paleta.map(id => (id === BALAO || inventario.get(id) ? id : 0));
   }
   mensagem("", criativo() ? "Modo criativo: blocos infinitos, F voa." : "Modo sobrevivência: minere, junte blocos e construa!", true);
   montaBarra(); montaInventario();
 }
 /** Balão d'água entra na barra quando o modo batalha liga e sai quando desliga. */
 function ajustaBalao() {
-  const tem = paleta.indexOf(BALAO);
-  if (combate?.podeBrigar()) { if (tem < 0) { const vazio = paleta.findIndex(b => !quantos(b)); paleta[vazio >= 0 ? vazio : 8] = BALAO; } }
-  else if (tem >= 0) paleta[tem] = 0;
+  if (!paleta.includes(BALAO)) paleta[8] = BALAO;
   $("batalha").classList.toggle("esconde", !combate?.podeBrigar());
   montaBarra();
 }
@@ -373,6 +389,7 @@ function dano(n, motivo, pvp = false) {
   if ((criativo() && !pvp) || n <= 0) return;
   ultimoDano = performance.now();
   vida = Math.max(0, vida - n);
+  som.toca("dano");
   mostraVida();
   $("tela").style.filter = "brightness(1.4) sepia(1) hue-rotate(-50deg) saturate(4)";
   setTimeout(() => ($("tela").style.filter = ""), 180);
@@ -388,12 +405,16 @@ function montaInventario() {
   const g = $("inventario").querySelector(".grade");
   const titulo = $("inventario").querySelector("h2"), dica = $("inventario").querySelector("p");
   g.innerHTML = "";
-  const poeNaBarra = id => { paleta[selecionado] = id; if (criativo()) guarda.set("paleta", paleta); montaBarra(); fechaPaineis(); };
+  const poeNaBarra = id => {
+    const i = selecionado === 8 ? 0 : selecionado;           // o último espaço é dos balões
+    paleta[i] = id; selecionado = i;
+    if (criativo()) guarda.set("paleta", paleta.slice(0, 8)); montaBarra(); fechaPaineis();
+  };
   if (criativo()) {
     titulo.textContent = "Todos os blocos";
     dica.textContent = "Clique num bloco para colocá-lo no espaço selecionado da barra.";
     BLOCOS.forEach((def, id) => {
-      if (!def || id === 20 || id === AGUA) return;
+      if (!def || id === 20 || id === BAU) return;
       const b = document.createElement("button");
       b.appendChild(icone(id, 40)); b.appendChild(document.createTextNode(def[0]));
       b.onclick = () => poeNaBarra(id);
@@ -479,37 +500,81 @@ function mostraLista() {
 
 // ---------------------------------------------------------------- controles
 const tela = () => $("tela");
+const pausado = () => !$("pausa").classList.contains("esconde");
 document.addEventListener("pointerlockchange", () => {
   const preso = document.pointerLockElement === tela();
-  $("clique").classList.toggle("esconde", preso || chatAberto || algumPainel());
+  if (!preso && eu && !chatAberto && !algumPainel()) abrePausa();
+  if (preso) $("pausa").classList.add("esconde");
 });
-$("clique").onclick = () => tela().requestPointerLock();
-const algumPainel = () => !$("inventario").classList.contains("esconde") || !$("ajuda").classList.contains("esconde");
+function abrePausa() { montaPausa(); $("pausa").classList.remove("esconde"); teclas.clear(); minerando = false; }
+function voltaAoJogo() { $("pausa").classList.add("esconde"); tela().requestPointerLock(); }
+const algumPainel = () => ["inventario", "ajuda", "bau", "emotes"].some(id => !$(id).classList.contains("esconde"));
 function fechaPaineis() {
-  $("inventario").classList.add("esconde"); $("ajuda").classList.add("esconde");
+  for (const id of ["inventario", "ajuda", "bau", "emotes"]) $(id).classList.add("esconde");
   tela().requestPointerLock();
 }
 function abrePainel(id) {
-  document.exitPointerLock();
   $(id).classList.remove("esconde");
-  $("clique").classList.add("esconde");
+  $("pausa").classList.add("esconde");
+  document.exitPointerLock();
 }
-for (const id of ["inventario", "ajuda"]) $(id).addEventListener("click", e => { if (e.target.id === id) fechaPaineis(); });
+for (const id of ["inventario", "ajuda", "bau", "emotes"]) $(id).addEventListener("click", e => { if (e.target.id === id) fechaPaineis(); });
 
+// menu de pausa (Esc): FPS, gráficos, sensibilidade, som, emotes, ajuda, sair
+function montaPausa() {
+  const lista = $("pausa").querySelector(".botoes");
+  lista.innerHTML = "";
+  const botao = (texto, fn, classe = "") => {
+    const b = document.createElement("button");
+    b.className = "mc grande " + classe; b.textContent = texto;
+    b.onclick = e => { e.stopPropagation(); fn(); };
+    lista.appendChild(b);
+  };
+  botao("Voltar ao jogo", voltaAoJogo, "amarelo");
+  botao(`Mostrar FPS: ${mostraFps ? "sim" : "não"}`, () => { mostraFps = !mostraFps; guarda.set("fps", mostraFps); $("fps").classList.toggle("esconde", !mostraFps); montaPausa(); });
+  const gr = guarda.get("graficos") || "normal";
+  const nomesGr = { leve: "Leve", normal: "Normal", longe: "Longe" };
+  botao(`Gráficos: ${nomesGr[gr]}`, () => {
+    const prox = { leve: "normal", normal: "longe", longe: "leve" }[gr];
+    guarda.set("graficos", prox); aplicaGraficos(); montaPausa();
+  });
+  botao(`Sensibilidade do mouse: ${Math.round(sensib * 100)}%`, () => {
+    sensib = [0.5, 0.75, 1, 1.25, 1.5, 2][([0.5, 0.75, 1, 1.25, 1.5, 2].indexOf(sensib) + 1) % 6];
+    guarda.set("sensib", sensib); montaPausa();
+  });
+  botao(`Som: ${som.ligado() ? "ligado" : "desligado"}`, () => { som.liga(!som.ligado()); guarda.set("som", som.ligado()); montaPausa(); });
+  botao("Emotes (G)", () => abrePainel("emotes"));
+  botao("Ajuda e comandos (H)", () => abrePainel("ajuda"));
+  botao("Sair da sala", () => { if (confirm("Sair da sala?")) { rede.cli?.end(true); location.href = location.pathname; } });
+}
+function aplicaGraficos() {
+  mundo.raio = { leve: 3, normal: 4, longe: 6 }[guarda.get("graficos") || "normal"] || 4;
+  const alcance = mundo.raio * 16;
+  cena.fog.near = alcance * 0.55; cena.fog.far = alcance - 2;
+  camera.far = alcance + 24; camera.updateProjectionMatrix();
+}
+
+// clicou na tela sem o mouse preso (sem menu aberto): volta a jogar
+document.addEventListener("click", e => {
+  if (eu && e.target === tela() && document.pointerLockElement !== tela() && !pausado() && !algumPainel() && !chatAberto) tela().requestPointerLock();
+});
 document.addEventListener("mousemove", e => {
   if (document.pointerLockElement !== tela() || !eu) return;
-  eu.yaw -= e.movementX * 0.0024;
-  eu.pitch = Math.max(-1.55, Math.min(1.55, eu.pitch - e.movementY * 0.0024));
+  eu.yaw -= e.movementX * 0.0024 * sensib;
+  eu.pitch = Math.max(-1.55, Math.min(1.55, eu.pitch - e.movementY * 0.0024 * sensib));
 });
 let minerando = false, alvoMinerando = null, progresso = 0;
 document.addEventListener("mousedown", e => {
   if (document.pointerLockElement !== tela() || !eu) return;
   if (e.button === 0) {
-    if (combate.soca(olho(), direcaoOlhar())) { bate(); return; }
+    bate();                                     // sempre dá o soquinho, mesmo no ar
+    if (combate.soca(olho(), direcaoOlhar())) return;
     minerando = true; if (criativo()) quebra();
   }
   if (e.button === 2) {
-    if (paleta[selecionado] === BALAO) { combate.joga(olho(), direcaoOlhar()); bate(); montaBarra(); return; }
+    const a = alvo();
+    if (a && a.b === BAU) { abreBau(a); return; }
+    if (paleta[selecionado] === BALAO) { combate.joga(olho(), direcaoOlhar()); bate(); som.toca("balao"); montaBarra(); return; }
     coloca();
   }
 });
@@ -517,6 +582,7 @@ document.addEventListener("mouseup", e => { if (e.button === 0) { minerando = fa
 document.addEventListener("contextmenu", e => e.preventDefault());
 document.addEventListener("wheel", e => { if (document.pointerLockElement === tela()) escolhe(selecionado + Math.sign(e.deltaY)); });
 
+let ultimoW = 0, correndo = false, ultimoEspaco = 0;
 document.addEventListener("keydown", e => {
   if (!eu) return;
   if (chatAberto) {
@@ -526,18 +592,27 @@ document.addEventListener("keydown", e => {
   }
   if (e.key === "Tab") { e.preventDefault(); mostraLista(); $("lista").classList.remove("esconde"); return; }
   if (algumPainel()) {
-    if (e.key === "Escape" || e.key === "h" || e.key === "H" || e.key === "e" || e.key === "E") fechaPaineis();
+    if (!$("emotes").classList.contains("esconde") && e.key >= "1" && e.key <= "4") { escolheEmote(["67", "tchau", "danca", "palmas"][Number(e.key) - 1]); return; }
+    if (["Escape", "h", "H", "e", "E", "g", "G"].includes(e.key)) fechaPaineis();
     return;
   }
+  if (pausado()) return;
   const k = e.key.toLowerCase();
+  const agora = performance.now();
+  if (e.code === "KeyW" && !e.repeat) { if (agora - ultimoW < 280) correndo = true; ultimoW = agora; }   // W duas vezes corre
+  if (e.code === "Space" && !e.repeat) {
+    if (criativo() && agora - ultimoEspaco < 280) { eu.voando = !eu.voando; eu.vel.y = 0; }               // espaço duas vezes voa
+    ultimoEspaco = agora;
+  }
   teclas.add(e.code);
   if (k >= "1" && k <= "9") escolhe(Number(k) - 1);
   if (k === "f") {
     if (!criativo()) mensagem("", "Voar só no modo criativo.", true);
-    else { eu.voando = !eu.voando; eu.vel.y = 0; mensagem("", eu.voando ? "Voo ligado (espaço sobe, Shift desce)." : "Voo desligado.", true); }
+    else { eu.voando = !eu.voando; eu.vel.y = 0; }
   }
   if (k === "v") terceiraPessoa = !terceiraPessoa;
   if (k === "b") { combate.alterna(); ajustaBalao(); mostraVida(); }
+  if (k === "g") abrePainel("emotes");
   if (k === "e") { montaInventario(); abrePainel("inventario"); }
   if (k === "h") abrePainel("ajuda");
   if (k === "r") { eu.pos.set(...mundo.spawn); eu.vel.set(0, 0, 0); }
@@ -546,9 +621,67 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("keyup", e => {
   teclas.delete(e.code);
+  if (e.code === "KeyW") correndo = false;
   if (e.key === "Tab") $("lista").classList.add("esconde");
 });
-window.addEventListener("blur", () => teclas.clear());
+window.addEventListener("blur", () => { teclas.clear(); correndo = false; });
+
+// emotes (G): o boneco faz a animação para todo mundo ver por 3 segundos
+function escolheEmote(nome) {
+  meuBoneco.fazEmote(nome);
+  rede.enviaEvento({ tipo: "emote", e: nome });
+  if (!terceiraPessoa) { terceiraPessoa = true; setTimeout(() => (terceiraPessoa = false), 3200); }   // para você ver o seu boneco
+  fechaPaineis();
+}
+for (const b of document.querySelectorAll("#emotes [data-emote]")) b.onclick = () => escolheEmote(b.dataset.emote);
+
+// baús: materiais na praça (infinitos, 16 por clique) e tesouros espalhados (cada um pega uma vez)
+let bauAberto = null;
+function conteudoBau(a) {
+  if (Math.abs(a.x - Math.floor(L / 2)) < 8 && Math.abs(a.z - Math.floor(L / 2)) < 8)
+    return { tipo: "materiais", itens: [7, 8, 9, 10, 11, 12, 15, 16, 17, 21, 22, 13, 18, 19, 14, 24, 4, 23].map(id => [id, 16]) };
+  const pego = guarda.get("baus_" + rede.sala) || [];
+  if (pego.includes(a.x + "," + a.y + "," + a.z)) return { tipo: "tesouro", itens: [] };
+  let s = (a.x * 73856093) ^ (a.z * 19349663) ^ (a.y * 83492791);
+  const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const opcoes = [[7, 12], [8, 10], [9, 8], [10, 8], [15, 8], [16, 8], [17, 8], [19, 3], [24, 4], [26, 6], [27, 4], [28, 3], [29, 1], [14, 4]];
+  const itens = [];
+  for (let i = 0; i < 4; i++) { const [id, n] = opcoes[Math.floor(r() * opcoes.length)]; itens.push([id, n]); }
+  return { tipo: "tesouro", itens };
+}
+function abreBau(a) {
+  bauAberto = a;
+  montaBau();
+  abrePainel("bau");
+  som.toca("pega");
+}
+function montaBau() {
+  const a = bauAberto, c = conteudoBau(a);
+  const g = $("bau").querySelector(".grade");
+  $("bau").querySelector("h2").textContent = c.tipo === "materiais" ? "Baú de materiais" : "Baú do tesouro";
+  $("bau").querySelector("p").textContent = c.tipo === "materiais" ? "Clique num bloco para pegar 16. Pode voltar e pegar mais!" :
+    c.itens.length ? "Achou um tesouro! Clique para pegar tudo." : "Esse baú já está vazio (você já pegou o tesouro).";
+  g.innerHTML = "";
+  for (const [id, n] of c.itens) {
+    const b = document.createElement("button");
+    b.appendChild(icone(id, 40)); b.appendChild(document.createTextNode(`${BLOCOS[id][0]} ×${n}`));
+    b.onclick = () => {
+      if (c.tipo === "tesouro") {
+        for (const [i2, n2] of c.itens) recebeDoBau(i2, n2);
+        const pego = guarda.get("baus_" + rede.sala) || [];
+        pego.push(a.x + "," + a.y + "," + a.z); guarda.set("baus_" + rede.sala, pego);
+        mensagem("", "Tesouro guardado no inventário!", true);
+      } else recebeDoBau(id, n);
+      som.toca("pega");
+      montaBau();
+    };
+    g.appendChild(b);
+  }
+}
+function recebeDoBau(id, n) {
+  if (criativo()) { if (!paleta.includes(id)) { paleta[selecionado === 8 ? 0 : selecionado] = id; montaBarra(); } return; }
+  ganha(id, n);
+}
 
 function abreChat(inicio) {
   chatAberto = true;
@@ -602,16 +735,22 @@ function comando(t) {
 function direcaoOlhar() {
   return new THREE.Vector3(-Math.sin(eu.yaw) * Math.cos(eu.pitch), Math.sin(eu.pitch), -Math.cos(eu.yaw) * Math.cos(eu.pitch));
 }
-function olho() { return new THREE.Vector3(eu.pos.x, eu.pos.y + 1.62, eu.pos.z); }
+function olho() { return new THREE.Vector3(eu.pos.x, eu.pos.y + (eu.agachado ? 1.32 : 1.62), eu.pos.z); }
 function alvo() { return mundo.mira(olho(), direcaoOlhar(), 6); }
 
-function bate() { balanco = 1; }
+let ultBateRede = 0;
+function bate() {
+  balanco = 1;
+  meuBoneco?.bate();
+  if (performance.now() - ultBateRede > 250) { ultBateRede = performance.now(); rede.enviaEvento({ tipo: "bate" }); }
+}
 function quebra() {
   bate();
   if (travado && !rede.ehHost) return mensagem("", "A construção está travada pelo professor.", true);
   const a = alvo();
   if (!a || !QUEBRAVEL(a.b)) return;
   if (mundo.set(a.x, a.y, a.z, AR)) {
+    som.toca("quebra");
     rede.enviaEdicao(a.x, a.y, a.z, AR);
     ganha(a.b in SOLTA ? SOLTA[a.b] : a.b);
     // flor em cima de um bloco quebrado cai junto
@@ -650,7 +789,7 @@ function coloca() {
   bate();
   if (FLORES.has(b) && mundo.get(x, y - 1, z) !== 1 && mundo.get(x, y - 1, z) !== 2) return;   // flor só na grama/terra
   if (!gasta(b)) return;
-  if (mundo.set(x, y, z, b)) rede.enviaEdicao(x, y, z, b);
+  if (mundo.set(x, y, z, b)) { rede.enviaEdicao(x, y, z, b); som.toca("coloca"); }
 }
 
 // ---------------------------------------------------------------- física
@@ -663,66 +802,90 @@ function colide(p) {
         if (solido(x, y, z)) return true;
   return false;
 }
-function move(dt) {
+// valores do Minecraft: anda 4,3 blocos/s, corre 5,6, agachado 1,3; pulo de ~1,25 bloco; gravidade 32
+const GRAVIDADE = 32, PULO = 8.9;
+function apoiado(p) {           // tem chão embaixo da caixa do jogador?
+  for (let x = Math.floor(p.x - LARG); x <= Math.floor(p.x + LARG - 1e-6); x++)
+    for (let z = Math.floor(p.z - LARG); z <= Math.floor(p.z + LARG - 1e-6); z++)
+      if (solido(x, Math.floor(p.y - 0.05), z)) return true;
+  return false;
+}
+function naAgua(dy = 0.4) { return mundo.get(Math.floor(eu.pos.x), Math.floor(eu.pos.y + dy), Math.floor(eu.pos.z)) === AGUA; }
+function move(dtTotal) {
+  if (!(dtTotal > 0)) return;
+  const n = Math.max(1, Math.ceil(dtTotal / 0.0125));
+  for (let i = 0; i < n; i++) passoFisica(dtTotal / n);
+}
+function passoFisica(dt) {
   const frente = (teclas.has("KeyW") ? 1 : 0) - (teclas.has("KeyS") ? 1 : 0);
   const lado = (teclas.has("KeyD") ? 1 : 0) - (teclas.has("KeyA") ? 1 : 0);
-  // correr no Shift (Ctrl+W fecharia a aba do navegador)
-  const corre = !eu.voando && (teclas.has("ShiftLeft") || teclas.has("ShiftRight"));
-  const vel = (eu.voando ? 9 : corre ? 5.6 : 4.3);
+  const shift = teclas.has("ShiftLeft") || teclas.has("ShiftRight");
+  const agua = naAgua() && !eu.voando;
+  eu.agachado = shift && !eu.voando && !agua;
+  if (frente <= 0) correndo = false;
+  const corre = correndo && !eu.agachado;
+  let vel = eu.voando ? (corre ? 21 : 10.9) : eu.agachado ? 1.3 : corre ? 5.6 : 4.3;
+  if (agua) vel *= 0.55;
   const sx = Math.sin(eu.yaw), cz = Math.cos(eu.yaw);
   let dx = -sx * frente + cz * lado, dz = -cz * frente - sx * lado;
   const n = Math.hypot(dx, dz) || 1;
-  dx = dx / n * vel; dz = dz / n * vel;
-  if (!frente && !lado) { dx = 0; dz = 0; }
-  const suave = eu.chao || eu.voando ? 0.35 : 0.08;
-  eu.vel.x += (dx - eu.vel.x) * Math.min(1, suave * dt * 60);
-  eu.vel.z += (dz - eu.vel.z) * Math.min(1, suave * dt * 60);
+  dx = frente || lado ? dx / n * vel : 0; dz = frente || lado ? dz / n * vel : 0;
+  eu.empurrado = Math.max(0, (eu.empurrado || 0) - dt);
+  eu.subindo = Math.max(0, (eu.subindo || 0) - dt);
+  const pega = eu.empurrado > 0 ? 0.03 : eu.voando || eu.subindo > 0 ? 0.25 : agua ? 0.12 : eu.chao ? 0.4 : 0.07;   // no ar quase não muda
+  eu.vel.x += (dx - eu.vel.x) * Math.min(1, pega * dt * 60);
+  eu.vel.z += (dz - eu.vel.z) * Math.min(1, pega * dt * 60);
   if (eu.voando) {
-    const sobe = (teclas.has("Space") ? 1 : 0) - (teclas.has("ShiftLeft") || teclas.has("ShiftRight") ? 1 : 0);
-    eu.vel.y += (sobe * 7 - eu.vel.y) * Math.min(1, 0.3 * dt * 60);
+    const sobe = (teclas.has("Space") ? 1 : 0) - (shift ? 1 : 0);
+    eu.vel.y += (sobe * 8 - eu.vel.y) * Math.min(1, 0.3 * dt * 60);
+  } else if (agua && !(eu.subindo > 0)) {
+    eu.caiuDe = null;
+    eu.vel.y -= 9 * dt;                                         // na água afunda devagar
+    if (teclas.has("Space")) eu.vel.y += 26 * dt;               // segura espaço para subir
+    eu.vel.y = Math.max(-3, Math.min(eu.vel.y, 4));
   } else {
-    eu.vel.y -= 28 * dt;
-    if (eu.vel.y < -40) eu.vel.y = -40;
-    if (teclas.has("Space") && eu.chao) { eu.vel.y = 8.6; eu.chao = false; }
+    eu.vel.y -= GRAVIDADE * dt;
+    if (eu.vel.y < -60) eu.vel.y = -60;
+    if (teclas.has("Space") && eu.chao) { eu.vel.y = PULO; eu.chao = false; }
   }
   // move por eixo, desfazendo o que bater
   const p = eu.pos;
+  let bateuLado = false;
   for (const eixo of ["x", "z", "y"]) {
     const antes = p[eixo];
     p[eixo] += eu.vel[eixo] * dt;
+    // agachado não cai da borda (igual ao Minecraft)
+    if (eixo !== "y" && eu.agachado && eu.chao && !apoiado(p)) { p[eixo] = antes; eu.vel[eixo] = 0; continue; }
     if (colide(p)) {
-      if (eixo !== "y" && eu.chao && !eu.voando) {      // sobe degrau de meio bloco? não: tenta 1 bloco só ao pular
-        p[eixo] = antes; eu.vel[eixo] = 0;
-      } else {
-        p[eixo] = antes;
-        if (eixo === "y") {
-          if (eu.vel.y < 0) {
-            eu.chao = true;
-            if (eu.caiuDe !== null) { dano(Math.floor(eu.caiuDe - p.y - 3.5), "caiu de um lugar alto"); eu.caiuDe = null; }
-          }
-          eu.vel.y = 0;
+      p[eixo] = antes;
+      if (eixo === "y") {
+        if (eu.vel.y < 0) {
+          eu.chao = true;
+          if (eu.caiuDe !== null) { dano(Math.floor(eu.caiuDe - p.y - 3), "caiu de um lugar alto"); eu.caiuDe = null; }
         }
-        else eu.vel[eixo] = 0;
-      }
+        eu.vel.y = 0;
+      } else { eu.vel[eixo] = 0; bateuLado = true; }
     } else if (eixo === "y") {
       eu.chao = false;
       if (eu.vel.y < 0 && eu.caiuDe === null && !eu.voando) eu.caiuDe = p.y;
       if (eu.vel.y >= 0 || eu.voando) eu.caiuDe = null;
     }
   }
-  // limites do mundo
-  p.x = Math.max(0.4, Math.min(L - 0.4, p.x));
-  p.z = Math.max(0.4, Math.min(L - 0.4, p.z));
-  // na água: afunda devagar e nada com o espaço; não machuca ao cair nela
-  const naAgua = mundo.get(Math.floor(p.x), Math.floor(p.y + 0.4), Math.floor(p.z)) === AGUA;
-  if (naAgua && !eu.voando) {
-    eu.caiuDe = null;
-    eu.vel.y = Math.max(eu.vel.y, -2.5);
-    if (teclas.has("Space")) eu.vel.y = Math.min(eu.vel.y + 40 * 0.016, 3.2);
-    eu.vel.x *= 0.92; eu.vel.z *= 0.92;
+  // saindo da água: encostou na borda nadando, dá o impulso para subir no bloco
+  // (vale enquanto os pés ainda estão molhados, então dá para subir um bloco acima da água, como no Minecraft)
+  if ((agua || (naAgua(0.05) && !eu.voando)) && bateuLado && (teclas.has("Space") || frente)) { eu.vel.y = Math.max(eu.vel.y, 9); eu.subindo = 0.35; }
+  // empurra quem está colado em você (e você é empurrado também)
+  for (const o of outros.values()) {
+    const q = o.boneco.grupo.position;
+    const ddx = p.x - q.x, ddz = p.z - q.z, d = Math.hypot(ddx, ddz);
+    if (d < 0.6 && d > 0.001 && Math.abs(p.y - q.y) < 1.7) { eu.vel.x += ddx / d * 6 * dt * 10; eu.vel.z += ddz / d * 6 * dt * 10; }
   }
-  if (p.y < -10) { p.set(...mundo.spawn); eu.vel.set(0, 0, 0); }
-  if (p.y > H + 20) p.y = H + 20;
+  // caiu da ilha flutuante: volta para a praça
+  if (p.y < -24) {
+    p.set(...mundo.spawn); eu.vel.set(0, 0, 0); eu.caiuDe = null;
+    mensagem("", "Você caiu da ilha e voltou para a praça.", true);
+  }
+  if (p.y > H + 30) p.y = H + 30;
 }
 
 // ---------------------------------------------------------------- outros jogadores
@@ -752,7 +915,7 @@ function sincronizaOutros(dt) {
     let dyaw = j.r[0] - g.rotation.y;
     dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
     g.rotation.y += dyaw * k;
-    o.boneco.anima(dt, j.v || 0, j.r[1] || 0, !!j.f);
+    o.boneco.anima(dt, j.v || 0, j.r[1] || 0, !!j.f, !!j.a);
   }
   for (const [id, o] of outros) if (!vivos.has(id)) {
     cena.remove(o.boneco.grupo);
@@ -763,29 +926,40 @@ function sincronizaOutros(dt) {
 }
 
 // ---------------------------------------------------------------- mão em primeira pessoa
+const DIR_BRACO = new THREE.Vector3(), BAIXO = new THREE.Vector3(0, -1, 0);
+const GIRO_BRACO = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7);
 function atualizaMao(dt, velH) {
   const id = paleta[selecionado];
   const segura = id && quantos(id) > 0 ? id : 0;
   if (segura !== blocoMaoId) {
     blocoMaoId = segura;
     if (segura && segura !== BALAO) { blocoMao.geometry.dispose(); blocoMao.geometry = geometriaBloco(segura); }
-    else if (segura === BALAO) { blocoMao.geometry.dispose(); blocoMao.geometry = new THREE.SphereGeometry(0.4, 12, 10); }
+    else if (segura === BALAO) { blocoMao.geometry.dispose(); blocoMao.geometry = new THREE.SphereGeometry(0.26, 12, 10); }
     blocoMao.material = segura === BALAO ? combate.matBalao : mundo.material;
     blocoMao.visible = !!segura;
     braco.visible = !segura;                    // mão vazia mostra o braço; com bloco, mostra o bloco
   }
   if (eu.chao && velH > 0.5) passos += dt * velH * 1.9;
-  const bob = Math.sin(passos) * 0.035, bobY = Math.abs(Math.cos(passos)) * 0.03;
-  balanco = Math.max(0, balanco - dt * 4.2);
-  const s = Math.sin((1 - balanco) * Math.PI) * (balanco > 0 ? 1 : 0);
-  mao.position.set(0.42 + bob - s * 0.18, -0.4 - bobY + s * 0.1, -0.62 - s * 0.12);
-  mao.rotation.set(-s * 0.9, s * 0.35, s * 0.25);
+  const bob = Math.sin(passos) * 0.03, bobY = Math.abs(Math.cos(passos)) * 0.035;
+  balanco = Math.max(0, balanco - dt * 4.5);
+  const s = balanco > 0 ? Math.sin((1 - balanco) * Math.PI) : 0;
+  mao.position.set(0.6 + bob, -0.85 - bobY, -0.2);
+  // o braço sai do ombro (fora da tela) e aponta para a frente; no soco ele vai para o meio e para cima
+  DIR_BRACO.set(-0.18 - s * 0.3, 0.43 + s * 0.12, -0.7 - s * 0.12).normalize();
+  mao.userData.ombro.quaternion.setFromUnitVectors(BAIXO, DIR_BRACO).multiply(GIRO_BRACO);   // gira para mostrar a lateral
+  blocoMao.position.set(-0.2 - s * 0.25, 0.42 + s * 0.1, -0.55 - s * 0.12);
 }
 
 // ---------------------------------------------------------------- quadro
-let ultimo = 0, ultEnvio = 0, ultPos = new THREE.Vector3();
+let ultimo = 0, ultEnvio = 0, ultPos = new THREE.Vector3(), quadros = 0, ultFps = 0;
+function molha() {
+  window.__molhados = (window.__molhados || 0) + 1;
+  $("molhado").classList.remove("esconde");
+  clearTimeout(molha.t);
+  molha.t = setTimeout(() => $("molhado").classList.add("esconde"), 900);
+}
 function quadro(agora) {
-  const dt = Math.min(0.05, (agora - ultimo) / 1000);
+  const dt = Math.max(0, Math.min(0.1, (agora - ultimo) / 1000));   // o 1º quadro pode vir negativo; a física divide em passos pequenos
   ultimo = agora;
   move(dt);
   minera(dt);
@@ -801,6 +975,26 @@ function quadro(agora) {
   combate.atualiza(dt);
   if (vida < 20 && performance.now() - ultimoDano > 5000 && (agora % 3000) < dt * 1000) { vida++; mostraVida(); }
   if (combate.podeBrigar() && paleta[selecionado] === BALAO && (agora % 500) < dt * 1000) montaBarra();
+  ceu.atualiza(camera, hora, luz, t);
+  // debaixo d'água: tela azulada e névoa curta
+  const cabecaNaAgua = mundo.get(Math.floor(eu.pos.x), Math.floor(eu.pos.y + 1.62), Math.floor(eu.pos.z)) === AGUA;
+  $("subagua").classList.toggle("esconde", !cabecaNaAgua);
+  if (cabecaNaAgua) { cena.fog.color.setRGB(0.1, 0.25, 0.55); cena.fog.near = 1; cena.fog.far = 14; }
+  else if (cena.fog.near === 1) aplicaGraficos();
+  // balões enchem na água
+  const molhou = naAgua(0.2);
+  if (combate.enche(dt, molhou)) { mensagem("", "Balões d'água cheios! (" + combate.baloes + ")", true); som.toca("agua"); }
+  if (molhou && !eu.estavaNaAgua) som.toca("agua", 0.6);
+  eu.estavaNaAgua = molhou;
+  if (molhou && (agora % 400) < dt * 1000) montaBarra();
+  // passos
+  if (eu.chao && Math.hypot(eu.vel.x, eu.vel.z) > 1 && !eu.agachado) {
+    eu.distPasso = (eu.distPasso || 0) + Math.hypot(eu.vel.x, eu.vel.z) * dt;
+    if (eu.distPasso > 1.6) { eu.distPasso = 0; som.toca("passo"); }
+  }
+  // FPS
+  quadros++;
+  if (agora - ultFps > 1000) { if (mostraFps) $("fps").textContent = quadros + " FPS"; quadros = 0; ultFps = agora; }
   abelhas.atualiza(t, luz);
   vagalumes.atualiza(t, luz);
   // câmera
@@ -813,11 +1007,13 @@ function quadro(agora) {
     camera.position.copy(o);
     camera.rotation.set(eu.pitch, eu.yaw, 0, "YXZ");
   }
+  const fovAlvo = correndo && Math.hypot(eu.vel.x, eu.vel.z) > 5 ? 84 : 75;
+  if (Math.abs(camera.fov - fovAlvo) > 0.1) { camera.fov += (fovAlvo - camera.fov) * Math.min(1, dt * 8); camera.updateProjectionMatrix(); }
   meuBoneco.grupo.visible = terceiraPessoa;
   meuBoneco.grupo.position.copy(eu.pos);
   meuBoneco.grupo.rotation.y = eu.yaw;
   const velH = Math.hypot(eu.vel.x, eu.vel.z);
-  meuBoneco.anima(dt, velH, eu.pitch, eu.voando);
+  meuBoneco.anima(dt, velH, eu.pitch, eu.voando, eu.agachado);
   // contorno do bloco mirado
   const a = alvo(), borda = cena.userData.borda;
   borda.visible = !!a && document.pointerLockElement === tela();
@@ -826,7 +1022,7 @@ function quadro(agora) {
   const mexeu = ultPos.distanceToSquared(eu.pos) > 0.0004;
   if (agora - ultEnvio > (mexeu ? 125 : 1000)) {
     ultEnvio = agora; ultPos.copy(eu.pos);
-    rede.enviaEstado([eu.pos.x, eu.pos.y, eu.pos.z], [eu.yaw, eu.pitch], velH, eu.voando, combate.podeBrigar());
+    rede.enviaEstado([eu.pos.x, eu.pos.y, eu.pos.z], [eu.yaw, eu.pitch], velH, eu.voando, combate.podeBrigar(), eu.agachado);
   }
   sincronizaOutros(dt);
   renderer.clear();
@@ -840,10 +1036,11 @@ if (params.get("teste")) {
   window.__jogo = {
     modo: () => modo,
     batalha: () => { combate.alterna(); ajustaBalao(); return combate.podeBrigar(); },
-    jogaBalao: () => { const i = paleta.indexOf(BALAO); if (i >= 0) selecionado = i; combate.joga(olho(), direcaoOlhar()); return combate.baloes; },
+    jogaBalao: () => { const i = paleta.indexOf(BALAO); if (i >= 0) selecionado = i; montaBarra(); combate.joga(olho(), direcaoOlhar()); return combate.baloes; },
     inventario: () => Object.fromEntries(inventario),
     minerar: (sim) => { minerando = sim; window.__semTrava = true; },
     receita: nome => { montaInventario(); [...document.querySelectorAll("#inventario button.receita")].find(b => b.textContent.includes(nome))?.click(); },
+    fps: () => quadros,
     estado: () => ({ sala: rede?.sala, pronto: !!eu, conectado: !!rede?.cli?.connected, host: rede?.ehHost, outros: [...outros.values()].map(o => o.nome), vida,
       pos: eu && [eu.pos.x, eu.pos.y, eu.pos.z], edicoes: mundo?.edicoes.size, bloco: (x, y, z) => mundo.get(x, y, z) }),
     bloco: (x, y, z) => mundo.get(x, y, z),
@@ -854,7 +1051,13 @@ if (params.get("teste")) {
     comando: t => comando(t),
     voar: () => { eu.voando = true; },
     terceira: sim => { terceiraPessoa = sim; },
-    fecharClique: () => $("clique").classList.add("esconde"),
+    fecharClique: () => $("pausa").classList.add("esconde"),
+    emote: nome => escolheEmote(nome),
+    abreBau: (x, y, z) => abreBau({ x, y, z, b: BAU }),
+    baus: () => mundo.baus,
+    pausa: () => abrePausa(),
+    baloes: () => combate.baloes,
+    spawn: () => mundo.spawn,
     chatTexto: () => [...$("chat").children].map(d => d.textContent),
   };
 }

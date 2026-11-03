@@ -1,7 +1,7 @@
 // Mundo de blocos: geração (igual em todos os computadores, a partir do código da sala),
 // montagem das malhas por pedaço (chunk) e mira (raycast).
 import * as THREE from "../vendor/three.module.min.js";
-import { AGUA, AR, BLOCOS, FLORES, NAO_MIRA, ROCHA, TRANSPARENTE, atlas, uvDe } from "./blocos.js";
+import { AGUA, AR, BAU, BLOCOS, FLORES, NAO_MIRA, ROCHA, TRANSPARENTE, atlas, uvDe } from "./blocos.js";
 
 export const L = 192;       // largura e profundidade (blocos)
 export const H = 64;        // altura
@@ -31,7 +31,7 @@ export class Mundo {
   }
 
   get(x, y, z) {
-    if (x < 0 || z < 0 || x >= L || z >= L || y < 0) return ROCHA;
+    if (x < 0 || z < 0 || x >= L || z >= L || y < 0) return AR;     // a ilha flutua: fora dela é vazio
     if (y >= H) return AR;
     return this.blocos[idx(x, y, z)];
   }
@@ -123,21 +123,30 @@ export class Mundo {
     const ruido = (x, z, escala, sal) => valorSuave(x / escala, z / escala, s + sal);
     const MAR = 14, meio = L / 2;
     const alturas = new Int16Array(L * L);
+    const fundoIlha = new Int16Array(L * L);      // a ilha afina por baixo até a borda
     for (let x = 0; x < L; x++) for (let z = 0; z < L; z++) {
       const morro = Math.max(0, ruido(x, z, 30, 3)) ** 2 * 14;          // montanhas de vez em quando
       let h = 16 + ruido(x, z, 24, 1) * 5 + ruido(x, z, 9, 2) * 2 + morro;
       const d = Math.hypot(x - meio, z - meio);
       const praca = Math.max(0, 1 - Math.max(0, d - 9) / 8);          // centro plano para a placa
       h = Math.round(h * (1 - praca) + 18 * praca);
+      // borda da ilha flutuante (contorno irregular); perto dela não tem lago, para a água não vazar
+      const borda = L / 2 - 6 + ruido(x, z, 18, 11) * 5;
+      if (d > borda) { alturas[x + z * L] = -1; continue; }
+      if (d > borda - 10) h = Math.max(h, MAR + 2);
       alturas[x + z * L] = Math.max(4, Math.min(H - 8, h));
+      fundoIlha[x + z * L] = Math.max(1, Math.round(h - (3 + (borda - d) * 0.9 + ruido(x, z, 6, 12) * 2)));
     }
     for (let x = 0; x < L; x++) for (let z = 0; z < L; z++) {
       const h = alturas[x + z * L];
+      if (h < 0) continue;                          // fora da ilha: céu
       const praia = h <= MAR + 1;
       const montanha = h >= 27;
+      const fundo = fundoIlha[x + z * L];
       for (let y = 0; y < H; y++) {
         let b = AR;
-        if (y === 0) b = ROCHA;
+        if (y < fundo) b = AR;
+        else if (y === 0) b = ROCHA;
         else if (y < h - 3) b = 3;
         else if (y < h) b = praia ? 4 : montanha ? 3 : 2;
         else if (y === h) b = praia ? 4 : montanha ? (h >= 31 ? 12 : 3) : 1;   // neve (lã branca) no topo dos picos
@@ -148,7 +157,7 @@ export class Mundo {
     // cavernas (minhoca de ruído 3D) e minérios
     for (let x = 1; x < L - 1; x++) for (let z = 1; z < L - 1; z++) {
       const h = alturas[x + z * L];
-      for (let y = 2; y < h - 4; y++) {
+      for (let y = Math.max(2, fundoIlha[x + z * L] + 3); y < h - 4; y++) {
         const c = valorSuave3(x / 11, y / 7, z / 11, s + 9);
         if (Math.abs(c) < 0.075 && Math.hypot(x - meio, z - meio) > 12) { this.blocos[idx(x, y, z)] = AR; continue; }
         if (this.blocos[idx(x, y, z)] !== 3) continue;
@@ -182,6 +191,18 @@ export class Mundo {
       if (this.get(x, y, z) === 1 && this.get(x, y + 1, z) === AR) this.blocos[idx(x, y + 1, z)] = r() < 0.5 ? 30 : 31;
     }
     this.boasFerias(meio, 18, meio);
+    // baús de tesouro escondidos pela ilha (em cima do chão, longe da praça)
+    const rb = aleatorio(s + 31);
+    for (let i = 0, feitos = 0; i < 400 && feitos < 28; i++) {
+      const x = 8 + Math.floor(rb() * (L - 16)), z = 8 + Math.floor(rb() * (L - 16));
+      if (Math.hypot(x - meio, z - meio) < 20) continue;
+      const y = this.topo(x, z);
+      const chao = this.get(x, y, z);
+      if (y < 2 || (chao !== 1 && chao !== 4 && chao !== 3) || this.get(x, y + 1, z) !== AR) continue;
+      this.blocos[idx(x, y + 1, z)] = BAU;
+      this.baus.push({ x, y: y + 1, z, tipo: "tesouro" });
+      feitos++;
+    }
   }
 
   topo(x, z) {
@@ -206,17 +227,22 @@ export class Mundo {
     const texto = "BOAS FERIAS", larg = texto.length * 4 - 1;
     const x0 = cx - Math.floor(larg / 2), topo = chao + 13, z = cz;
     // painel (dos dois lados) e postes
-    for (let x = x0 - 2; x <= x0 + larg + 1; x++) for (let y = topo - 8; y <= topo; y++) {
-      const borda = x === x0 - 2 || x === x0 + larg + 1 || y === topo - 8 || y === topo;
-      b(x, y, z, borda ? 11 : 10);
+    for (const zz of [z, z + 1]) {
+      for (let x = x0 - 2; x <= x0 + larg + 1; x++) for (let y = topo - 8; y <= topo; y++) {
+        const borda = x === x0 - 2 || x === x0 + larg + 1 || y === topo - 8 || y === topo;
+        b(x, y, zz, borda ? 11 : 10);
+      }
+      for (const x of [x0, x0 + larg - 1]) for (let y = chao + 1; y < topo - 8; y++) b(x, y, zz, 5);
     }
-    for (const x of [x0, x0 + larg - 1]) for (let y = chao + 1; y < topo - 8; y++) b(x, y, z, 5);
-    [...texto].forEach((ch, i) => letras[ch].forEach((linha, rr) => [...linha].forEach((bit, c) => {
-      if (bit !== "1") return;
-      b(x0 + larg - 1 - (i * 4 + c), topo - 2 - rr, z, 11);  // frente (lado -z): quem olha de lá lê da esquerda para a direita
-    })));
-    // acento do É (sétima letra: B O A S _ F E)
-    b(x0 + larg - 1 - (6 * 4 + 1), topo - 1, z, 11);
+    // camada da frente (z) lida de quem está em -z; camada de trás (z+1) lida de quem está em +z
+    const escreve = (xDe, zz) => {
+      [...texto].forEach((ch, i) => letras[ch].forEach((linha, rr) => [...linha].forEach((bit, c) => {
+        if (bit === "1") b(xDe(i * 4 + c), topo - 2 - rr, zz, 11);
+      })));
+      b(xDe(6 * 4 + 1), topo - 1, zz, 11);           // acento do É (sétima letra: B O A S _ F E)
+    };
+    escreve(k => x0 + larg - 1 - k, z);
+    escreve(k => x0 + k, z + 1);
     // colmeias em postes, com flores em volta (as abelhas voam aqui)
     this.colmeias = [];
     for (const [hx, hz] of [[cx - 9, cz - 6], [cx + 9, cz - 6], [cx - 8, cz + 8], [cx + 8, cz + 8]]) {
@@ -224,6 +250,11 @@ export class Mundo {
       b(hx, chao + 3, hz, 14); b(hx, chao + 4, hz, 19);
       this.colmeias.push([hx + 0.5, chao + 4.5, hz + 0.5]);
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) b(hx + dx, chao + 1, hz + dz, (dx + dz) % 2 ? 30 : 31);
+    }
+    this.baus = [];
+    for (const [bx, bz] of [[cx - 4, cz - 3], [cx + 4, cz - 3], [cx - 4, cz + 4], [cx + 4, cz + 4]]) {
+      b(bx, chao + 1, bz, BAU);
+      this.baus.push({ x: bx, y: chao + 1, z: bz, tipo: "materiais" });
     }
     this.centro = [cx + 0.5, chao + 1, cz + 0.5];
     this.spawn = [cx + 0.5, chao + 1, cz - 13.5];
