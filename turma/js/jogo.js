@@ -366,6 +366,9 @@ function redimensiona() {
 
 // ---------------------------------------------------------------- HUD
 function montaBarra() {
+  // o balão d'água mora sempre no último espaço (9) e não sai de lá
+  for (let i = 0; i < 8; i++) if (paleta[i] === BALAO) paleta[i] = 0;
+  paleta[8] = BALAO;
   $("barra").innerHTML = "";
   paleta.forEach((id, i) => {
     const d = document.createElement("div");
@@ -1024,7 +1027,10 @@ function quadro(agora) {
   else if (cena.fog.near === 1) aplicaGraficos();
   // balões enchem na água
   const molhou = naAgua(0.2);
-  if (combate.enche(dt, molhou)) { mensagem("", "Balões d'água cheios! (" + combate.baloes + ")", true); som.toca("agua"); }
+  if (combate.enche(dt, molhou)) {                   // encostou na água: enche na hora
+    montaBarra();
+    if (!eu.estavaNaAgua) { mensagem("", "Balões d'água cheios! (" + combate.baloes + ")", true); som.toca("agua"); }
+  }
   if (molhou && !eu.estavaNaAgua) som.toca("agua", 0.6);
   eu.estavaNaAgua = molhou;
   if (molhou && (agora % 400) < dt * 1000) montaBarra();
@@ -1033,7 +1039,7 @@ function quadro(agora) {
     eu.distPasso = (eu.distPasso || 0) + Math.hypot(eu.vel.x, eu.vel.z) * dt;
     if (eu.distPasso > 1.6) { eu.distPasso = 0; som.toca("passo"); }
   }
-  // balão recarregando: o espaço 9 fica apagado até poder jogar de novo (1,5 s)
+  // balão recarregando: o espaço 9 fica apagado até poder jogar de novo (1 s)
   const falta = combate.falta(), slotBalao = $("barra").children[paleta.indexOf(BALAO)];
   if (slotBalao) slotBalao.style.opacity = falta > 0 ? String(0.3 + 0.7 * (1 - falta)) : "";
   // FPS

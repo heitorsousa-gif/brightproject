@@ -7,7 +7,7 @@ import * as THREE from "../vendor/three.module.min.js";
 export const BALAO = 100;                 // "item" da barra (não é bloco)
 export const BALOES_MAX = 32;
 const GRAVIDADE = 18, VEL_BALAO = 25;
-export const RECARGA_BALAO = 1.5;         // segundos entre um balão e outro
+export const RECARGA_BALAO = 1;           // segundos entre um balão e outro
 
 export function iconeBalao(tamanho = 40) {
   const cv = document.createElement("canvas");
@@ -46,14 +46,11 @@ export class Combate {
 
   podeBrigar() { return this.liberado && this.ativo; }
 
-  /** Na água, os balões enchem (4 por quarto de segundo). Devolve true quando acabou de encher. */
+  /** Encostou na água: os balões enchem na hora. Devolve true quando acabou de encher. */
   enche(dt, naAgua) {
-    if (!naAgua || this.baloes >= BALOES_MAX) { this._enchendo = 0; return false; }
-    this._enchendo = (this._enchendo || 0) + dt;
-    if (this._enchendo < 0.25) return false;
-    this._enchendo = 0;
-    this.baloes = Math.min(BALOES_MAX, this.baloes + 4);
-    return this.baloes === BALOES_MAX;
+    if (!naAgua || this.baloes >= BALOES_MAX) return false;
+    this.baloes = BALOES_MAX;
+    return true;
   }
 
   alterna() {
