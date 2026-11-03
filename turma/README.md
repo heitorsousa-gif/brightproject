@@ -51,7 +51,7 @@ quantas vezes quiser). Há também 28 baús do tesouro escondidos pela ilha; cad
 de cada um uma vez.
 
 **Balões d'água (todo mundo tem):** o 9 da barra é sempre o balão. Começa com 32; com ele na mão, o
-clique direito joga (um a cada 1 segundo, e o espaço 9 fica apagado enquanto recarrega). Acertar um colega empurra uns 2 ou 3 blocos e molha a tela dele, **sem tirar
+clique direito joga (um a cada 0,7 segundo, e o espaço 9 fica apagado enquanto recarrega). Acertar um colega empurra uns 2 ou 3 blocos e molha a tela dele, **sem tirar
 vida**. Para encher de novo, é só encostar em qualquer água: enchem na hora. O clique esquerdo dá um
 soquinho (no ar também), e num colega empurra de leve.
 

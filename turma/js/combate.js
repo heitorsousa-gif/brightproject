@@ -7,7 +7,7 @@ import * as THREE from "../vendor/three.module.min.js";
 export const BALAO = 100;                 // "item" da barra (não é bloco)
 export const BALOES_MAX = 32;
 const GRAVIDADE = 18, VEL_BALAO = 25;
-export const RECARGA_BALAO = 1;           // segundos entre um balão e outro
+export const RECARGA_BALAO = 0.7;         // segundos entre um balão e outro
 
 export function iconeBalao(tamanho = 40) {
   const cv = document.createElement("canvas");

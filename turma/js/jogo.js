@@ -1039,7 +1039,7 @@ function quadro(agora) {
     eu.distPasso = (eu.distPasso || 0) + Math.hypot(eu.vel.x, eu.vel.z) * dt;
     if (eu.distPasso > 1.6) { eu.distPasso = 0; som.toca("passo"); }
   }
-  // balão recarregando: o espaço 9 fica apagado até poder jogar de novo (1 s)
+  // balão recarregando: o espaço 9 fica apagado até poder jogar de novo (0,7 s)
   const falta = combate.falta(), slotBalao = $("barra").children[paleta.indexOf(BALAO)];
   if (slotBalao) slotBalao.style.opacity = falta > 0 ? String(0.3 + 0.7 * (1 - falta)) : "";
   // FPS
