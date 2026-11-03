@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CajuCraft da Turma</title>
+<title>BRIGHT</title>
 <style>
 :root{--am:#f6c22d;--am2:#ffd84a;--pr:#1c1c20;--br:#f4f5f7;--cin:#2a2b30;--ok:#2f9e44;--erro:#e5484d}
 *{box-sizing:border-box}
@@ -92,7 +92,12 @@ details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] su
 .painel .grade canvas{display:block;margin:0 auto 4px;width:40px;height:40px;image-rendering:pixelated}
 #pausa>div{max-width:420px;text-align:center}
 #pausa .botoes{display:flex;flex-direction:column;gap:8px}
-#pausa .mc.grande{font-size:19px;padding:10px}
+#pausa .mc.grande{font-size:17px;padding:7px}
+#pausa .botoes{gap:6px!important}
+#pausa h2{margin-bottom:8px}
+#pausa .codigo{background:linear-gradient(#ffd84a,#e0a91f);color:#2b1d00;border:3px solid #000;margin:-4px 0 14px;padding:8px 10px 10px}
+#pausa .codigo b{display:block;font-size:40px;letter-spacing:10px;line-height:1.15}
+#pausa .codigo small{display:block;font-size:14px}
 #emotes .lista{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #emotes .mc{padding:14px;font-size:20px}
 #emotes .mc small{display:block;font-size:13px;opacity:.85}
@@ -110,9 +115,9 @@ details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] su
   <canvas id="fundo"></canvas>
   <div class="menu">
     <div class="logo">
-      <h1>CAJUCRAFT</h1>
+      <h1>BRIGHT</h1>
       <div class="splash" id="splash">Boas férias!</div>
-      <small>edição da turma · escola Bright</small>
+      <small>edição da turma · boas férias!</small>
     </div>
     <div class="paineis">
       <section class="painel-mc">
@@ -143,6 +148,11 @@ details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] su
           <summary>Sou o professor</summary>
           <label class="t" for="senha">Senha de criação de mundo</label>
           <input class="txt" id="senha" type="password" inputmode="numeric" maxlength="12" placeholder="••••" autocomplete="off">
+          <label class="t">Turma (só entram os primeiros nomes da lista)</label>
+          <div class="opcoes" id="opTurma"></div>
+          <label class="t" for="listaTurma">Nomes extras (opcional, um por linha)</label>
+          <textarea class="txt" id="listaTurma" rows="2" placeholder="ex.: visitante" style="font-size:15px;resize:vertical"></textarea>
+          <p class="dica" id="contaLista"></p>
           <button class="mc grande" id="criar" style="margin-top:10px">Criar mundo da turma</button>
           <p class="dica">Gera um código para a turma. Deixe esta aba aberta durante a aula.</p>
         </details>
@@ -171,7 +181,7 @@ details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] su
 </div>
 <div id="subagua" class="esconde"></div>
 <div id="molhado" class="esconde"></div>
-<div id="pausa" class="painel esconde"><div><h2>Jogo pausado</h2><div class="botoes"></div></div></div>
+<div id="pausa" class="painel esconde"><div><div class="codigo esconde"></div><h2>Jogo pausado</h2><div class="botoes"></div></div></div>
 <div id="bau" class="painel esconde"><div><h2>Baú</h2><p style="color:#bbb;margin-top:0"></p><div class="grade"></div><p style="color:#888;font-size:13px">Esc ou E fecha.</p></div></div>
 <div id="emotes" class="painel esconde"><div>
   <h2>Emotes</h2>
@@ -204,9 +214,10 @@ details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] su
   </table>
   <h2 style="margin-top:16px">Brincadeiras</h2>
   <table>
-    <tr><td>Balão d'água</td><td>Todo mundo começa com 32. Acertar um colega empurra ele uns 2 ou 3 blocos e molha a tela dele. <b>Não tira vida.</b> Acabou? Entre numa água e espere uns segundos que enchem de novo.</td></tr>
+    <tr><td>Balão d'água</td><td>Todo mundo começa com 32 e dá para jogar um a cada 1,5 segundo. Acertar um colega empurra ele uns 2 ou 3 blocos e molha a tela dele. <b>Não tira vida.</b> Acabou? Entre numa água e espere uns segundos que enchem de novo.</td></tr>
     <tr><td>Baús da praça</td><td>Têm todos os blocos de construção: clique direito e pegue 16 de cada, quantas vezes quiser.</td></tr>
     <tr><td>Baús do tesouro</td><td>Estão escondidos pela ilha (alguns em cavernas). Cada aluno pode pegar o tesouro de cada baú uma vez.</td></tr>
+    <tr><td>Placa BOAS FÉRIAS</td><td>Não quebra: é o símbolo da turma.</td></tr>
     <tr><td>Ilha flutuante</td><td>O mundo é uma ilha no céu. Se cair pela borda, você volta para a praça sem perder vida.</td></tr>
     <tr><td>Modo batalha (B)</td><td>Só quando o professor libera. Aí o soco tira vida, mas só entre quem ligou o B.</td></tr>
   </table>

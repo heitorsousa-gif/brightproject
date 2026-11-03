@@ -317,32 +317,33 @@ export class Boneco {
     this.pernaD.rotation.x = a; this.pernaE.rotation.x = -a;
     this.bracoD.rotation.set(-a, 0, 0); this.bracoE.rotation.set(a, 0, 0);
     this.cabeca.rotation.x = pitch * 0.8;
-    this.tronco.rotation.x = agachado ? 0.45 : 0;
+    this.tronco.rotation.x = agachado ? -0.45 : 0;     // o boneco olha para -z: ângulo negativo inclina para a frente
     this.corpo.position.y = agachado ? -0.12 : 0;
     // emotes (3 s)
     if (this.emote) {
       this.tEmote += dt;
       const t = this.tEmote;
       if (velocidade > 1.5 || t > 3.2) this.emote = null;
+      // ângulo x positivo leva o braço para a FRENTE do boneco (ele olha para -z)
       else if (this.emote === "67") {               // as duas mãos para a frente, subindo e descendo alternadas
         const s = Math.sin(t * 9) * 0.38;
-        this.bracoD.rotation.set(-1.25 + s, 0, -0.15); this.bracoE.rotation.set(-1.25 - s, 0, 0.15);
+        this.bracoD.rotation.set(1.25 + s, 0, -0.15); this.bracoE.rotation.set(1.25 - s, 0, 0.15);
       } else if (this.emote === "tchau") {
-        this.bracoD.rotation.set(-2.7, 0, Math.sin(t * 10) * 0.45);
+        this.bracoD.rotation.set(2.7, 0, Math.sin(t * 10) * 0.45);
       } else if (this.emote === "danca") {
         const s = Math.sin(t * 7);
-        this.bracoD.rotation.set(-2.5, 0, s * 0.5); this.bracoE.rotation.set(-2.5, 0, s * 0.5);
+        this.bracoD.rotation.set(2.5, 0, s * 0.5); this.bracoE.rotation.set(2.5, 0, s * 0.5);
         this.corpo.rotation.z = s * 0.12; this.pernaD.rotation.x = s * 0.4; this.pernaE.rotation.x = -s * 0.4;
       } else if (this.emote === "palmas") {
         const s = (Math.sin(t * 14) + 1) / 2;
-        this.bracoD.rotation.set(-1.4, -0.45 * s - 0.1, 0); this.bracoE.rotation.set(-1.4, 0.45 * s + 0.1, 0);
+        this.bracoD.rotation.set(1.4, 0, -0.42 * s - 0.08); this.bracoE.rotation.set(1.4, 0, 0.42 * s + 0.08);   // mãos se encontram no meio
       }
     }
     if (!this.emote || this.emote !== "danca") this.corpo.rotation.z = 0;
     // golpe: o braço direito bate para a frente
     if (this.golpe > 0) {
       this.golpe = Math.max(0, this.golpe - dt * 4);
-      this.bracoD.rotation.x = -Math.sin((1 - this.golpe) * Math.PI) * 1.6;
+      this.bracoD.rotation.x = Math.sin((1 - this.golpe) * Math.PI) * 1.6;
     }
     // vermelho por um instante ao levar golpe
     if (this.dor > 0) { this.dor -= dt; this.material.color.setRGB(1, 0.45, 0.45); }

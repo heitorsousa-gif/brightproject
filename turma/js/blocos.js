@@ -1,4 +1,4 @@
-// Blocos do CajuCraft da Turma e as texturas (desenhadas aqui mesmo, em pixel art 16x16).
+// Blocos do BRIGHT (jogo da turma) e as texturas (desenhadas aqui mesmo, em pixel art 16x16).
 
 export const AR = 0;
 

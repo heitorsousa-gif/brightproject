@@ -23,6 +23,11 @@ export function novoId() {
   return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
 }
 
+/** Primeiro nome sem acento e em minúsculas ("Ána Clara" -> "ana"): é o que a lista da turma compara. */
+export function normNome(t) {
+  return String(t || "").trim().split(/\s+/)[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
 export class Rede {
   /**
    * opts: {url, sala, id, nome, aparencia, criar, ganchos: {jogadores, edicao, mundo, chat, status, host, expulso, trava}}
@@ -44,6 +49,7 @@ export class Rede {
     this.combate = false;
     this.inicio = Date.now();
     this.g = opts.ganchos || {};
+    this.lista = opts.lista || [];      // primeiros nomes que podem entrar (vazia = qualquer um)
   }
 
   t(nome) { return this.base + nome; }
@@ -86,7 +92,7 @@ export class Rede {
     this.hostId = this.id;
     this.cli.subscribe(this.t("up/+"), { qos: 0 });
     if (criando) {
-      this.cli.publish(this.t("sala"), JSON.stringify({ host: this.id, nome: this.nome, inicio: this.inicio, v: 1 }), { qos: 1, retain: true });
+      this.cli.publish(this.t("sala"), JSON.stringify({ host: this.id, nome: this.nome, inicio: this.inicio, lista: this.lista, v: 1 }), { qos: 1, retain: true });
       this.publicaMundo(true);
     }
     clearInterval(this._tEstado); clearInterval(this._tMundo);
@@ -112,7 +118,7 @@ export class Rede {
     if (!this.cli?.connected) return;
     const agora = Date.now();
     const msg = { p: p.map(n => Math.round(n * 100) / 100), r: r.map(n => Math.round(n * 1000) / 1000), v: Math.round(v * 10) / 10, f: f ? 1 : 0, b: b ? 1 : 0, a: a ? 1 : 0 };
-    if (!this._ultIdent || agora - this._ultIdent > 2000) { msg.n = this.nome; msg.ap = this.aparencia; this._ultIdent = agora; }
+    if (!this._ultIdent || agora - this._ultIdent > 2000) { msg.n = this.nome; msg.ap = this.aparencia; if (this.professor) msg.pf = 1; this._ultIdent = agora; }
     if (this.ehHost) this.recebeUp(this.id, msg);
     else this.cli.publish(this.t("up/" + this.id), JSON.stringify(msg), { qos: 0 });
   }
@@ -158,7 +164,15 @@ export class Rede {
   // ---------------------------------------------------------------- anfitrião
   recebeUp(id, m) {
     const j = this.jogadores.get(id) || { n: "?", ap: null };
-    if (typeof m.n === "string") j.n = m.n.slice(0, 16);
+    if (typeof m.n === "string") {
+      // nome fora da lista da turma: o anfitrião tira da sala (o professor entra com qualquer nome)
+      if (id !== this.id && this.lista.length && !m.pf && !this.lista.includes(normNome(m.n))) {
+        if (!j.barrado) { j.barrado = true; this.jogadores.set(id, j); this.expulsa(id); }
+        return;
+      }
+      j.n = m.n.slice(0, 16);
+    }
+    if (j.barrado) return;
     if (m.ap) j.ap = m.ap;
     if (Array.isArray(m.p) && m.p.length === 3) j.p = m.p.map(Number);
     if (Array.isArray(m.r) && m.r.length === 2) j.r = m.r.map(Number);
@@ -200,6 +214,7 @@ export class Rede {
     if (nome === "sala") {
       this.sala_ok = !!m;
       if (m && m.inicio) this.inicio = m.inicio;
+      if (m && Array.isArray(m.lista)) this.lista = m.lista.slice(0, 300).map(n => normNome(n)).filter(Boolean);
       if (m) this._salaOk?.(true);
       return;
     }

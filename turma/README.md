@@ -1,4 +1,4 @@
-# CajuCraft da Turma
+# BRIGHT (jogo da turma)
 
 Minecraft no navegador para a turma jogar junta no mesmo mundo, pensado para Chromebook: abre no
 Chrome, sem instalar nada e sem conta. Cada um entra com o nome e o código da sala.
@@ -23,7 +23,12 @@ atualiza o site.
 1. O professor abre o site, escreve o nome, abre **Sou o professor**, digita a senha de criação de
    mundo e clica em **Criar mundo da turma** (só quem sabe a senha cria salas). Aparece um código como
    `KQZR1`. Deixe essa aba aberta (ela guarda o mundo; se fechar, outro aluno assume sozinho).
-2. Os alunos abrem o link, escrevem o nome, escolhem o uniforme e entram com o código.
+   Antes de criar, escolha a turma (G7M1, G7M2 ou as duas): só entram alunos cujo **primeiro nome**
+   está na lista (`js/turmas.js`). Nome repetido pode, e acento não importa (Joao = João). O
+   professor entra com qualquer nome; se precisar entrar de novo pelo código, deixe a senha
+   preenchida. Dá para acrescentar nomes extras na caixa abaixo das turmas.
+2. Os alunos abrem o link, escrevem o primeiro nome, escolhem o uniforme e entram com o código. Ao
+   apertar Esc, o professor vê sempre o código da sala em destaque para falar para a turma.
 3. Comandos do professor no chat (T): `/aviso texto`, `/combate`, `/criativo`, `/sobrevivencia`, `/travar`,
    `/destravar`, `/expulsar nome` e `/encerrar` (apaga a sala no fim).
 
@@ -36,6 +41,9 @@ Controles parecidos com os do Minecraft: W duas vezes corre, Shift agacha (e nã
 beirada), espaço duas vezes voa no criativo, V mostra o boneco de fora. **Esc** abre o menu com
 mostrar FPS, gráficos (Leve/Normal/Longe), sensibilidade do mouse, som, emotes, ajuda e sair.
 
+**A placa BOAS FÉRIAS não quebra**, e a faixa em volta dela fica livre de morros e árvores para
+nada tampar as letras; as árvores enfeitam a praça por fora.
+
 **O mundo é uma ilha flutuante.** Quem cai pela borda volta para a praça, sem perder vida.
 
 **Baús:** os 4 baús da praça têm todos os blocos de construção (clique direito, pega 16 de cada
@@ -43,7 +51,7 @@ quantas vezes quiser). Há também 28 baús do tesouro escondidos pela ilha; cad
 de cada um uma vez.
 
 **Balões d'água (todo mundo tem):** o 9 da barra é sempre o balão. Começa com 32; com ele na mão, o
-clique direito joga. Acertar um colega empurra uns 2 ou 3 blocos e molha a tela dele, **sem tirar
+clique direito joga (um a cada 1,5 segundo, e o espaço 9 fica apagado enquanto recarrega). Acertar um colega empurra uns 2 ou 3 blocos e molha a tela dele, **sem tirar
 vida**. Para encher de novo, entre em qualquer água e espere uns segundos. O clique esquerdo dá um
 soquinho (no ar também), e num colega empurra de leve.
 

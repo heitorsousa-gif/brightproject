@@ -1,11 +1,12 @@
-// CajuCraft da Turma: tela de entrada, controles, física, construção e jogadores da sala.
+// BRIGHT (jogo da turma): tela de entrada, controles, física, construção e jogadores da sala.
 import * as THREE from "../vendor/three.module.min.js";
 import { AGUA, AR, BAU, BLOCOS, FLORES, PALETA_INICIAL, PASSAVEL, QUEBRAVEL, icone } from "./blocos.js";
 import { Abelhas, Ceu, Vagalumes, claridade, corDoCeu, horaDoDia } from "./efeitos.js";
 import { som } from "./som.js";
 import { Mundo, L, H, geometriaBloco } from "./mundo.js";
 import { Boneco, OPCOES, aparenciaAleatoria, criaBraco, limpaAparencia } from "./aluno.js";
-import { BROKERS, Rede, leCodigo, novoCodigo, novoId } from "./rede.js";
+import { BROKERS, Rede, leCodigo, normNome, novoCodigo, novoId } from "./rede.js";
+import { TURMAS } from "./turmas.js";
 import { BALAO, Combate, iconeBalao } from "./combate.js";
 
 const $ = id => document.getElementById(id);
@@ -131,13 +132,38 @@ function urlBroker(indice) {
   return params.get("broker") || BROKERS[Math.min(indice, BROKERS.length - 1)];
 }
 
+// lista da turma: primeiros nomes que podem entrar (fica guardada neste computador do professor)
+let turmaEscolhida = guarda.get("turma") || "ambas";
+function leLista() {
+  const daTurma = turmaEscolhida === "ambas" ? [...TURMAS.G7M1, ...TURMAS.G7M2] : TURMAS[turmaEscolhida] || [];
+  const extras = $("listaTurma").value.split(/[\n,;]+/);
+  return [...new Set([...daTurma, ...extras].map(normNome).filter(n => n.length >= 2))];
+}
+for (const [valor, rotulo] of [["G7M1", "G7M1"], ["G7M2", "G7M2"], ["ambas", "As duas"]]) {
+  const b = document.createElement("button");
+  b.className = "op"; b.textContent = rotulo;
+  b.setAttribute("aria-pressed", String(turmaEscolhida === valor));
+  b.onclick = () => {
+    turmaEscolhida = valor; guarda.set("turma", valor);
+    for (const o of $("opTurma").children) o.setAttribute("aria-pressed", String(o === b));
+    contaLista();
+  };
+  $("opTurma").appendChild(b);
+}
+$("listaTurma").value = guarda.get("listaTurma") || "";
+function contaLista() { const n = leLista().length; $("contaLista").textContent = `${n} primeiros nomes podem entrar. Você (professor) entra com qualquer nome.`; }
+$("listaTurma").addEventListener("input", () => { guarda.set("listaTurma", $("listaTurma").value); contaLista(); });
+contaLista();
+const ehProfessor = () => hashSenha($("senha").value.trim()) === SENHA_PROFESSOR;
+
 $("criar").onclick = async () => {
   const nome = nomeValido(); if (!nome) return;
-  if (hashSenha($("senha").value.trim()) !== SENHA_PROFESSOR) { erro("Senha do professor errada."); $("senha").focus(); return; }
+  if (!ehProfessor()) { erro("Senha do professor errada."); $("senha").focus(); return; }
   erro("Criando a sala…");
+  const lista = leLista();
   for (let b = 0; b < BROKERS.length; b++) {     // usa o primeiro servidor de mensagens que responder
     const sala = novoCodigo(b);
-    try { await inicia({ nome, sala, url: urlBroker(b), criar: true }); return; }
+    try { await inicia({ nome, sala, url: urlBroker(b), criar: true, lista }); return; }
     catch (e) { erro(`Servidor ${b + 1} não respondeu, tentando outro…`); }
   }
   erro("Não consegui falar com nenhum servidor de mensagens. Confira a internet.");
@@ -147,7 +173,7 @@ $("entrar").onclick = async () => {
   const c = leCodigo($("codigo").value);
   if (!c) { erro("O código tem 4 letras e 1 número, como ABCD1."); $("codigo").focus(); return; }
   erro("Entrando na sala " + c.sala + "…");
-  try { await inicia({ nome, sala: c.sala, url: urlBroker(c.broker), criar: false }); }
+  try { await inicia({ nome, sala: c.sala, url: urlBroker(c.broker), criar: false }); }   // com a senha preenchida entra como professor
   catch (e) { erro(e.message); }
 };
 $("codigo").addEventListener("keydown", e => { if (e.key === "Enter") $("entrar").click(); });
@@ -206,11 +232,13 @@ function gasta(id) {
   return true;
 }
 
-async function inicia({ nome, sala, url, criar }) {
+let souProfessor = false;
+async function inicia({ nome, sala, url, criar, lista = [] }) {
   const id = novoId();
+  souProfessor = criar || ehProfessor();
   mundo = new Mundo(sala);
   rede = new Rede({
-    url, sala, id, nome, aparencia, criar,
+    url, sala, id, nome, aparencia, criar, lista, professor: souProfessor,
     mundo: () => ({ exporta: () => mundo.exportaEdicoes(), importa: d => mundo.importaEdicoes(d) }),
     ganchos: {
       status: t => { $("status").textContent = t; },
@@ -233,6 +261,10 @@ async function inicia({ nome, sala, url, criar }) {
   if (!criar && !(await rede.esperaSala())) {
     rede.cli.end(true);
     throw new Error(`Não achei a sala ${sala}. Confira o código ou peça para o professor criar de novo.`);
+  }
+  if (!souProfessor && rede.lista.length && !rede.lista.includes(normNome(nome))) {
+    rede.cli.end(true);
+    throw new Error(`O nome "${nome}" não está na lista da turma. Escreva o seu primeiro nome, do jeito que o professor cadastrou.`);
   }
   previa.para();
   fundo.para();
@@ -530,6 +562,10 @@ function montaPausa() {
     b.onclick = e => { e.stopPropagation(); fn(); };
     lista.appendChild(b);
   };
+  // professor (e quem estiver de anfitrião) vê sempre o código grande para falar para a turma
+  const cod = $("pausa").querySelector(".codigo");
+  cod.classList.toggle("esconde", !(souProfessor || rede.ehHost));
+  cod.innerHTML = `<small>Código da sala</small><b>${rede.sala}</b><small>${rede.lista.length ? rede.lista.length + " nomes na lista da turma" : "sem lista: qualquer nome entra"}</small>`;
   botao("Voltar ao jogo", voltaAoJogo, "amarelo");
   botao(`Mostrar FPS: ${mostraFps ? "sim" : "não"}`, () => { mostraFps = !mostraFps; guarda.set("fps", mostraFps); $("fps").classList.toggle("esconde", !mostraFps); montaPausa(); });
   const gr = guarda.get("graficos") || "normal";
@@ -574,7 +610,7 @@ document.addEventListener("mousedown", e => {
   if (e.button === 2) {
     const a = alvo();
     if (a && a.b === BAU) { abreBau(a); return; }
-    if (paleta[selecionado] === BALAO) { combate.joga(olho(), direcaoOlhar()); bate(); som.toca("balao"); montaBarra(); return; }
+    if (paleta[selecionado] === BALAO) { if (combate.joga(olho(), direcaoOlhar())) { bate(); som.toca("balao"); montaBarra(); } return; }
     coloca();
   }
 });
@@ -749,6 +785,7 @@ function quebra() {
   if (travado && !rede.ehHost) return mensagem("", "A construção está travada pelo professor.", true);
   const a = alvo();
   if (!a || !QUEBRAVEL(a.b)) return;
+  if (mundo.protegido(a.x, a.y, a.z)) return mensagem("", "A placa BOAS FÉRIAS não quebra. 🙂", true);
   if (mundo.set(a.x, a.y, a.z, AR)) {
     som.toca("quebra");
     rede.enviaEdicao(a.x, a.y, a.z, AR);
@@ -764,7 +801,11 @@ function minera(dt) {
   const travaOk = document.pointerLockElement === tela() || window.__semTrava;   // __semTrava: só nos testes automáticos
   if (!minerando || criativo() || !travaOk) { racha.material.opacity = 0; progresso = 0; return; }
   const a = alvo();
-  if (!a || !QUEBRAVEL(a.b)) { racha.material.opacity = 0; progresso = 0; return; }
+  if (!a || !QUEBRAVEL(a.b) || mundo.protegido(a.x, a.y, a.z)) {
+    if (a && mundo.protegido(a.x, a.y, a.z) && progresso === 0) { progresso = -1; mensagem("", "A placa BOAS FÉRIAS não quebra. 🙂", true); }
+    racha.material.opacity = 0; return;
+  }
+  if (progresso < 0) progresso = 0;
   const chave = a.x + "," + a.y + "," + a.z;
   if (chave !== alvoMinerando) { alvoMinerando = chave; progresso = 0; }
   progresso += dt / (DUREZA[a.b] || 1);
@@ -992,6 +1033,9 @@ function quadro(agora) {
     eu.distPasso = (eu.distPasso || 0) + Math.hypot(eu.vel.x, eu.vel.z) * dt;
     if (eu.distPasso > 1.6) { eu.distPasso = 0; som.toca("passo"); }
   }
+  // balão recarregando: o espaço 9 fica apagado até poder jogar de novo (1,5 s)
+  const falta = combate.falta(), slotBalao = $("barra").children[paleta.indexOf(BALAO)];
+  if (slotBalao) slotBalao.style.opacity = falta > 0 ? String(0.3 + 0.7 * (1 - falta)) : "";
   // FPS
   quadros++;
   if (agora - ultFps > 1000) { if (mostraFps) $("fps").textContent = quadros + " FPS"; quadros = 0; ultFps = agora; }
@@ -1041,6 +1085,8 @@ if (params.get("teste")) {
     minerar: (sim) => { minerando = sim; window.__semTrava = true; },
     receita: nome => { montaInventario(); [...document.querySelectorAll("#inventario button.receita")].find(b => b.textContent.includes(nome))?.click(); },
     fps: () => quadros,
+    rede: () => ({ id: rede.id, host: rede.hostId, eh: rede.ehHost, ult: Date.now() - rede.ultimoEstado, conectado: rede.cli?.connected,
+      jog: [...rede.jogadores.entries()].map(([k, j]) => [k, j.n, !!j.p, !!j.barrado]), outros: [...outros.keys()] }),
     estado: () => ({ sala: rede?.sala, pronto: !!eu, conectado: !!rede?.cli?.connected, host: rede?.ehHost, outros: [...outros.values()].map(o => o.nome), vida,
       pos: eu && [eu.pos.x, eu.pos.y, eu.pos.z], edicoes: mundo?.edicoes.size, bloco: (x, y, z) => mundo.get(x, y, z) }),
     bloco: (x, y, z) => mundo.get(x, y, z),
@@ -1057,6 +1103,9 @@ if (params.get("teste")) {
     baus: () => mundo.baus,
     pausa: () => abrePausa(),
     baloes: () => combate.baloes,
+    protegido: (x, y, z) => mundo.protegido(x, y, z),
+    placa: () => mundo.placa,
+    codigoPausa: () => $("pausa").querySelector(".codigo").innerText,
     spawn: () => mundo.spawn,
     chatTexto: () => [...$("chat").children].map(d => d.textContent),
   };

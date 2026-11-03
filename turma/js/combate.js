@@ -6,7 +6,8 @@ import * as THREE from "../vendor/three.module.min.js";
 
 export const BALAO = 100;                 // "item" da barra (não é bloco)
 export const BALOES_MAX = 32;
-const GRAVIDADE = 22, VEL_BALAO = 19;
+const GRAVIDADE = 18, VEL_BALAO = 25;
+export const RECARGA_BALAO = 1.5;         // segundos entre um balão e outro
 
 export function iconeBalao(tamanho = 40) {
   const cv = document.createElement("canvas");
@@ -90,13 +91,19 @@ export class Combate {
     return true;
   }
 
+  /** Quanto falta (0 a 1) para poder jogar o próximo balão. */
+  falta() { return Math.max(0, 1 - (performance.now() - (this.ultimoBalao || 0)) / (RECARGA_BALAO * 1000)); }
+
   joga(origem, dir) {
-    if (this.baloes <= 0) return this.ctx.mensagem("", "Sem balões! Entre na água para encher de novo.", true);
+    if (this.baloes <= 0) { this.ctx.mensagem("", "Sem balões! Entre na água para encher de novo.", true); return false; }
+    if (this.falta() > 0) return false;
+    this.ultimoBalao = performance.now();
     this.baloes--;
     const p = origem.clone().addScaledVector(dir, 0.6);
     const v = dir.clone().multiplyScalar(VEL_BALAO);
     this.criaBalao(p, v, true);
     this.ctx.rede.enviaEvento({ tipo: "balao", p: p.toArray().map(n => +n.toFixed(2)), v: v.toArray().map(n => +n.toFixed(2)) });
+    return true;
   }
 
   criaBalao(p, v, meu) {

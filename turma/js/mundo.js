@@ -39,6 +39,7 @@ export class Mundo {
   /** Muda um bloco e marca os pedaços que precisam ser redesenhados. Devolve true se mudou. */
   set(x, y, z, b, registrar = true) {
     if (x < 0 || z < 0 || x >= L || z >= L || y < 1 || y >= H) return false;
+    if (this.protegido(x, y, z)) return false;
     const i = idx(x, y, z);
     if (this.blocos[i] === b) return false;
     this.blocos[i] = b;
@@ -177,13 +178,7 @@ export class Mundo {
       if (!floresta && r() > 0.25) continue;
       const y = this.topo(x, z);
       if (this.get(x, y, z) !== 1) continue;
-      const alt = 4 + Math.floor(r() * 3);
-      for (let k = 1; k <= alt; k++) this.blocos[idx(x, y + k, z)] = 5;
-      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = alt - 2; dy <= alt + 1; dy++) {
-        if (Math.abs(dx) + Math.abs(dz) + Math.max(0, dy - alt + 1) * 2 > 3 + (dy < alt ? 1 : 0)) continue;
-        const xx = x + dx, zz = z + dz, yy = y + dy;
-        if (this.get(xx, yy, zz) === AR) this.blocos[idx(xx, yy, zz)] = 6;
-      }
+      this.arvore(x, y, z, 4 + Math.floor(r() * 3));
     }
     for (let i = 0; i < 900; i++) {
       const x = 1 + Math.floor(r() * (L - 2)), z = 1 + Math.floor(r() * (L - 2));
@@ -203,6 +198,21 @@ export class Mundo {
       this.baus.push({ x, y: y + 1, z, tipo: "tesouro" });
       feitos++;
     }
+  }
+
+  arvore(x, y, z, alt) {
+    for (let k = 1; k <= alt; k++) if (y + k < H) this.blocos[idx(x, y + k, z)] = 5;
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = alt - 2; dy <= alt + 1; dy++) {
+      if (Math.abs(dx) + Math.abs(dz) + Math.max(0, dy - alt + 1) * 2 > 3 + (dy < alt ? 1 : 0)) continue;
+      const xx = x + dx, zz = z + dz, yy = y + dy;
+      if (yy < H && this.get(xx, yy, zz) === AR) this.blocos[idx(xx, yy, zz)] = 6;
+    }
+  }
+
+  /** A placa BOAS FÉRIAS (painel e postes) não pode ser quebrada nem trocada. */
+  protegido(x, y, z) {
+    const p = this.placa;
+    return !!p && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && y >= p.y0 && y <= p.y1 && this.blocos[idx(x, y, z)] !== AR;
   }
 
   topo(x, z) {
@@ -226,6 +236,14 @@ export class Mundo {
     };
     const texto = "BOAS FERIAS", larg = texto.length * 4 - 1;
     const x0 = cx - Math.floor(larg / 2), topo = chao + 13, z = cz;
+    // a placa é mais larga que a praça: abre uma faixa sem morro nem árvore para nada tampar as letras
+    for (let x = x0 - 6; x <= x0 + larg + 5; x++) for (let zz = z - 5; zz <= z + 6; zz++) {
+      if (x < 1 || zz < 1 || x >= L - 1 || zz >= L - 1) continue;
+      if (this.blocos[idx(x, chao, zz)] === AR && this.blocos[idx(x, chao - 1, zz)] === AR) continue;   // borda da ilha
+      for (let y = chao + 1; y < H; y++) b(x, y, zz, AR);
+      if (this.blocos[idx(x, chao, zz)] !== 13) b(x, chao, zz, 1);
+      for (let y = chao - 1; y > 0 && this.blocos[idx(x, y, zz)] === AR; y--) b(x, y, zz, 2);
+    }
     // painel (dos dois lados) e postes
     for (const zz of [z, z + 1]) {
       for (let x = x0 - 2; x <= x0 + larg + 1; x++) for (let y = topo - 8; y <= topo; y++) {
@@ -255,6 +273,15 @@ export class Mundo {
     for (const [bx, bz] of [[cx - 4, cz - 3], [cx + 4, cz - 3], [cx - 4, cz + 4], [cx + 4, cz + 4]]) {
       b(bx, chao + 1, bz, BAU);
       this.baus.push({ x: bx, y: chao + 1, z: bz, tipo: "materiais" });
+    }
+    this.placa = { x0: x0 - 2, x1: x0 + larg + 1, z0: z, z1: z + 1, y0: chao + 1, y1: topo };
+    // árvores em volta da praça, fora da faixa da placa (enfeitam sem tampar)
+    for (let k = 0; k < 18; k++) {
+      const ang = (k / 18) * Math.PI * 2 + 0.17, raio = 17.5 + (k % 3);
+      const ax = Math.round(cx + Math.cos(ang) * raio), az = Math.round(cz + Math.sin(ang) * raio);
+      if (Math.abs(az - cz) < 9) continue;
+      const ay = this.topo(ax, az), chaoA = this.get(ax, ay, az);
+      if ((chaoA === 1 || chaoA === 2) && this.get(ax, ay + 1, az) === AR) this.arvore(ax, ay, az, 5 + (k % 2));
     }
     this.centro = [cx + 0.5, chao + 1, cz + 0.5];
     this.spawn = [cx + 0.5, chao + 1, cz - 13.5];
