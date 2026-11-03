@@ -52,15 +52,21 @@ export const BLOCOS = [
   ["Quartzo", "quartzo", "quartzo", "quartzo"],
   ["Bloco de ouro", "ouro", "ouro", "ouro"],
   ["Bloco de diamante", "diamante", "diamante", "diamante"],                // 47
+  ["Fornalha", "fornalha_topo", "fornalha", "fornalha_topo"],              // 48
+  ["Fornalha acesa", "fornalha_topo", "fornalha_acesa", "fornalha_topo"],  // 49
+  ["Totem misterioso", "totem_topo", "totem", "totem_topo"],               // 50 (pistas do Modo Voo)
+  ["Pedra marcada", "pedra_marcada", "pedra_marcada", "pedra_marcada"],    // 51 (trilha do Modo Voo)
+  ["Bloco de ferro", "ferro", "ferro", "ferro"],                            // 52
 ];
 export const BANCADA = 33, PORTA = 34, PORTA_ABERTA = 35;
 export const BAU = 32;
+export const FORNALHA = 48, FORNALHA_ACESA = 49, TOTEM = 50, PEDRA_MARCADA = 51;
 export const ROCHA = 20;
 export const AGUA = 25;
 export const FLORES = new Set([30, 31]);
 /** Blocos que não seguram ninguém (dá para atravessar). */
 export const PASSAVEL = id => id === AR || id === AGUA || id === 35 || FLORES.has(id);
-export const QUEBRAVEL = id => id !== AR && id !== ROCHA && id !== 32;   // baús ficam no lugar
+export const QUEBRAVEL = id => id !== AR && id !== ROCHA && id !== 32 && id !== 50 && id !== 51;   // baús e pistas ficam no lugar
 export const TRANSPARENTE = id => id === AR || !!(BLOCOS[id] && BLOCOS[id][4]);
 export const PALETA_INICIAL = [1, 2, 3, 7, 8, 9, 10, 11, 14];
 export const NAO_MIRA = id => id === AGUA;
@@ -277,6 +283,29 @@ Object.assign(DESENHOS, {
   },
   quartzo(p) { p.ruido(["#ece6df", "#e5dfd7", "#f3eee8"], 72); for (let i = 0; i < T; i++) { p.px(i, 0, "#fffaf4"); p.px(0, i, "#fffaf4"); p.px(i, 15, "#cfc7bd"); p.px(15, i, "#cfc7bd"); } },
   ouro(p) { p.ruido(["#f5cc2e", "#f0c020", "#fbd94a", "#e3ae17"], 73); for (let i = 1; i < 15; i++) { p.px(i, 1, "#fff2a6"); p.px(1, i, "#fff2a6"); } },
+  fornalha_topo(p) { p.ruido(["#7a7a7a", "#8e8e8e", "#6b6b6b", "#848484"], 75); },
+  fornalha(p) {
+    DESENHOS.fornalha_topo(p);
+    for (let i = 0; i < T; i++) { p.px(i, 0, "#5a5a5a"); p.px(i, 15, "#5a5a5a"); p.px(0, i, "#5a5a5a"); p.px(15, i, "#5a5a5a"); }
+    for (let y = 8; y < 14; y++) for (let x = 3; x < 13; x++) p.px(x, y, y === 8 || x === 3 || x === 12 ? "#3a3a3a" : "#1a1a1a");
+  },
+  fornalha_acesa(p) {
+    DESENHOS.fornalha(p);
+    const r = rnd(76);
+    for (let y = 9; y < 14; y++) for (let x = 4; x < 12; x++) p.px(x, y, y > 11 ? "#ff6a00" : ["#ffb000", "#ff8a00", "#ffd84a", "#1a1a1a"][Math.floor(r() * (y < 10 ? 4 : 3))]);
+  },
+  totem_topo(p) { p.ruido(["#3b2a5c", "#45326b", "#33244f"], 77); for (let y = 6; y < 10; y++) for (let x = 6; x < 10; x++) p.px(x, y, "#ffd84a"); },
+  totem(p) {
+    p.ruido(["#3b2a5c", "#45326b", "#33244f", "#4c3878"], 78);
+    for (let i = 0; i < T; i++) { p.px(i, 0, "#ffd84a"); p.px(i, 15, "#ffd84a"); }
+    abelha(p, 3, 4);
+  },
+  pedra_marcada(p) {
+    p.ruido(["#8b8b8b", "#7f7f7f", "#959595"], 79);
+    for (let i = 0; i < T; i++) { p.px(i, 0, "#f6c22d"); p.px(i, 15, "#f6c22d"); p.px(0, i, "#f6c22d"); p.px(15, i, "#f6c22d"); }
+    abelha(p, 3, 4);
+  },
+  ferro(p) { p.ruido(["#d8d8d8", "#cfcfcf", "#e4e4e4", "#c4c4c4"], 80); for (let i = 1; i < 15; i++) { p.px(i, 1, "#f4f4f4"); p.px(1, i, "#f4f4f4"); p.px(i, 14, "#a8a8a8"); } },
   diamante(p) { p.ruido(["#5fe3e0", "#4fd6d3", "#7debe8", "#3cc2bf"], 74); for (let i = 1; i < 15; i++) { p.px(i, 1, "#d6ffff"); p.px(1, i, "#d6ffff"); } },
 });
 

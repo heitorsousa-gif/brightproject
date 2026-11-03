@@ -30,7 +30,11 @@ atualiza o site.
 2. Os alunos abrem o link, escrevem o primeiro nome, escolhem o uniforme e entram com o código. Ao
    apertar Esc, o professor vê sempre o código da sala em destaque para falar para a turma.
 3. Comandos do professor no chat (T): `/aviso texto`, `/combate`, `/criativo`, `/sobrevivencia`, `/travar`,
-   `/destravar`, `/expulsar nome` e `/encerrar` (apaga a sala no fim).
+   `/destravar`, `/expulsar nome`, `/foto` e `/encerrar` (apaga a sala no fim).
+4. **`/foto`**: leva todos os alunos para a frente da placa BOAS FÉRIAS, em fileiras, virados para
+   você e dançando por 40 segundos (cada um troca o emote no G, e ele fica repetindo). Eles não
+   conseguem sair do lugar. Você fica voando de frente para a turma, sem barra nem braço na tela,
+   para tirar o print. `/foto fim` encerra antes.
 
 O jogo começa no modo sobrevivência: segure o clique para minerar, os blocos vão para o inventário
 (E), que também tem as receitas (tronco vira tábuas, areia com carvão vira vidro...). Queda de lugar
@@ -47,7 +51,7 @@ nada tampar as letras; as árvores enfeitam a praça por fora.
 **O mundo é uma ilha flutuante.** Quem cai pela borda volta para a praça, sem perder vida.
 
 **Baús:** os 4 baús da praça têm todos os blocos de construção (clique direito, pega 16 de cada
-quantas vezes quiser). Há também 28 baús do tesouro escondidos pela ilha; cada aluno pega o tesouro
+quantas vezes quiser). Há também 40 baús do tesouro escondidos pela ilha; cada aluno pega o tesouro
 de cada um uma vez.
 
 **Balões d'água (todo mundo tem):** o 9 da barra é sempre o balão. Começa com 32; com ele na mão, o
@@ -61,10 +65,26 @@ tijolo de pedra, tábuas escuras, terracota, quartzo e blocos de ouro e diamante
 o tipo certo de bloco 2 a 6 vezes mais rápido. A porta tem dois blocos de altura e abre com o clique
 direito. Embaixo da ilha há uma camada de rocha-mãe que não quebra.
 
-**Balões no Esc:** quem só quer construir desliga os balões no menu Esc; aí não joga e ninguém molha
-nem empurra essa pessoa com balão. O modo batalha também liga e desliga por ali.
+**Balões e socos no Esc:** quem só quer construir desliga "Balões e socos" no menu Esc. Aí essa
+pessoa não joga balão nem bate em ninguém, e ninguém consegue molhar nem empurrar ela (os balões
+passam direto). Os outros veem um 🔨 no nome dela. O modo batalha também liga e desliga por ali.
 
-**Emotes (G):** 6-7 (mexe os braços para cima e para baixo), tchau, dança e palmas. Todo mundo vê.
+**Fornalha e minérios:** a fornalha sai de 8 pedregulhos na bancada. Clique direito nela: derrete
+minério de ferro e de ouro em barras (cada um gasta 1 carvão, que sai do minério de carvão), areia em
+vidro, pedregulho em pedra, terra em terracota e tronco em carvão. Ela fica acesa enquanto trabalha,
+e todo mundo vê. Os minérios vêm em veios: carvão e ferro nas cavernas, ouro e diamante mais fundo.
+Com as barras saem picareta, machado e pá de ferro e o bloco de ferro; com 3 diamantes, a picareta de
+diamante.
+
+**Modo Voo escondido (só um ganha):** no fim do caminho de pedra da praça há um **totem
+misterioso**. Clique direito nele: ele pede os emotes dançar, 67, dançar, tchau e palmas, nessa
+ordem, pertinho dele. Aí acorda e manda seguir a trilha de pedras marcadas com a abelha. No fim da
+trilha tem outro totem, que diz que o tesouro está 8 blocos embaixo dele. Lá fica uma sala
+secreta com o baú das asas: o primeiro da sala que abrir ganha o voo (F ou espaço duas vezes, igual
+no criativo) e aparece com asas nas costas. Quem chegar depois vê quem ganhou. O baú fica trancado
+para quem não fez a dança. O professor também pode voar no modo sobrevivência.
+
+**Emotes (G):** 6-7 (mexe os braços para cima e para baixo), tchau, dança, palmas e passinho do Jamal. Todo mundo vê.
 
 **Modo batalha (opcional):** o professor libera com `/combate`; cada aluno liga com **B** (fica com ⚔
 no nome). Só aí o soco tira vida, e só entre quem ligou. Os corações voltam aos poucos.
@@ -74,7 +94,7 @@ estrelas e nuvens (os vaga-lumes brilham mais à noite).
 
 ## Como funciona
 
-- O mundo (192 x 192 blocos, 64 de altura, só os pedaços perto de cada jogador são desenhados) é gerado a partir do código da sala, igual em todos os
+- O mundo (240 x 240 blocos, 64 de altura, só os pedaços perto de cada jogador são desenhados) é gerado a partir do código da sala, igual em todos os
   computadores: morros, florestas, lagos, praias, cavernas e minérios. No centro fica a praça
   **BOAS FÉRIAS** com colmeias, abelhas e vaga-lumes.
 - Os jogadores conversam por um servidor público e gratuito de mensagens (MQTT por WebSocket:

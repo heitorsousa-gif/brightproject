@@ -1,9 +1,9 @@
 // Mundo de blocos: geração (igual em todos os computadores, a partir do código da sala),
 // montagem das malhas por pedaço (chunk) e mira (raycast).
 import * as THREE from "../vendor/three.module.min.js";
-import { AGUA, AR, BAU, BLOCOS, FLORES, NAO_MIRA, ROCHA, TRANSPARENTE, atlas, uvDe } from "./blocos.js";
+import { AGUA, AR, BAU, BLOCOS, FLORES, NAO_MIRA, PEDRA_MARCADA, ROCHA, TOTEM, TRANSPARENTE, atlas, uvDe } from "./blocos.js";
 
-export const L = 192;       // largura e profundidade (blocos)
+export const L = 240;       // largura e profundidade (blocos; no máximo 255, as edições usam 1 byte por coordenada)
 export const H = 64;        // altura
 export const CH = 16;       // tamanho do pedaço
 const idx = (x, y, z) => x + z * L + y * L * L;
@@ -167,15 +167,26 @@ export class Mundo {
         if (Math.abs(c) < 0.075 && Math.hypot(x - meio, z - meio) > 12) { this.blocos[idx(x, y, z)] = AR; continue; }
         if (this.blocos[idx(x, y, z)] !== 3) continue;
         const r = ruidoInteiro(x * 7 + y, z * 13 - y, s + 21);
-        if (r < 0.012) this.blocos[idx(x, y, z)] = 26;
-        else if (r < 0.018 && y < 16) this.blocos[idx(x, y, z)] = 27;
-        else if (r < 0.0205 && y < 10) this.blocos[idx(x, y, z)] = 28;
-        else if (r < 0.0215 && y < 7) this.blocos[idx(x, y, z)] = 29;
+        let min = 0, tam = 0;
+        if (r < 0.006) { min = 26; tam = 6; }                       // carvão (veios grandes)
+        else if (r < 0.0105 && y < 20) { min = 27; tam = 5; }       // ferro
+        else if (r < 0.0128 && y < 13) { min = 28; tam = 4; }       // ouro
+        else if (r < 0.0138 && y < 9) { min = 29; tam = 3; }        // diamante, bem fundo
+        if (!min) continue;
+        this.blocos[idx(x, y, z)] = min;
+        let vx = x, vy = y, vz = z;                                  // veio: vai grudando blocos vizinhos
+        for (let k = 0; k < tam; k++) {
+          const q = ruidoInteiro(x * 3 + k, z * 5 - k * 7, s + 23 + y);
+          const d = Math.floor(q * 6);
+          vx += d === 0 ? 1 : d === 1 ? -1 : 0; vy += d === 2 ? 1 : d === 3 ? -1 : 0; vz += d === 4 ? 1 : d === 5 ? -1 : 0;
+          if (vx > 0 && vz > 0 && vx < L - 1 && vz < L - 1 && vy > 1 && this.blocos[idx(vx, vy, vz)] === 3) this.blocos[idx(vx, vy, vz)] = min;
+        }
       }
     }
     // árvores (mais nas florestas) e flores
     const r = aleatorio(s + 7);
-    for (let i = 0; i < 1100; i++) {
+    const k2 = (L / 192) ** 2;            // mapa maior: mais árvores, flores e baús na mesma proporção
+    for (let i = 0; i < 1100 * k2; i++) {
       const x = 3 + Math.floor(r() * (L - 6)), z = 3 + Math.floor(r() * (L - 6));
       if (Math.hypot(x - meio, z - meio) < 15) continue;
       const floresta = ruido(x, z, 20, 5) > 0.15;
@@ -185,14 +196,14 @@ export class Mundo {
       this.arvore(x, y, z, 4 + Math.floor(r() * 3));
     }
     // abóboras e melancias em moitinhas pela grama
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 70 * k2; i++) {
       const x = 4 + Math.floor(r() * (L - 8)), z = 4 + Math.floor(r() * (L - 8)), tipo = r() < 0.5 ? 42 : 43;
       for (let k = 0; k < 3; k++) {
         const xx = x + Math.floor(r() * 3) - 1, zz = z + Math.floor(r() * 3) - 1, y = this.topo(xx, zz);
         if (this.get(xx, y, zz) === 1 && this.get(xx, y + 1, zz) === AR) this.blocos[idx(xx, y + 1, zz)] = tipo;
       }
     }
-    for (let i = 0; i < 900; i++) {
+    for (let i = 0; i < 900 * k2; i++) {
       const x = 1 + Math.floor(r() * (L - 2)), z = 1 + Math.floor(r() * (L - 2));
       const y = this.topo(x, z);
       if (this.get(x, y, z) === 1 && this.get(x, y + 1, z) === AR) this.blocos[idx(x, y + 1, z)] = r() < 0.5 ? 30 : 31;
@@ -200,7 +211,7 @@ export class Mundo {
     this.boasFerias(meio, 18, meio);
     // baús de tesouro escondidos pela ilha (em cima do chão, longe da praça)
     const rb = aleatorio(s + 31);
-    for (let i = 0, feitos = 0; i < 400 && feitos < 28; i++) {
+    for (let i = 0, feitos = 0; i < 600 && feitos < 40; i++) {
       const x = 8 + Math.floor(rb() * (L - 16)), z = 8 + Math.floor(rb() * (L - 16));
       if (Math.hypot(x - meio, z - meio) < 20) continue;
       const y = this.topo(x, z);
@@ -210,6 +221,59 @@ export class Mundo {
       this.baus.push({ x, y: y + 1, z, tipo: "tesouro" });
       feitos++;
     }
+    this.trilhaVoo(meio, alturas, s);
+  }
+
+  /** Chão de verdade numa coluna (ignora árvores, flores e abóboras). */
+  chaoDe(x, z) {
+    for (let y = H - 1; y > 0; y--) {
+      const b = this.blocos[idx(x, y, z)];
+      if (b === AR || b === AGUA || b === 5 || b === 6 || b === 42 || b === 43 || FLORES.has(b)) continue;
+      return y;
+    }
+    return 0;
+  }
+
+  /** Segredo do Modo Voo: totem na praça, trilha de pedras marcadas e uma sala enterrada com o baú. */
+  trilhaVoo(meio, alturas, s) {
+    const r = aleatorio(s + 77), MAR = 14;
+    const tx = meio, tz = meio + 11, tch = this.chaoDe(tx, tz);
+    this.blocos[idx(tx, tch + 1, tz)] = TOTEM; this.blocos[idx(tx, tch + 2, tz)] = TOTEM;
+    // a trilha sai do totem para longe da praça, fazendo curvas
+    let ang = Math.PI / 2 + (r() - 0.5) * 1.6, x = tx + 0.5, z = tz + 3.5, andou = 0;
+    const fora = (xx, zz) => xx < 2 || zz < 2 || xx >= L - 2 || zz >= L - 2 || alturas[xx + zz * L] < 0;
+    for (let tent = 0; andou < 82 && tent < 2000; tent++) {
+      ang += (r() - 0.5) * 0.35;
+      const nx = x + Math.cos(ang), nz = z + Math.sin(ang);
+      const ax = Math.floor(nx + Math.cos(ang) * 16), az = Math.floor(nz + Math.sin(ang) * 16);
+      if (fora(ax, az)) { ang += 0.5; continue; }                // borda da ilha perto: vira
+      x = nx; z = nz; andou++;
+      if (andou % 3) continue;
+      const bx = Math.floor(x), bz = Math.floor(z), g = this.chaoDe(bx, bz);
+      if (this.blocos[idx(bx, g + 1, bz)] === AGUA || g < MAR) this.blocos[idx(bx, MAR, bz)] = PEDRA_MARCADA;   // pedrinha no lago
+      else {
+        this.blocos[idx(bx, g, bz)] = PEDRA_MARCADA;
+        for (let y = g + 1; y < g + 3; y++) { const b = this.blocos[idx(bx, y, bz)]; if (b === 6 || FLORES.has(b) || b === 42 || b === 43) this.blocos[idx(bx, y, bz)] = AR; }
+      }
+    }
+    // fim da trilha: placa 3x3 marcada com outro totem
+    const ex = Math.max(5, Math.min(L - 6, Math.floor(x))), ez = Math.max(5, Math.min(L - 6, Math.floor(z))), eg = Math.max(14, this.chaoDe(ex, ez));
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+      for (let y = eg + 1; y < Math.min(H, eg + 8); y++) this.blocos[idx(ex + dx, y, ez + dz)] = AR;
+      for (let y = eg - 1; y > 0 && this.blocos[idx(ex + dx, y, ez + dz)] === AR; y--) this.blocos[idx(ex + dx, y, ez + dz)] = 2;
+      this.blocos[idx(ex + dx, eg, ez + dz)] = Math.abs(dx) <= 1 && Math.abs(dz) <= 1 ? PEDRA_MARCADA : 1;
+    }
+    this.blocos[idx(ex, eg + 1, ez)] = TOTEM; this.blocos[idx(ex, eg + 2, ez)] = TOTEM;
+    // sala secreta 8 blocos embaixo
+    const sy = eg - 9;
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) for (let dy = -1; dy <= 3; dy++) {
+      const parede = Math.abs(dx) === 3 || Math.abs(dz) === 3 || dy === -1 || dy === 3;
+      this.blocos[idx(ex + dx, sy + dy, ez + dz)] = parede ? (dy === -1 ? 45 : 37) : AR;
+    }
+    for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { this.blocos[idx(ex + dx, sy, ez + dz)] = 46; this.blocos[idx(ex + dx, sy + 1, ez + dz)] = 24; }
+    this.blocos[idx(ex, sy, ez)] = BAU;
+    this.baus.push({ x: ex, y: sy, z: ez, tipo: "voo" });
+    this.voo = { totem: [tx, tch + 1, tz], fim: [ex, eg + 1, ez], bau: [ex, sy, ez] };
   }
 
   arvore(x, y, z, alt) {

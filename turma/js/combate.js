@@ -71,6 +71,7 @@ export class Combate {
   jogadorMirado(origem, dir, alcance) {
     let melhor = null, dist = alcance;
     for (const [id, o] of this.ctx.outros) {
+      if (o.paz) continue;                                   // quem desligou as brincadeiras não é alvo
       const p = o.boneco.grupo.position;
       const t = raioCaixa(origem, dir, p.x - 0.35, p.y, p.z - 0.35, p.x + 0.35, p.y + 1.85, p.z + 0.35);
       if (t !== null && t < dist) { dist = t; melhor = id; }
@@ -80,7 +81,7 @@ export class Combate {
 
   /** Soco num jogador mirado: empurra de leve; no modo batalha também tira vida. */
   soca(origem, dir) {
-    if (performance.now() - this.ultimoGolpe < 400) return false;
+    if (this.baloesLigados === false || performance.now() - this.ultimoGolpe < 400) return false;
     const alvo = this.jogadorMirado(origem, dir, 3.6);
     if (!alvo) return false;
     this.ultimoGolpe = performance.now();
@@ -140,7 +141,7 @@ export class Combate {
     } else if (m.tipo === "golpe") {
       if (m.para !== this.ctx.rede.id) { this.ctx.outros.get(m.para)?.boneco.machuca(); return; }
       const quem = this.ctx.outros.get(m.i)?.nome || "alguém";
-      if (m.arma === "balao" && this.baloesLigados === false) return;   // desligou os balões: não é molhado
+      if (this.baloesLigados === false) return;   // desligou as brincadeiras: ninguém molha nem empurra
       const kb = Array.isArray(m.kb) ? m.kb.map(n => Math.max(-9, Math.min(9, Number(n) || 0))) : [0, 4, 0];
       this.ctx.empurra(kb);                                  // balão e soco sempre empurram
       if (m.arma === "balao") { this.ctx.molhado(); return; }  // balão não tira vida
@@ -162,6 +163,7 @@ export class Combate {
         p.addScaledVector(passo, 1 / 3);
         if (this.ctx.solido(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) bateu = true;
         if (b.meu) for (const [id, o] of this.ctx.outros) {
+          if (o.paz) continue;                                // passa direto por quem só está construindo
           const q = o.boneco.grupo.position;
           if (Math.abs(p.x - q.x) < 0.5 && Math.abs(p.z - q.z) < 0.5 && p.y > q.y && p.y < q.y + 1.9) {
             this.acerta(id, 0, b.v.clone().normalize(), "balao", 7); bateu = true; break;

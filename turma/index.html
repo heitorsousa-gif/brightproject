@@ -56,6 +56,7 @@ details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] su
 
 /* ---------- jogo ---------- */
 #hud{position:fixed;inset:0;z-index:5;pointer-events:none}
+#hud.modofoto>*:not(#digita):not(#chat.aberto):not(#aviso){display:none}
 #mira{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%)}
 #mira:before,#mira:after{content:"";position:absolute;background:#fff;mix-blend-mode:difference}
 #mira:before{left:10px;top:0;width:2px;height:22px} #mira:after{top:10px;left:0;height:2px;width:22px}
@@ -191,6 +192,7 @@ details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] su
     <button class="mc" data-emote="tchau">2 · Tchau<small>acena com a mão</small></button>
     <button class="mc" data-emote="danca">3 · Dança<small>dancinha de férias</small></button>
     <button class="mc" data-emote="palmas">4 · Palmas<small>bate palmas</small></button>
+    <button class="mc" data-emote="jamal">5 · Passinho do Jamal<small>abre e fecha os pés no ritmo</small></button>
   </div>
 </div></div>
 <div id="inventario" class="painel esconde"><div><h2>Todos os blocos</h2><p style="color:#bbb;margin-top:0">Clique num bloco para colocá-lo no espaço selecionado da barra.</p><div class="grade"></div></div></div>
@@ -201,7 +203,7 @@ details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] su
     <tr><td>W duas vezes</td><td>correr (segure o W depois do segundo toque)</td></tr>
     <tr><td>Espaço</td><td>pular · na água, segure para nadar para cima e sair pela beirada</td></tr>
     <tr><td>Shift</td><td>agachar (você não cai da beirada) · voando: descer</td></tr>
-    <tr><td>Espaço duas vezes ou F</td><td>voar (só no modo criativo)</td></tr>
+    <tr><td>Espaço duas vezes ou F</td><td>voar (no modo criativo, ou para quem achou o Modo Voo)</td></tr>
     <tr><td>Clique esquerdo</td><td>soquinho · segure num bloco para minerar · num colega, empurra</td></tr>
     <tr><td>Clique direito</td><td>coloca bloco · abre baú · com o balão na mão, joga</td></tr>
     <tr><td>1 a 9 / rodinha</td><td>escolher da barra (o 9 é sempre o balão d'água)</td></tr>
@@ -209,15 +211,18 @@ details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] su
     <tr><td>Bancada</td><td>faça com 4 tábuas; perto dela liberam ferramentas, porta e blocos novos. Clique direito nela abre as receitas</td></tr>
     <tr><td>Ferramentas</td><td>picareta (pedra e minérios), machado (madeira) e pá (terra e areia) quebram bem mais rápido</td></tr>
     <tr><td>Porta</td><td>ocupa dois blocos; clique direito abre e fecha</td></tr>
-    <tr><td>G</td><td>emotes (6-7, tchau, dança, palmas)</td></tr>
+    <tr><td>Fornalha</td><td>8 pedregulhos na bancada. Clique direito nela: derrete minério de ferro e de ouro em barras (gasta carvão), areia em vidro, tronco em carvão. Ela acende enquanto trabalha</td></tr>
+    <tr><td>Minérios</td><td>carvão e ferro nas cavernas; ouro e diamante bem lá embaixo. Picareta de ferro e de diamante saem das barras e dos diamantes</td></tr>
+    <tr><td>G</td><td>emotes (6-7, tchau, dança, palmas, passinho do Jamal)</td></tr>
     <tr><td>V</td><td>ver o seu boneco de fora</td></tr>
     <tr><td>T ou Enter</td><td>chat · Tab mostra quem está na sala</td></tr>
-    <tr><td>Esc</td><td>menu: balões ligados ou desligados, modo batalha, FPS, gráficos, sensibilidade, som, sair</td></tr>
+    <tr><td>Esc</td><td>menu: balões e socos ligados ou desligados, modo batalha, FPS, gráficos, sensibilidade, som, sair</td></tr>
     <tr><td>R</td><td>voltar para a praça</td></tr>
   </table>
   <h2 style="margin-top:16px">Brincadeiras</h2>
   <table>
-    <tr><td>Balão d'água</td><td>Todo mundo começa com 32 e dá para jogar um a cada 0,7 segundo. Acertar um colega empurra ele uns 2 ou 3 blocos e molha a tela dele. <b>Não tira vida.</b> Acabou? É só encostar na água que enchem na hora. Quer só construir? No Esc, desligue os balões: aí ninguém te molha.</td></tr>
+    <tr><td>Balão d'água</td><td>Todo mundo começa com 32 e dá para jogar um a cada 0,7 segundo. Acertar um colega empurra ele uns 2 ou 3 blocos e molha a tela dele. <b>Não tira vida.</b> Acabou? É só encostar na água que enchem na hora. Quer só construir? No Esc, desligue "Balões e socos": aí você não joga nem bate, e ninguém te molha nem te empurra.</td></tr>
+    <tr><td>Modo Voo</td><td>Tem um par de asas escondido na ilha, e só o primeiro que achar ganha. Comece pelo <b>totem misterioso</b> no fim do caminho de pedra da praça: clique direito nele.</td></tr>
     <tr><td>Baús da praça</td><td>Têm todos os blocos de construção: clique direito e pegue 16 de cada, quantas vezes quiser.</td></tr>
     <tr><td>Baús do tesouro</td><td>Estão escondidos pela ilha (alguns em cavernas). Cada aluno pode pegar o tesouro de cada baú uma vez.</td></tr>
     <tr><td>Placa BOAS FÉRIAS</td><td>Não quebra: é o símbolo da turma.</td></tr>
@@ -231,6 +236,7 @@ details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] su
     <tr><td>/criativo · /sobrevivencia</td><td>troca o modo de jogo da sala toda</td></tr>
     <tr><td>/travar · /destravar</td><td>trava ou libera a construção</td></tr>
     <tr><td>/expulsar nome</td><td>tira alguém da sala</td></tr>
+    <tr><td>/foto · /foto fim</td><td>leva todo mundo para a frente da placa BOAS FÉRIAS, dançando, por 40 segundos. Você fica voando na frente, sem a barra na tela, para tirar o print</td></tr>
     <tr><td>/encerrar</td><td>fecha a sala no fim da aula</td></tr>
   </table>
   <p style="color:#bbb">Aperte H ou Esc para fechar.</p>

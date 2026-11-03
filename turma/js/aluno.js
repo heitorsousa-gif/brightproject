@@ -243,6 +243,9 @@ function etiqueta(texto) {
   return sp;
 }
 
+const GEO_ASA = new THREE.PlaneGeometry(7 * PX, 15 * PX).translate(0, -7.5 * PX, 0);
+const MAT_ASA = new THREE.MeshLambertMaterial({ color: 0x9b8fd6, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+
 export class Boneco {
   constructor(aparencia, nome = "") {
     this.grupo = new THREE.Group();
@@ -291,6 +294,16 @@ export class Boneco {
       s.position.y = 10.5 * PX;
       c.add(s);
     }
+    // asas do Modo Voo (aparecem só voando)
+    this.asas = new THREE.Group();
+    for (const lado of [1, -1]) {
+      const asa = new THREE.Mesh(GEO_ASA, MAT_ASA);
+      asa.position.set(lado * 2 * PX, 5 * PX, 2.4 * PX);
+      asa.rotation.set(0.12, lado * 0.35, lado * 0.22);
+      this.asas.add(asa);
+    }
+    this.asas.visible = false;
+    this.tronco.add(this.asas);
     this.corpo = c;
     this.grupo.add(c);
   }
@@ -319,6 +332,8 @@ export class Boneco {
     this.cabeca.rotation.x = pitch * 0.8;
     this.tronco.rotation.x = agachado ? -0.45 : 0;     // o boneco olha para -z: ângulo negativo inclina para a frente
     this.corpo.position.y = agachado ? -0.12 : 0;
+    this.asas.visible = voando;
+    if (voando) this.asas.children.forEach((a, i) => (a.rotation.z = (i ? -1 : 1) * (0.22 + Math.sin(this.fase * 0.5 + performance.now() / 260) * 0.08)));
     // emotes (3 s)
     if (this.emote) {
       this.tEmote += dt;
@@ -334,12 +349,18 @@ export class Boneco {
         const s = Math.sin(t * 7);
         this.bracoD.rotation.set(2.5, 0, s * 0.5); this.bracoE.rotation.set(2.5, 0, s * 0.5);
         this.corpo.rotation.z = s * 0.12; this.pernaD.rotation.x = s * 0.4; this.pernaE.rotation.x = -s * 0.4;
+      } else if (this.emote === "jamal") {         // passinho: pés abrindo e fechando, braços cruzando na frente
+        const s = Math.sin(t * 8), c = Math.sin(t * 16);
+        this.pernaD.rotation.set(0, 0, 0.35 * Math.max(0, s)); this.pernaE.rotation.set(0, 0, -0.35 * Math.max(0, -s));
+        this.bracoD.rotation.set(1.1 + c * 0.25, 0, -0.55 * s); this.bracoE.rotation.set(1.1 - c * 0.25, 0, -0.55 * s);
+        this.corpo.rotation.z = s * 0.1; this.corpo.position.y = -Math.abs(c) * 0.06;
       } else if (this.emote === "palmas") {
         const s = (Math.sin(t * 14) + 1) / 2;
         this.bracoD.rotation.set(1.4, 0, -0.42 * s - 0.08); this.bracoE.rotation.set(1.4, 0, 0.42 * s + 0.08);   // mãos se encontram no meio
       }
     }
-    if (!this.emote || this.emote !== "danca") this.corpo.rotation.z = 0;
+    if (this.emote !== "danca" && this.emote !== "jamal") this.corpo.rotation.z = 0;
+    if (this.emote !== "jamal") { this.pernaD.rotation.z = 0; this.pernaE.rotation.z = 0; }
     // golpe: o braço direito bate para a frente
     if (this.golpe > 0) {
       this.golpe = Math.max(0, this.golpe - dt * 4);
@@ -351,7 +372,7 @@ export class Boneco {
   }
 
   libera() {
-    this.grupo.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    this.grupo.traverse(o => { if (o.geometry && o.geometry !== GEO_ASA) o.geometry.dispose(); });
     if (this.material) this.material.map.dispose();
     if (this.placa) this.placa.material.map.dispose();
   }

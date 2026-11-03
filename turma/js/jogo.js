@@ -1,6 +1,6 @@
 // BRIGHT (jogo da turma): tela de entrada, controles, física, construção e jogadores da sala.
 import * as THREE from "../vendor/three.module.min.js";
-import { AGUA, AR, BANCADA, BAU, BLOCOS, FLORES, PALETA_INICIAL, PASSAVEL, PORTA, PORTA_ABERTA, QUEBRAVEL, icone } from "./blocos.js";
+import { AGUA, AR, BANCADA, BAU, BLOCOS, FLORES, FORNALHA, FORNALHA_ACESA, PALETA_INICIAL, PASSAVEL, PORTA, PORTA_ABERTA, QUEBRAVEL, TOTEM, icone } from "./blocos.js";
 import { Abelhas, Ceu, Vagalumes, claridade, corDoCeu, horaDoDia } from "./efeitos.js";
 import { som } from "./som.js";
 import { Mundo, L, H, geometriaBloco } from "./mundo.js";
@@ -196,10 +196,11 @@ let cenaMao, cameraMao, mao, braco, blocoMao, blocoMaoId = -1, balanco = 0, pass
 // tempo (s) para quebrar cada bloco com a mão; o que cai quando quebra
 const DUREZA = { 1: 0.6, 2: 0.5, 3: 2.2, 4: 0.5, 5: 1.4, 6: 0.25, 7: 1.2, 8: 2.0, 9: 0.3, 13: 2.0, 14: 0.6, 18: 2.4,
   19: 1.0, 23: 1.2, 24: 0.4, 26: 2.6, 27: 2.8, 28: 3.0, 29: 3.4, 30: 0.05, 31: 0.05,
-  33: 1.4, 34: 1.2, 35: 1.2, 36: 2.2, 37: 2.2, 38: 1.2, 41: 1.8, 42: 0.8, 43: 0.8, 44: 0.5, 45: 2.0, 46: 3.0, 47: 3.5 };
-const SOLTA = { 1: 2, 3: 13, 9: 0, 6: 0, 35: 34 };   // grama vira terra, pedra vira pedregulho, vidro e folhas somem
+  33: 1.4, 34: 1.2, 35: 1.2, 36: 2.2, 37: 2.2, 38: 1.2, 41: 1.8, 42: 0.8, 43: 0.8, 44: 0.5, 45: 2.0, 46: 3.0, 47: 3.5,
+  48: 2.5, 49: 2.5, 52: 3.0 };
+const SOLTA = { 1: 2, 3: 13, 9: 0, 6: 0, 35: 34, 26: 108, 49: 48 };   // minério de carvão solta carvão   // grama vira terra, pedra vira pedregulho, vidro e folhas somem
 // ferramentas (itens, não blocos): cada uma acelera um tipo de bloco
-const PEDRAS = new Set([3, 8, 13, 18, 26, 27, 28, 29, 36, 37, 41, 45, 46, 47]);
+const PEDRAS = new Set([3, 8, 13, 18, 26, 27, 28, 29, 36, 37, 41, 45, 46, 47, 48, 49, 52]);
 const MADEIRAS = new Set([5, 7, 23, 33, 34, 35, 38, 42, 43]);
 const TERRAS = new Set([1, 2, 4, 44]);
 const FERRAMENTAS = {
@@ -208,14 +209,27 @@ const FERRAMENTAS = {
   103: { nome: "Picareta de ferro", tipo: PEDRAS, forca: 6, cabo: "#8a6238", ponta: "#e6e6e6", forma: "picareta" },
   104: { nome: "Machado de pedra", tipo: MADEIRAS, forca: 4, cabo: "#8a6238", ponta: "#8b8b8b", forma: "machado" },
   105: { nome: "Pá de pedra", tipo: TERRAS, forca: 4, cabo: "#8a6238", ponta: "#8b8b8b", forma: "pa" },
+  109: { nome: "Machado de ferro", tipo: MADEIRAS, forca: 6, cabo: "#8a6238", ponta: "#e6e6e6", forma: "machado" },
+  110: { nome: "Pá de ferro", tipo: TERRAS, forca: 6, cabo: "#8a6238", ponta: "#e6e6e6", forma: "pa" },
+  111: { nome: "Picareta de diamante", tipo: PEDRAS, forca: 9, cabo: "#8a6238", ponta: "#5fe3e0", forma: "picareta" },
 };
+// materiais (itens que não são blocos): saem da fornalha ou do minério
+const MATERIAIS = {
+  106: { nome: "Barra de ferro", ponta: "#e6e6e6", sombra: "#9a9a9a", forma: "barra" },
+  107: { nome: "Barra de ouro", ponta: "#fbd94a", sombra: "#c79a1f", forma: "barra" },
+  108: { nome: "Carvão", ponta: "#2b2b2b", sombra: "#111111", forma: "carvao" },
+};
+const OBJETOS = { ...FERRAMENTAS, ...MATERIAIS };
+const ehBloco = id => id > 0 && id < 100 && !!BLOCOS[id];
 const iconesFerramenta = {};
 function iconeFerramenta(id, tam = 40) {
   if (!iconesFerramenta[id]) {
-    const f = FERRAMENTAS[id], cv = document.createElement("canvas");
+    const f = OBJETOS[id], cv = document.createElement("canvas");
     cv.width = cv.height = 16;
     const g = cv.getContext("2d"), px = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
-    for (let i = 0; i < 11; i++) { px(3 + i, 12 - i, f.cabo); px(3 + i, 13 - i, "#5a3f22"); }    // cabo na diagonal
+    if (f.forma === "barra") for (let y = 6; y < 11; y++) for (let x = 2 + (10 - y); x < 14 - (y - 6) * 0.3; x++) px(x, y, y === 6 ? "#ffffff" : y > 8 ? f.sombra : f.ponta);
+    if (f.forma === "carvao") for (let y = 4; y < 13; y++) for (let x = 4; x < 12; x++) if ((x - 8) ** 2 + (y - 8.5) ** 2 < 17) px(x, y, (x + y) % 3 ? f.ponta : f.sombra);
+    if (f.cabo) for (let i = 0; i < 11; i++) { px(3 + i, 12 - i, f.cabo); px(3 + i, 13 - i, "#5a3f22"); }    // cabo na diagonal
     if (f.forma === "picareta") for (let i = 0; i < 9; i++) { px(6 + i, 2 + Math.abs(i - 4) * 0.5 | 0, f.ponta); px(6 + i, 3 + Math.abs(i - 4) * 0.5 | 0, f.ponta); }
     if (f.forma === "machado") for (let y = 1; y < 7; y++) for (let x = 10; x < 15; x++) if (x - 10 + y > 2) px(x, y, f.ponta);
     if (f.forma === "pa") for (let y = 1; y < 6; y++) for (let x = 10; x < 15; x++) px(x, y, f.ponta);
@@ -229,33 +243,38 @@ function iconeFerramenta(id, tam = 40) {
 }
 const RECEITAS = [
   { faz: [7, 4], pede: [[5, 1]], nome: "4 Tábuas" },
-  { faz: [23, 1], pede: [[7, 3], [26, 1]], nome: "Estante" },
-  { faz: [9, 2], pede: [[4, 2], [26, 1]], nome: "2 Vidros (areia + carvão)" },
+  { faz: [23, 1], pede: [[7, 3], [108, 1]], nome: "Estante" },
+  { faz: [9, 2], pede: [[4, 2], [108, 1]], nome: "2 Vidros (areia + carvão)" },
   { faz: [8, 4], pede: [[13, 4]], nome: "4 Tijolos" },
   { faz: [18, 4], pede: [[13, 2], [4, 2]], nome: "4 Concretos" },
-  { faz: [24, 2], pede: [[7, 1], [26, 1]], nome: "2 Luminárias" },
+  { faz: [24, 2], pede: [[7, 1], [108, 1]], nome: "2 Luminárias" },
   { faz: [10, 2], pede: [[30, 2]], nome: "2 Lãs amarelas (flores amarelas)" },
   { faz: [16, 2], pede: [[31, 2]], nome: "2 Lãs vermelhas (flores vermelhas)" },
   { faz: [12, 1], pede: [[10, 1], [16, 1]], nome: "Lã branca" },
-  { faz: [11, 2], pede: [[12, 1], [26, 1]], nome: "2 Lãs pretas" },
-  { faz: [19, 1], pede: [[14, 1], [28, 1]], nome: "Bloco Bright (colmeia + ouro)" },
+  { faz: [11, 2], pede: [[12, 1], [108, 1]], nome: "2 Lãs pretas" },
+  { faz: [19, 1], pede: [[14, 1], [107, 1]], nome: "Bloco Bright (colmeia + barra de ouro)" },
   { faz: [14, 2], pede: [[30, 1], [31, 1], [7, 1]], nome: "2 Colmeias" },
   { faz: [BANCADA, 1], pede: [[7, 4]], nome: "Bancada de trabalho" },
   // estas precisam de uma bancada perto (até 4 blocos)
   { faz: [101, 1], pede: [[7, 5]], nome: "Picareta de madeira", bancada: true },
   { faz: [102, 1], pede: [[13, 3], [7, 2]], nome: "Picareta de pedra", bancada: true },
-  { faz: [103, 1], pede: [[27, 3], [7, 2]], nome: "Picareta de ferro", bancada: true },
+  { faz: [FORNALHA, 1], pede: [[13, 8]], nome: "Fornalha", bancada: true },
+  { faz: [103, 1], pede: [[106, 3], [7, 2]], nome: "Picareta de ferro", bancada: true },
+  { faz: [109, 1], pede: [[106, 3], [7, 2]], nome: "Machado de ferro", bancada: true },
+  { faz: [110, 1], pede: [[106, 1], [7, 2]], nome: "Pá de ferro", bancada: true },
+  { faz: [111, 1], pede: [[29, 3], [7, 2]], nome: "Picareta de diamante", bancada: true },
   { faz: [104, 1], pede: [[13, 3], [7, 2]], nome: "Machado de pedra", bancada: true },
   { faz: [105, 1], pede: [[13, 1], [7, 2]], nome: "Pá de pedra", bancada: true },
   { faz: [PORTA, 1], pede: [[7, 6]], nome: "Porta", bancada: true },
   { faz: [36, 4], pede: [[13, 4]], nome: "4 Pedras lisas", bancada: true },
   { faz: [37, 4], pede: [[36, 4]], nome: "4 Tijolos de pedra", bancada: true },
-  { faz: [38, 4], pede: [[7, 4], [26, 1]], nome: "4 Tábuas escuras", bancada: true },
-  { faz: [41, 4], pede: [[2, 4], [26, 1]], nome: "4 Terracotas", bancada: true },
+  { faz: [38, 4], pede: [[7, 4], [108, 1]], nome: "4 Tábuas escuras", bancada: true },
+  { faz: [41, 4], pede: [[2, 4], [108, 1]], nome: "4 Terracotas", bancada: true },
   { faz: [45, 4], pede: [[36, 4], [9, 1]], nome: "4 Quartzos", bancada: true },
   { faz: [39, 2], pede: [[12, 1], [31, 1]], nome: "2 Lãs rosas" },
   { faz: [40, 2], pede: [[15, 1], [17, 1]], nome: "2 Lãs ciano" },
-  { faz: [46, 1], pede: [[28, 4]], nome: "Bloco de ouro", bancada: true },
+  { faz: [46, 1], pede: [[107, 4]], nome: "Bloco de ouro", bancada: true },
+  { faz: [52, 1], pede: [[106, 4]], nome: "Bloco de ferro", bancada: true },
   { faz: [47, 1], pede: [[29, 4]], nome: "Bloco de diamante", bancada: true },
 ];
 function bancadaPerto() {
@@ -266,8 +285,14 @@ function bancadaPerto() {
 }
 const criativo = () => modo === "criativo";
 const quantos = id => (id === BALAO ? (combate && baloesLigados ? combate.baloes : 0) : criativo() ? Infinity : inventario.get(id) || 0);
-const nomeItem = id => (id === BALAO ? "Balão d'água" : FERRAMENTAS[id] ? FERRAMENTAS[id].nome : BLOCOS[id]?.[0] || "");
-const iconeItem = (id, t) => (id === BALAO ? iconeBalao(t) : FERRAMENTAS[id] ? iconeFerramenta(id, t) : icone(id, t));
+const nomeItem = id => (id === BALAO ? "Balão d'água" : OBJETOS[id] ? OBJETOS[id].nome : BLOCOS[id]?.[0] || "");
+const iconeItem = (id, t) => (id === BALAO ? iconeBalao(t) : OBJETOS[id] ? iconeFerramenta(id, t) : icone(id, t));
+// fornalha: derrete minério (e mais umas coisas) gastando carvão
+const DERRETE = [
+  { de: 27, faz: 106, nome: "Barra de ferro" }, { de: 28, faz: 107, nome: "Barra de ouro" },
+  { de: 4, faz: 9, nome: "Vidro" }, { de: 13, faz: 3, nome: "Pedra" }, { de: 2, faz: 41, nome: "Terracota" },
+  { de: 5, faz: 108, nome: "Carvão (sem gastar carvão)", semCarvao: true },
+];
 function ganha(id, n = 1) {
   if (!id || criativo()) return;
   inventario.set(id, (inventario.get(id) || 0) + n);
@@ -287,9 +312,17 @@ function gasta(id) {
 }
 
 let souProfessor = false;
+// Modo Voo escondido: 0 nada, 1 fez a dança no totem da praça, 2 leu a dica do totem do fim da trilha
+let temVoo = false, etapaVoo = 0, seqEmote = [];
+const SEQ_VOO = ["danca", "67", "danca", "tchau", "palmas"];
+const NOME_EMOTE = { danca: "dançar", 67: "67", tchau: "tchau", palmas: "palmas", jamal: "passinho do Jamal" };
+const podeVoar = () => criativo() || temVoo || souProfessor;
+// /foto: todo mundo parado na frente da placa, fazendo emote, até fotoAte
+let fotoAte = 0, fotoEmote = "danca", ultEmoteFoto = 0, fotoHud = false;
 async function inicia({ nome, sala, url, criar, lista = [] }) {
   const id = novoId();
   souProfessor = criar || ehProfessor();
+  temVoo = !!guarda.get("voo_" + sala); etapaVoo = guarda.get("etapaVoo_" + sala) || 0;
   mundo = new Mundo(sala);
   rede = new Rede({
     url, sala, id, nome, aparencia, criar, lista, professor: souProfessor,
@@ -303,7 +336,9 @@ async function inicia({ nome, sala, url, criar, lista = [] }) {
       trava: sim => { travado = sim; $("travado").classList.toggle("esconde", !sim); },
       modo: m => trocaModo(m),
       combate: sim => { combate?.libera(sim); ajustaBalao(); },
+      voo: vo => achouVoo(vo),
       evento: m => {
+        if (m.tipo === "foto") { if (m.i === rede.hostId) recebeFoto(m); return; }
         if (m.tipo === "bate") outros.get(m.i)?.boneco.bate();
         else if (m.tipo === "emote" && typeof m.e === "string") outros.get(m.i)?.boneco.fazEmote(m.e);
         else combate?.recebe(m);
@@ -463,7 +498,7 @@ function trocaModo(m) {
   if (!eu) return;                            // ainda entrando: a barra é montada depois
   if (criativo()) { paleta = (guarda.get("paleta") || PALETA_INICIAL.slice()).slice(0, 8).concat(BALAO); vida = 20; }
   else {
-    eu.voando = false;
+    if (!podeVoar()) eu.voando = false;
     paleta = paleta.map(id => (id === BALAO || inventario.get(id) ? id : 0));
   }
   mensagem("", criativo() ? "Modo criativo: blocos infinitos, F voa." : "Modo sobrevivência: minere, junte blocos e construa!", true);
@@ -505,8 +540,8 @@ function montaInventario() {
     titulo.textContent = "Todos os blocos";
     dica.textContent = "Clique num bloco para colocá-lo no espaço selecionado da barra.";
     const ids = [];
-    BLOCOS.forEach((def, id) => { if (def && id !== 20 && id !== BAU && id !== PORTA_ABERTA && id !== AGUA) ids.push(id); });
-    for (const id of [...ids, ...Object.keys(FERRAMENTAS).map(Number)]) {
+    BLOCOS.forEach((def, id) => { if (def && id !== 20 && id !== BAU && id !== PORTA_ABERTA && id !== AGUA && id !== FORNALHA_ACESA && id !== TOTEM && id !== 51) ids.push(id); });
+    for (const id of [...ids, ...Object.keys(OBJETOS).map(Number)]) {
       const b = document.createElement("button");
       b.appendChild(iconeItem(id, 40)); b.appendChild(document.createTextNode(nomeItem(id)));
       b.onclick = () => poeNaBarra(id);
@@ -630,15 +665,15 @@ function montaPausa() {
   cod.classList.toggle("esconde", !(souProfessor || rede.ehHost));
   cod.innerHTML = `<small>Código da sala</small><b>${rede.sala}</b><small>${rede.lista.length ? rede.lista.length + " nomes na lista da turma" : "sem lista: qualquer nome entra"}</small>`;
   botao("Voltar ao jogo", voltaAoJogo, "amarelo");
-  botao(`Balões d'água: ${baloesLigados ? "ligados" : "desligados (só construir)"}`, () => {
+  botao(`Balões e socos: ${baloesLigados ? "ligados" : "desligados (só construir)"}`, () => {
     baloesLigados = !baloesLigados; guarda.set("baloes", baloesLigados); combate.baloesLigados = baloesLigados;
-    mensagem("", baloesLigados ? "Balões ligados: você joga e pode ser molhado." : "Balões desligados: ninguém te molha nem te empurra com balão.", true);
-    montaBarra(); montaPausa();
+    if (!baloesLigados && combate.ativo) combate.alterna();
+    mensagem("", baloesLigados ? "Balões e socos ligados: você joga, bate e pode ser molhado." :
+      "Balões e socos desligados: você não joga nem bate, e ninguém te molha nem te empurra.", true);
+    ajustaBalao(); mostraVida(); montaPausa();
   });
-  botao(combate.liberado ? `Modo batalha: ${combate.ativo ? "ligado" : "desligado"}` : "Modo batalha: o professor não liberou", () => {
-    if (!combate.liberado) return;
-    combate.alterna(); ajustaBalao(); mostraVida(); montaPausa();
-  });
+  botao(!combate.liberado ? "Modo batalha: o professor não liberou" : !baloesLigados ? "Modo batalha: ligue os balões e socos antes" :
+    `Modo batalha: ${combate.ativo ? "ligado" : "desligado"}`, () => { alternaBatalha(); montaPausa(); });
   botao(`Mostrar FPS: ${mostraFps ? "sim" : "não"}`, () => { mostraFps = !mostraFps; guarda.set("fps", mostraFps); $("fps").classList.toggle("esconde", !mostraFps); montaPausa(); });
   const gr = guarda.get("graficos") || "normal";
   const nomesGr = { leve: "Leve", normal: "Normal", longe: "Longe" };
@@ -654,6 +689,10 @@ function montaPausa() {
   botao("Emotes (G)", () => abrePainel("emotes"));
   botao("Ajuda e comandos (H)", () => abrePainel("ajuda"));
   botao("Sair da sala", () => { if (confirm("Sair da sala?")) { rede.cli?.end(true); location.href = location.pathname; } });
+}
+function alternaBatalha() {
+  if (!baloesLigados && !combate.ativo) return mensagem("", "Você está com balões e socos desligados (Esc para ligar).", true);
+  combate.alterna(); ajustaBalao(); mostraVida();
 }
 function aplicaGraficos() {
   mundo.raio = { leve: 3, normal: 4, longe: 6 }[guarda.get("graficos") || "normal"] || 4;
@@ -684,6 +723,8 @@ document.addEventListener("mousedown", e => {
     if (a && a.b === BAU) { abreBau(a); return; }
     if (a && (a.b === PORTA || a.b === PORTA_ABERTA)) { alternaPorta(a); return; }
     if (a && a.b === BANCADA && !criativo()) { montaInventario(); abrePainel("inventario"); return; }
+    if (a && a.b === TOTEM) { falaTotem(a); return; }
+    if (a && (a.b === FORNALHA || a.b === FORNALHA_ACESA)) { abreFornalha(a); return; }
     if (paleta[selecionado] === BALAO) { if (combate.joga(olho(), direcaoOlhar())) { bate(); som.toca("balao"); montaBarra(); } return; }
     coloca();
   }
@@ -702,7 +743,7 @@ document.addEventListener("keydown", e => {
   }
   if (e.key === "Tab") { e.preventDefault(); mostraLista(); $("lista").classList.remove("esconde"); return; }
   if (algumPainel()) {
-    if (!$("emotes").classList.contains("esconde") && e.key >= "1" && e.key <= "4") { escolheEmote(["67", "tchau", "danca", "palmas"][Number(e.key) - 1]); return; }
+    if (!$("emotes").classList.contains("esconde") && e.key >= "1" && e.key <= "5") { escolheEmote(["67", "tchau", "danca", "palmas", "jamal"][Number(e.key) - 1]); return; }
     if (["Escape", "h", "H", "e", "E", "g", "G"].includes(e.key)) fechaPaineis();
     return;
   }
@@ -711,17 +752,17 @@ document.addEventListener("keydown", e => {
   const agora = performance.now();
   if (e.code === "KeyW" && !e.repeat) { if (agora - ultimoW < 280) correndo = true; ultimoW = agora; }   // W duas vezes corre
   if (e.code === "Space" && !e.repeat) {
-    if (criativo() && agora - ultimoEspaco < 280) { eu.voando = !eu.voando; eu.vel.y = 0; }               // espaço duas vezes voa
+    if (podeVoar() && agora - ultimoEspaco < 280) { eu.voando = !eu.voando; eu.vel.y = 0; }               // espaço duas vezes voa
     ultimoEspaco = agora;
   }
   teclas.add(e.code);
   if (k >= "1" && k <= "9") escolhe(Number(k) - 1);
   if (k === "f") {
-    if (!criativo()) mensagem("", "Voar só no modo criativo.", true);
+    if (!podeVoar()) mensagem("", "Voar só no modo criativo (ou achando o Modo Voo escondido na ilha!).", true);
     else { eu.voando = !eu.voando; eu.vel.y = 0; }
   }
   if (k === "v") terceiraPessoa = !terceiraPessoa;
-  if (k === "b") { combate.alterna(); ajustaBalao(); mostraVida(); }
+  if (k === "b") alternaBatalha();
   if (k === "g") abrePainel("emotes");
   if (k === "e") { montaInventario(); abrePainel("inventario"); }
   if (k === "h") abrePainel("ajuda");
@@ -740,6 +781,8 @@ window.addEventListener("blur", () => { teclas.clear(); correndo = false; });
 function escolheEmote(nome) {
   meuBoneco.fazEmote(nome);
   rede.enviaEvento({ tipo: "emote", e: nome });
+  if (fotoAte > performance.now()) { fotoEmote = nome; ultEmoteFoto = performance.now(); }
+  confereDanca(nome);
   if (!terceiraPessoa) { terceiraPessoa = true; setTimeout(() => (terceiraPessoa = false), 3200); }   // para você ver o seu boneco
   fechaPaineis();
 }
@@ -748,6 +791,8 @@ for (const b of document.querySelectorAll("#emotes [data-emote]")) b.onclick = (
 // baús: materiais na praça (infinitos, 16 por clique) e tesouros espalhados (cada um pega uma vez)
 let bauAberto = null;
 function conteudoBau(a) {
+  const v = mundo.voo?.bau;
+  if (v && a.x === v[0] && a.y === v[1] && a.z === v[2]) return { tipo: "voo", itens: [] };
   if (Math.abs(a.x - Math.floor(L / 2)) < 8 && Math.abs(a.z - Math.floor(L / 2)) < 8)
     return { tipo: "materiais", itens: [7, 8, 9, 10, 11, 12, 15, 16, 17, 21, 22, 39, 40, 13, 18, 19, 14, 24, 4, 23, 36, 37, 38, 41, 42, 43, 44, 45]
       .map(id => [id, 16]).concat([[BANCADA, 1], [PORTA, 4]]) };
@@ -755,7 +800,8 @@ function conteudoBau(a) {
   if (pego.includes(a.x + "," + a.y + "," + a.z)) return { tipo: "tesouro", itens: [] };
   let s = (a.x * 73856093) ^ (a.z * 19349663) ^ (a.y * 83492791);
   const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-  const opcoes = [[7, 12], [8, 10], [9, 8], [10, 8], [15, 8], [16, 8], [17, 8], [19, 3], [24, 4], [26, 6], [27, 4], [28, 3], [29, 1], [14, 4], [102, 1], [104, 1], [105, 1], [46, 1]];
+  const opcoes = [[7, 12], [8, 10], [9, 8], [10, 8], [15, 8], [16, 8], [17, 8], [19, 3], [24, 4], [108, 6], [27, 4], [28, 3], [29, 1], [14, 4],
+    [102, 1], [104, 1], [105, 1], [46, 1], [106, 3], [107, 2], [FORNALHA, 1]];
   const itens = [];
   for (let i = 0; i < 4; i++) { const [id, n] = opcoes[Math.floor(r() * opcoes.length)]; itens.push([id, n]); }
   return { tipo: "tesouro", itens };
@@ -769,6 +815,7 @@ function abreBau(a) {
 function montaBau() {
   const a = bauAberto, c = conteudoBau(a);
   const g = $("bau").querySelector(".grade");
+  if (c.tipo === "voo") return montaBauVoo(g);
   $("bau").querySelector("h2").textContent = c.tipo === "materiais" ? "Baú de materiais" : "Baú do tesouro";
   $("bau").querySelector("p").textContent = c.tipo === "materiais" ? "Clique num bloco para pegar 16. Pode voltar e pegar mais!" :
     c.itens.length ? "Achou um tesouro! Clique para pegar tudo." : "Esse baú já está vazio (você já pegou o tesouro).";
@@ -792,6 +839,174 @@ function montaBau() {
 function recebeDoBau(id, n) {
   if (criativo()) { if (!paleta.includes(id)) { paleta[selecionado === 8 ? 0 : selecionado] = id; montaBarra(); } return; }
   ganha(id, n);
+}
+
+// ---------------------------------------------------------------- Modo Voo escondido
+function salvaEtapa(n) { if (n > etapaVoo) { etapaVoo = n; guarda.set("etapaVoo_" + rede.sala, n); } }
+function ehTotemDaPraca(a) { const t = mundo.voo?.totem; return t && a.x === t[0] && a.z === t[2]; }
+function falaTotem(a) {
+  bate();
+  som.toca("pega");
+  if (temVoo) return aviso("Totem misterioso: você já tem o Modo Voo! Aperte F para voar.");
+  const dono = rede.voo ? ` (O Modo Voo já foi achado por ${rede.voo[1]}.)` : "";
+  if (ehTotemDaPraca(a)) {
+    if (etapaVoo >= 1) return aviso("Totem misterioso: siga as pedras marcadas com a abelha que saem daqui. Elas levam até outro totem." + dono, 12000);
+    seqEmote = [];
+    return aviso("Totem misterioso: quer o MODO VOO? Aqui pertinho de mim, faça os emotes (G) nesta ordem: dançar, 67, dançar de novo, tchau e palmas." + dono, 14000);
+  }
+  if (etapaVoo < 1) return aviso("Este totem está dormindo. Comece pelo totem misterioso da praça.", 9000);
+  salvaEtapa(2);
+  aviso("Totem do fim da trilha: o tesouro está enterrado bem embaixo de mim, uns 8 blocos para baixo. Cave do lado!" + dono, 14000);
+}
+function confereDanca(nome) {
+  const t = mundo.voo?.totem;
+  if (!t || etapaVoo >= 1 || temVoo || Math.hypot(eu.pos.x - t[0] - 0.5, eu.pos.z - t[2] - 0.5) > 7) return;
+  if (nome === SEQ_VOO[seqEmote.length]) seqEmote.push(nome);
+  else {
+    if (seqEmote.length) mensagem("", "O totem apagou... Comece de novo: dançar, 67, dançar, tchau e palmas.", true);
+    seqEmote = nome === SEQ_VOO[0] ? [nome] : [];
+  }
+  if (!seqEmote.length) return;
+  if (seqEmote.length < SEQ_VOO.length) { mensagem("", `O totem brilhou! (${seqEmote.length} de ${SEQ_VOO.length}) Agora: ${NOME_EMOTE[SEQ_VOO[seqEmote.length]]}.`, true); som.toca("pega"); return; }
+  salvaEtapa(1);
+  seqEmote = [];
+  som.toca("agua");
+  aviso("O totem acordou! Dica 2: siga as pedras marcadas com a abelha que saem do totem. No fim da trilha tem outro totem: clique direito nele.", 15000);
+  mensagem("", "Dica 2: siga a trilha de pedras marcadas que sai do totem da praça.", true);
+}
+function iconeAsas(tam = 40) {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = tam;
+  const g = cv.getContext("2d"), u = tam / 16;
+  g.fillStyle = "#9b8fd6";
+  for (const lado of [-1, 1]) {
+    g.beginPath(); g.moveTo(8 * u, 3 * u); g.lineTo((8 + lado * 7) * u, 5 * u); g.lineTo((8 + lado * 5) * u, 14 * u); g.lineTo((8 + lado * 1) * u, 12 * u); g.fill();
+  }
+  g.fillStyle = "#6a5fb0"; g.fillRect(7.5 * u, 3 * u, u, 9 * u);
+  return cv;
+}
+function montaBauVoo(g) {
+  $("bau").querySelector("h2").textContent = "Baú do Modo Voo";
+  const p = $("bau").querySelector("p");
+  g.innerHTML = "";
+  if (temVoo) { p.textContent = "As asas já são suas! Aperte F (ou espaço duas vezes) para voar."; return; }
+  if (rede.voo) { p.textContent = `Que pena: ${rede.voo[1]} achou o Modo Voo primeiro. Mas parabéns por chegar até aqui!`; return; }
+  if (etapaVoo < 1) { p.textContent = "Uma magia tranca este baú. Comece pelo totem misterioso da praça."; return; }
+  p.textContent = "Você achou! Só o primeiro da sala ganha as asas. Clique para pegar.";
+  const b = document.createElement("button");
+  b.appendChild(iconeAsas(40)); b.appendChild(document.createTextNode("Modo Voo (asas)"));
+  b.onclick = () => { p.textContent = "Abrindo o baú..."; b.disabled = true; rede.pedeVoo(); setTimeout(() => !$("bau").classList.contains("esconde") && montaBau(), 2500); };
+  g.appendChild(b);
+}
+let vooAvisado = false;
+function achouVoo(vo) {
+  if (vo[0] === rede.id) {
+    if (!temVoo) {
+      temVoo = true; guarda.set("voo_" + rede.sala, true);
+      aviso("Você achou o MODO VOO! Aperte F ou espaço duas vezes para voar, igual no criativo.", 12000);
+      som.toca("agua");
+      rede.enviaChat(`${rede.nome} achou o Modo Voo escondido!`);
+    }
+  } else if (!vooAvisado && !temVoo) aviso(`${vo[1]} achou o Modo Voo escondido!`, 8000);
+  vooAvisado = true;
+  if (bauAberto && !$("bau").classList.contains("esconde")) montaBau();
+}
+
+// ---------------------------------------------------------------- fornalha
+let fornalhaAberta = null;
+function abreFornalha(a) {
+  fornalhaAberta = a;
+  bate();
+  montaFornalha();
+  abrePainel("bau");
+}
+function montaFornalha() {
+  const g = $("bau").querySelector(".grade");
+  $("bau").querySelector("h2").textContent = "Fornalha";
+  $("bau").querySelector("p").textContent = criativo() ? "No criativo você já tem tudo: a fornalha é só enfeite." :
+    "Clique para derreter (até 8 de uma vez). Cada um gasta 1 carvão. Ela fica acesa enquanto trabalha.";
+  g.innerHTML = "";
+  if (criativo()) return;
+  for (const r of DERRETE) {
+    const tem = inventario.get(r.de) || 0, carvao = inventario.get(108) || 0;
+    const n = Math.min(8, tem, r.semCarvao ? 8 : carvao);
+    const b = document.createElement("button");
+    b.className = "receita"; b.disabled = n <= 0;
+    b.appendChild(iconeItem(r.faz, 40));
+    b.appendChild(document.createTextNode(r.nome));
+    const pede = document.createElement("small");
+    pede.textContent = `1 ${nomeItem(r.de)}${r.semCarvao ? "" : " + 1 Carvão"} (você tem ${tem})`;
+    b.appendChild(pede);
+    b.onclick = () => derrete(r, n);
+    g.appendChild(b);
+  }
+}
+function derrete(r, n) {
+  const a = fornalhaAberta;
+  if (!a || n <= 0) return;
+  inventario.set(r.de, inventario.get(r.de) - n);
+  if (!r.semCarvao) inventario.set(108, inventario.get(108) - n);
+  montaBarra();
+  const acende = b => { if (mundo.get(a.x, a.y, a.z) !== b && mundo.set(a.x, a.y, a.z, b)) rede.enviaEdicao(a.x, a.y, a.z, b); };
+  acende(FORNALHA_ACESA);
+  mensagem("", `A fornalha acendeu: ${n} × ${r.nome} saindo...`, true);
+  som.toca("agua", 0.5);
+  setTimeout(() => {
+    ganha(r.faz, n);
+    som.toca("pega");
+    mensagem("", `Pronto: ${n} × ${nomeItem(r.faz)} no inventário.`, true);
+    if (mundo.get(a.x, a.y, a.z) === FORNALHA_ACESA) acende(FORNALHA);
+    if (fornalhaAberta === a && !$("bau").classList.contains("esconde")) montaFornalha();
+  }, 900 + n * 450);
+  montaFornalha();
+}
+
+// ---------------------------------------------------------------- /foto
+const FOTO_SEG = 40;
+function fazFoto() {
+  const p = mundo.placa, cx = Math.floor(mundo.centro[0]), cz = p.z0;
+  const ids = [...outros.keys()], l = {};
+  const porFila = 9;
+  ids.forEach((id, i) => {
+    const fila = Math.floor(i / porFila), naFila = Math.min(porFila, ids.length - fila * porFila), k = i % porFila;
+    const x = cx + 0.5 + (k - (naFila - 1) / 2) * 1.3 + (fila % 2) * 0.65, z = cz - 8 + fila * 1.8;   // 1ª fila mais perto da câmera
+    l[id] = [+x.toFixed(2), mundo.topo(Math.floor(x), Math.floor(z)) + 1.05, +z.toFixed(2)];
+  });
+  rede.enviaEvento({ tipo: "foto", l, s: FOTO_SEG });
+  // o professor fica voando de frente para a turma, sem a barra e o braço na tela
+  eu.voando = true; eu.vel.set(0, 0, 0);
+  // dentro da praça (nada na frente) e com a lente mais aberta: a placa BOAS FÉRIAS cabe inteira
+  eu.pos.set(cx + 0.5, mundo.centro[1] + 5, cz - 13.5);
+  eu.yaw = Math.PI; eu.pitch = -0.13;
+  terceiraPessoa = false;
+  fotoHud = true; fotoAte = performance.now() + FOTO_SEG * 1000;
+  $("hud").classList.add("modofoto");
+  aviso(`Hora da foto! ${ids.length} alunos por ${FOTO_SEG} s.`, 2500);
+  mensagem("", "Foto: voe para ajeitar (W A S D, espaço sobe, Shift desce) e tire o print. /foto fim encerra.", true);
+}
+function recebeFoto(m) {
+  if (m.fim) return terminaFoto();
+  const meu = m.l && m.l[rede.id];
+  if (!Array.isArray(meu) || meu.length !== 3) return;
+  fecharTudoParaFoto();
+  eu.pos.set(...meu.map(Number)); eu.vel.set(0, 0, 0); eu.voando = false;
+  eu.yaw = 0; eu.pitch = 0.05;
+  fotoHud = false;
+  fotoAte = performance.now() + Math.min(90, Number(m.s) || FOTO_SEG) * 1000;
+  fotoEmote = "danca"; ultEmoteFoto = 0;
+  terceiraPessoa = true;
+  aviso("HORA DA FOTO! Fique no lugar e olhe para o professor. Aperte G e escolha o seu emote: ele repete até a foto acabar.", 9000);
+}
+function fecharTudoParaFoto() {
+  for (const id of ["inventario", "ajuda", "bau"]) $(id).classList.add("esconde");
+}
+function terminaFoto() {
+  if (!fotoAte) return;
+  const eraProf = fotoHud;
+  fotoAte = 0; fotoHud = false;
+  $("hud").classList.remove("modofoto");
+  terceiraPessoa = false;
+  mensagem("", eraProf ? "Foto encerrada." : "Foto encerrada! Pode andar de novo.", true);
 }
 
 function abreChat(inicio) {
@@ -837,8 +1052,12 @@ function comando(t) {
     } break;
     case "criativo": if (soHost()) { rede.defineModo("criativo"); rede.enviaChat("Modo criativo ligado para todos!", true); } break;
     case "sobrevivencia": case "sobrevivência": if (soHost()) { rede.defineModo("sobrevivencia"); rede.enviaChat("Modo sobrevivência para todos!", true); } break;
+    case "foto": if (soHost()) {
+      if (arg === "fim") { rede.enviaEvento({ tipo: "foto", fim: 1 }); terminaFoto(); break; }
+      fazFoto();
+    } break;
     case "encerrar": if (soHost() && confirm("Encerrar a sala para todo mundo?")) { rede.encerra(); setTimeout(() => location.reload(), 600); } break;
-    default: mensagem("", "Comandos do professor: /aviso, /combate, /criativo, /sobrevivencia, /travar, /destravar, /expulsar nome, /encerrar.", true);
+    default: mensagem("", "Comandos do professor: /aviso, /combate, /criativo, /sobrevivencia, /travar, /destravar, /expulsar nome, /foto, /foto fim, /encerrar.", true);
   }
 }
 
@@ -917,7 +1136,7 @@ function coloca() {
   if (ocupa(eu.pos)) return;
   for (const o of outros.values()) if (ocupa(o.boneco.grupo.position)) return;
   const b = paleta[selecionado];
-  if (!b || b === BALAO || FERRAMENTAS[b] || quantos(b) <= 0) return;
+  if (!ehBloco(b) || quantos(b) <= 0) return;
   bate();
   if (b === PORTA) {                                  // porta tem dois blocos de altura
     if (mundo.get(x, y + 1, z) !== AR || ocupa(eu.pos) || !gasta(b)) return;
@@ -955,8 +1174,9 @@ function move(dtTotal) {
   for (let i = 0; i < n; i++) passoFisica(dtTotal / n);
 }
 function passoFisica(dt) {
-  const frente = (teclas.has("KeyW") ? 1 : 0) - (teclas.has("KeyS") ? 1 : 0);
-  const lado = (teclas.has("KeyD") ? 1 : 0) - (teclas.has("KeyA") ? 1 : 0);
+  const parado = fotoAte > performance.now() && !fotoHud;      // na foto os alunos ficam no lugar
+  const frente = parado ? 0 : (teclas.has("KeyW") ? 1 : 0) - (teclas.has("KeyS") ? 1 : 0);
+  const lado = parado ? 0 : (teclas.has("KeyD") ? 1 : 0) - (teclas.has("KeyA") ? 1 : 0);
   const shift = teclas.has("ShiftLeft") || teclas.has("ShiftRight");
   const agua = naAgua() && !eu.voando;
   eu.agachado = shift && !eu.voando && !agua;
@@ -984,7 +1204,7 @@ function passoFisica(dt) {
   } else {
     eu.vel.y -= GRAVIDADE * dt;
     if (eu.vel.y < -60) eu.vel.y = -60;
-    if (teclas.has("Space") && eu.chao) { eu.vel.y = PULO; eu.chao = false; }
+    if (teclas.has("Space") && eu.chao && !parado) { eu.vel.y = PULO; eu.chao = false; }
   }
   // move por eixo, desfazendo o que bater
   const p = eu.pos;
@@ -1042,7 +1262,8 @@ function sincronizaOutros(dt) {
     }
     if (j.ap) o.boneco.setAparencia(j.ap);
     o.batalha = !!j.b;
-    const rotulo = (j.n || o.nome) + (j.b ? " ⚔" : "");
+    o.paz = !!j.z;
+    const rotulo = (j.n || o.nome) + (j.b ? " ⚔" : "") + (j.z ? " 🔨" : "");
     if (j.n) o.nome = j.n;
     o.boneco.setNome(rotulo);
     const g = o.boneco.grupo;
@@ -1081,10 +1302,10 @@ function atualizaMao(dt, velH) {
   if (segura !== blocoMaoId) {
     blocoMaoId = segura;
     blocoMao.geometry.dispose();
-    if (FERRAMENTAS[segura]) blocoMao.geometry = new THREE.PlaneGeometry(1.7, 1.7);
+    if (OBJETOS[segura]) blocoMao.geometry = new THREE.PlaneGeometry(1.7, 1.7);
     else if (segura && segura !== BALAO) blocoMao.geometry = geometriaBloco(segura);
     else if (segura === BALAO) blocoMao.geometry = new THREE.SphereGeometry(0.26, 12, 10);
-    blocoMao.material = segura === BALAO ? combate.matBalao : FERRAMENTAS[segura] ? materialFerramenta(segura) : mundo.material;
+    blocoMao.material = segura === BALAO ? combate.matBalao : OBJETOS[segura] ? materialFerramenta(segura) : mundo.material;
     blocoMao.visible = !!segura;
     braco.visible = !segura;                    // mão vazia mostra o braço; com bloco, mostra o bloco
   }
@@ -1134,6 +1355,10 @@ function quadro(agora) {
   cena.userData.luzes.forEach(l => (l.intensity = l.userData.base * (0.35 + 0.65 * luz)));
   const t = agora / 1000;
   combate.atualiza(dt);
+  if (fotoAte) {
+    if (performance.now() > fotoAte) terminaFoto();
+    else if (!fotoHud && performance.now() - ultEmoteFoto > 3000) { ultEmoteFoto = performance.now(); meuBoneco.fazEmote(fotoEmote); rede.enviaEvento({ tipo: "emote", e: fotoEmote }); }
+  }
   if (vida < 20 && performance.now() - ultimoDano > 5000 && (agora % 3000) < dt * 1000) { vida++; mostraVida(); }
   if (combate.podeBrigar() && paleta[selecionado] === BALAO && (agora % 500) < dt * 1000) montaBarra();
   ceu.atualiza(camera, hora, luz, t);
@@ -1178,7 +1403,7 @@ function quadro(agora) {
     camera.position.copy(o);
     camera.rotation.set(eu.pitch, eu.yaw, 0, "YXZ");
   }
-  const fovAlvo = correndo && Math.hypot(eu.vel.x, eu.vel.z) > 5 ? 84 : 75;
+  const fovAlvo = fotoHud ? 100 : correndo && Math.hypot(eu.vel.x, eu.vel.z) > 5 ? 84 : 75;
   if (Math.abs(camera.fov - fovAlvo) > 0.1) { camera.fov += (fovAlvo - camera.fov) * Math.min(1, dt * 8); camera.updateProjectionMatrix(); }
   meuBoneco.grupo.visible = terceiraPessoa;
   meuBoneco.grupo.position.copy(eu.pos);
@@ -1187,18 +1412,18 @@ function quadro(agora) {
   meuBoneco.anima(dt, velH, eu.pitch, eu.voando, eu.agachado);
   // contorno do bloco mirado
   const a = alvo(), borda = cena.userData.borda;
-  borda.visible = !!a && document.pointerLockElement === tela();
+  borda.visible = !!a && document.pointerLockElement === tela() && !fotoHud;
   if (a) borda.position.set(a.x + 0.5, a.y + 0.5, a.z + 0.5);
   // rede: 8x por segundo andando, 1x parado
   const mexeu = ultPos.distanceToSquared(eu.pos) > 0.0004;
   if (agora - ultEnvio > (mexeu ? 125 : 1000)) {
     ultEnvio = agora; ultPos.copy(eu.pos);
-    rede.enviaEstado([eu.pos.x, eu.pos.y, eu.pos.z], [eu.yaw, eu.pitch], velH, eu.voando, combate.podeBrigar(), eu.agachado);
+    rede.enviaEstado([eu.pos.x, eu.pos.y, eu.pos.z], [eu.yaw, eu.pitch], velH, eu.voando, combate.podeBrigar(), eu.agachado, !baloesLigados);
   }
   sincronizaOutros(dt);
   renderer.clear();
   renderer.render(cena, camera);
-  if (!terceiraPessoa) { atualizaMao(dt, velH); renderer.clearDepth(); renderer.render(cenaMao, cameraMao); }
+  if (!terceiraPessoa && !fotoHud) { atualizaMao(dt, velH); renderer.clearDepth(); renderer.render(cenaMao, cameraMao); }
   requestAnimationFrame(quadro);
 }
 
@@ -1238,5 +1463,16 @@ if (params.get("teste")) {
     codigoPausa: () => $("pausa").querySelector(".codigo").innerText,
     spawn: () => mundo.spawn,
     chatTexto: () => [...$("chat").children].map(d => d.textContent),
+    voo: () => ({ lugar: mundo.voo, temVoo, etapaVoo, dono: rede.voo, voando: eu.voando, pode: podeVoar() }),
+    totem: (x, y, z) => falaTotem({ x, y, z, b: TOTEM }),
+    fornalha: (x, y, z) => abreFornalha({ x, y, z, b: mundo.get(x, y, z) }),
+    painel: () => ({ h: $("bau").querySelector("h2").textContent, p: $("bau").querySelector("p").textContent,
+      bot: [...$("bau").querySelectorAll(".grade button")].map(b => [b.textContent, b.disabled]) }),
+    clicaPainel: i => $("bau").querySelectorAll(".grade button")[i]?.click(),
+    aviso: () => $("aviso").textContent,
+    foto: () => ({ ativa: fotoAte > performance.now(), hud: fotoHud, classe: $("hud").className, terceira: terceiraPessoa, emote: fotoEmote }),
+    paz: () => [...outros.values()].map(o => [o.nome, !!o.paz]),
+    soca: () => combate.soca(olho(), direcaoOlhar()),
+    alternaBaloes: () => { [...$("pausa").querySelectorAll(".botoes button")].find(b => b.textContent.startsWith("Balões"))?.click(); },
   };
 }
