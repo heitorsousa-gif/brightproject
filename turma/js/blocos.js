@@ -1,0 +1,251 @@
+// Blocos do CajuCraft da Turma e as texturas (desenhadas aqui mesmo, em pixel art 16x16).
+
+export const AR = 0;
+
+// id: [nome, textura topo, lados, baixo, transparente?]
+export const BLOCOS = [
+  null,
+  ["Grama", "grama_topo", "grama_lado", "terra"],
+  ["Terra", "terra", "terra", "terra"],
+  ["Pedra", "pedra", "pedra", "pedra"],
+  ["Areia", "areia", "areia", "areia"],
+  ["Tronco", "tronco_topo", "tronco", "tronco_topo"],
+  ["Folhas", "folhas", "folhas", "folhas", true],
+  ["Tábuas", "tabuas", "tabuas", "tabuas"],
+  ["Tijolo", "tijolo", "tijolo", "tijolo"],
+  ["Vidro", "vidro", "vidro", "vidro", true],
+  ["Lã amarela", "la_amarela", "la_amarela", "la_amarela"],
+  ["Lã preta", "la_preta", "la_preta", "la_preta"],
+  ["Lã branca", "la_branca", "la_branca", "la_branca"],
+  ["Pedregulho", "pedregulho", "pedregulho", "pedregulho"],
+  ["Colmeia", "colmeia", "colmeia", "colmeia"],
+  ["Lã azul", "la_azul", "la_azul", "la_azul"],
+  ["Lã vermelha", "la_vermelha", "la_vermelha", "la_vermelha"],
+  ["Lã verde", "la_verde", "la_verde", "la_verde"],
+  ["Concreto", "concreto", "concreto", "concreto"],
+  ["Bloco Bright", "bright_topo", "bright", "bright_topo"],
+  ["Rocha-mãe", "rocha", "rocha", "rocha"],
+  ["Lã laranja", "la_laranja", "la_laranja", "la_laranja"],
+  ["Lã roxa", "la_roxa", "la_roxa", "la_roxa"],
+  ["Estante", "tabuas", "estante", "tabuas"],
+  ["Luminária", "luz", "luz", "luz"],
+  ["Água", "agua", "agua", "agua", true],
+  ["Minério de carvão", "min_carvao", "min_carvao", "min_carvao"],
+  ["Minério de ferro", "min_ferro", "min_ferro", "min_ferro"],
+  ["Minério de ouro", "min_ouro", "min_ouro", "min_ouro"],
+  ["Minério de diamante", "min_diamante", "min_diamante", "min_diamante"],
+  ["Flor amarela", "flor_amarela", "flor_amarela", "flor_amarela", true],
+  ["Flor vermelha", "flor_vermelha", "flor_vermelha", "flor_vermelha", true],
+];
+export const ROCHA = 20;
+export const AGUA = 25;
+export const FLORES = new Set([30, 31]);
+/** Blocos que não seguram ninguém (dá para atravessar). */
+export const PASSAVEL = id => id === AR || id === AGUA || FLORES.has(id);
+export const QUEBRAVEL = id => id !== AR && id !== ROCHA;
+export const TRANSPARENTE = id => id === AR || !!(BLOCOS[id] && BLOCOS[id][4]);
+export const PALETA_INICIAL = [1, 2, 3, 7, 8, 9, 10, 11, 14];
+export const NAO_MIRA = id => id === AGUA;
+
+// ---------------------------------------------------------------- texturas
+const T = 16;
+const NOMES = [...new Set(BLOCOS.filter(Boolean).flatMap(b => b.slice(1, 4)))];
+export const COLUNAS = 8;
+export const ATLAS_PX = COLUNAS * T;
+
+function rnd(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+function pintor(ctx, ox, oy) {
+  return {
+    px(x, y, cor, a = 255) {
+      const [r, g, b] = typeof cor === "string" ? hex(cor) : cor;
+      ctx.fillStyle = `rgba(${r},${g},${b},${a / 255})`;
+      ctx.fillRect(ox + x, oy + y, 1, 1);
+    },
+    ruido(paleta, seed) {
+      const r = rnd(seed);
+      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) this.px(x, y, paleta[Math.floor(r() * paleta.length)]);
+    },
+  };
+}
+
+const DESENHOS = {
+  grama_topo: p => p.ruido(["#5fae3e", "#57a338", "#67b846", "#4f9a33", "#6cbd4b"], 11),
+  terra: p => p.ruido(["#8a5a3b", "#7b4f33", "#946243", "#6f472e", "#9a6a49"], 12),
+  grama_lado(p) {
+    p.ruido(["#8a5a3b", "#7b4f33", "#946243", "#6f472e"], 13);
+    const r = rnd(14);
+    for (let x = 0; x < T; x++) {
+      const h = 3 + Math.floor(r() * 3);
+      for (let y = 0; y < h; y++) p.px(x, y, ["#5fae3e", "#57a338", "#67b846"][Math.floor(r() * 3)]);
+    }
+  },
+  pedra: p => p.ruido(["#8b8b8b", "#7f7f7f", "#959595", "#747474", "#9c9c9c"], 15),
+  rocha: p => p.ruido(["#3a3a3a", "#2a2a2a", "#4a4a4a", "#555555", "#1f1f1f"], 16),
+  areia: p => p.ruido(["#e3d39a", "#d9c88d", "#ecdca6", "#d1bf83"], 17),
+  pedregulho(p) {
+    p.ruido(["#7a7a7a", "#8e8e8e", "#6b6b6b"], 18);
+    const r = rnd(19);
+    for (let i = 0; i < 14; i++) {
+      const x = Math.floor(r() * 14), y = Math.floor(r() * 14);
+      p.px(x, y, "#a5a5a5"); p.px(x + 1, y, "#a5a5a5"); p.px(x, y + 1, "#5a5a5a");
+    }
+  },
+  tronco(p) {
+    const r = rnd(20);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++)
+      p.px(x, y, x % 4 === 0 ? "#4e3a22" : ["#6b4f2e", "#73552f", "#5f4527"][Math.floor(r() * 3)]);
+  },
+  tronco_topo(p) {
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+      p.px(x, y, d > 6.5 ? "#5f4527" : Math.floor(d) % 2 ? "#b08a55" : "#9c7746");
+    }
+  },
+  folhas(p) {
+    const r = rnd(21);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      if (r() < 0.12) continue;   // buraquinhos (transparentes)
+      p.px(x, y, ["#3f8f2f", "#357a27", "#4a9e38", "#2d6b21"][Math.floor(r() * 4)]);
+    }
+  },
+  tabuas(p) {
+    const r = rnd(22);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const borda = y % 4 === 3 || (x === ((y >> 2) % 2 ? 4 : 11));
+      p.px(x, y, borda ? "#7a5a32" : ["#b8894f", "#ad7f47", "#c19256"][Math.floor(r() * 3)]);
+    }
+  },
+  tijolo(p) {
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const linha = y % 4 === 3, junta = (x + ((y >> 2) % 2) * 4) % 8 === 7;
+      p.px(x, y, linha || junta ? "#cfc6bc" : ((x * 7 + y * 3) % 5 ? "#a8432f" : "#93392a"));
+    }
+  },
+  vidro(p) {
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const borda = x === 0 || y === 0 || x === 15 || y === 15;
+      if (borda) p.px(x, y, "#d8eef5");
+      else if (x === y + 3 || x === y + 4 || x === y - 6) p.px(x, y, "#ffffff", 200);
+    }
+  },
+  concreto: p => p.ruido(["#a7aaad", "#9fa2a5", "#adb0b3"], 23),
+  colmeia(p) {
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const cx = (x + (Math.floor(y / 4) % 2) * 2) % 4, cy = y % 4;
+      const borda = cx === 0 || cy === 0;
+      p.px(x, y, borda ? "#b8860b" : ((x + y) % 3 ? "#f6c22d" : "#ffd84a"));
+    }
+  },
+  bright_topo(p) {
+    p.ruido(["#f6c22d", "#f1b81f", "#ffd040"], 24);
+    for (let i = 0; i < T; i++) { p.px(i, 0, "#1d1d1f"); p.px(i, 15, "#1d1d1f"); p.px(0, i, "#1d1d1f"); p.px(15, i, "#1d1d1f"); }
+  },
+  bright(p) {
+    DESENHOS.bright_topo(p);
+    abelha(p, 3, 4);
+  },
+  agua(p) {
+    const r = rnd(31);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++)
+      p.px(x, y, ["#2f6fd6", "#3a7ae0", "#2a63c4", "#4686e8"][Math.floor(r() * 4)], 170);
+  },
+  luz(p) {
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      p.px(x, y, x % 5 === 0 || y % 5 === 0 ? "#b58b3c" : d < 4 ? "#fff6c8" : "#ffe27a");
+    }
+  },
+  estante(p) {
+    DESENHOS.tabuas(p);
+    const cores = ["#b03a2e", "#2e6db0", "#3a9a4a", "#d9a21f", "#6b3fa0"];
+    for (const y0 of [1, 9]) for (let x = 1; x < 15; x++) {
+      const c = cores[(x * 3 + y0) % cores.length];
+      for (let y = y0; y < y0 + 6; y++) if (x % 3 !== 0) p.px(x, y, c);
+    }
+  },
+};
+for (const [nome, cor, seed] of [["min_carvao", "#1e1e1e", 41], ["min_ferro", "#d8a27e", 42], ["min_ouro", "#f5d33b", 43], ["min_diamante", "#5fe3e0", 44]]) {
+  DESENHOS[nome] = p => {
+    DESENHOS.pedra(p);
+    const r = rnd(seed);
+    for (let i = 0; i < 6; i++) {
+      const x = 1 + Math.floor(r() * 12), y = 1 + Math.floor(r() * 12);
+      p.px(x, y, cor); p.px(x + 1, y, cor); p.px(x, y + 1, cor); p.px(x + 1, y + 1, "#ffffff", 90);
+    }
+  };
+}
+for (const [nome, cor] of [["flor_amarela", "#ffd83b"], ["flor_vermelha", "#e23a3a"]]) {
+  DESENHOS[nome] = p => {
+    for (let y = 7; y < 16; y++) p.px(7, y, "#3f8f2f");
+    p.px(6, 11, "#4a9e38"); p.px(5, 10, "#4a9e38"); p.px(8, 12, "#4a9e38"); p.px(9, 11, "#4a9e38");
+    for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1], [0, 0]]) p.px(7 + dx, 5 + dy, dx || dy ? cor : "#f7e7a1");
+  };
+}
+const LAS = { la_amarela: "#f2c12e", la_preta: "#1f1f22", la_branca: "#e9ecef", la_azul: "#2f5fb3",
+  la_vermelha: "#b8322b", la_verde: "#4f8a2b", la_laranja: "#e3782a", la_roxa: "#7a3fa8" };
+for (const [nome, base] of Object.entries(LAS)) {
+  DESENHOS[nome] = p => {
+    const [r, g, b] = hex(base);
+    const v = d => [Math.max(0, Math.min(255, r + d)), Math.max(0, Math.min(255, g + d)), Math.max(0, Math.min(255, b + d))];
+    const rr = rnd(nome.length * 97);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) p.px(x, y, v(((x + y * 2) % 4 === 0 ? -12 : 0) + Math.floor(rr() * 10) - 5));
+  };
+}
+
+/** Abelhinha 10x8 (a mesma do uniforme, em versão bloco). */
+export function abelha(p, ox, oy) {
+  const m = [
+    "..WW..WW..",
+    ".WWWWWWWW.",
+    "..YYKKYY..",
+    ".YKKYYKKY.",
+    "KYKKYYKKYK",
+    ".YKKYYKKY.",
+    "..YYKKYY..",
+    "....KK....",
+  ];
+  const c = { W: "#dff3ff", Y: "#f6c22d", K: "#1d1d1f" };
+  m.forEach((l, y) => [...l].forEach((ch, x) => { if (c[ch]) p.px(ox + x, oy + y, c[ch]); }));
+}
+
+let _atlas = null;
+/** Canvas com todas as texturas lado a lado e a posição de cada uma. */
+export function atlas() {
+  if (_atlas) return _atlas;
+  const linhas = Math.ceil(NOMES.length / COLUNAS);
+  const cv = document.createElement("canvas");
+  cv.width = ATLAS_PX; cv.height = Math.max(ATLAS_PX, linhas * T);
+  const ctx = cv.getContext("2d");
+  const pos = {};
+  NOMES.forEach((nome, i) => {
+    const ox = (i % COLUNAS) * T, oy = Math.floor(i / COLUNAS) * T;
+    pos[nome] = [ox, oy];
+    (DESENHOS[nome] || (p => p.ruido(["#ff00ff", "#000000"], 1)))(pintor(ctx, ox, oy));
+  });
+  _atlas = { canvas: cv, pos, largura: cv.width, altura: cv.height, T };
+  return _atlas;
+}
+
+/** UV (0..1) do canto de uma textura no atlas. */
+export function uvDe(nome) {
+  const a = atlas();
+  const [ox, oy] = a.pos[nome];
+  return [ox / a.largura, oy / a.altura, (ox + T) / a.largura, (oy + T) / a.altura];
+}
+
+/** Ícone de um bloco para a barra de itens (canvas 2D com a face lateral). */
+export function icone(id, tamanho = 40) {
+  const a = atlas();
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = tamanho;
+  const ctx = cv.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  const [ox, oy] = a.pos[BLOCOS[id][2]];
+  ctx.drawImage(a.canvas, ox, oy, T, T, 0, 0, tamanho, tamanho);
+  return cv;
+}

@@ -1,0 +1,296 @@
+// Alunos: uniforme da escola Bright desenhado em alta resolução e o boneco 3D (estilo Minecraft).
+import * as THREE from "../vendor/three.module.min.js";
+
+export const OPCOES = {
+  camisa: { branca: "Camisa branca", polo: "Polo preta" },
+  baixo: { calca: "Calça preta", bermuda: "Bermuda preta", saia: "Saia amarela" },
+  pele: ["#f3cfb0", "#e2b48c", "#c68f63", "#a06c45", "#7a4c2e", "#4f301d"],
+  cabeloCor: ["#1b1311", "#3b2417", "#6b4423", "#a8743f", "#e2c27a", "#a8401f"],
+  cabelo: { curto: "Curto", comprido: "Comprido", cacheado: "Cacheado", coque: "Coque", raspado: "Raspado" },
+};
+
+export function aparenciaAleatoria() {
+  const pega = l => l[Math.floor(Math.random() * l.length)];
+  return {
+    camisa: pega(Object.keys(OPCOES.camisa)), baixo: pega(Object.keys(OPCOES.baixo)),
+    pele: Math.floor(Math.random() * OPCOES.pele.length), cabeloCor: Math.floor(Math.random() * OPCOES.cabeloCor.length),
+    cabelo: pega(Object.keys(OPCOES.cabelo)),
+  };
+}
+
+/** Garante que uma aparência vinda da rede só tenha valores conhecidos. */
+export function limpaAparencia(a) {
+  const ok = (v, lista) => (lista.includes(v) ? v : lista[0]);
+  a = a && typeof a === "object" ? a : {};
+  const num = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : 0);
+  return {
+    camisa: ok(a.camisa, Object.keys(OPCOES.camisa)), baixo: ok(a.baixo, Object.keys(OPCOES.baixo)),
+    pele: num(a.pele, OPCOES.pele.length), cabeloCor: num(a.cabeloCor, OPCOES.cabeloCor.length),
+    cabelo: ok(a.cabelo, Object.keys(OPCOES.cabelo)),
+  };
+}
+
+// ---------------------------------------------------------------- textura (skin 64x64 em escala 4)
+const E = 4;               // pixels de textura por pixel de skin
+const TAM = 64 * E;
+// regiões do modelo clássico de skin: [u, v, largura, altura, profundidade]
+const PARTES = {
+  cabeca: [0, 0, 8, 8, 8], corpo: [16, 16, 8, 12, 4], bracoD: [40, 16, 4, 12, 4], bracoE: [32, 48, 4, 12, 4],
+  pernaD: [0, 16, 4, 12, 4], pernaE: [16, 48, 4, 12, 4], saia: [0, 32, 9, 6, 5],
+};
+
+function faces([u, v, w, h, d]) {
+  return {
+    topo: [u + d, v, w, d], baixo: [u + d + w, v, w, d], dir: [u, v + d, d, h],
+    frente: [u + d, v + d, w, h], esq: [u + d + w, v + d, d, h], tras: [u + d + w + d, v + d, w, h],
+  };
+}
+
+function escurece(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = s => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * f)));
+  return `rgb(${c(16)},${c(8)},${c(0)})`;
+}
+
+export function desenhaSkin(ap) {
+  ap = limpaAparencia(ap);
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = TAM;
+  const g = cv.getContext("2d");
+  const pele = OPCOES.pele[ap.pele], cabelo = OPCOES.cabeloCor[ap.cabeloCor];
+  const preto = "#1c1c20", branco = "#f4f5f7", amarelo = "#f2c12e";
+  const camisaCor = ap.camisa === "polo" ? preto : branco;
+  const ret = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x * E, y * E, w * E, h * E); };
+  const retFino = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x, y, w, h); };   // em pixels de textura
+  const pinta = (parte, cor) => { for (const [x, y, w, h] of Object.values(faces(PARTES[parte]))) ret(x, y, w, h, cor); };
+  const textura = (parte, cor, var1) => {   // tecido com leve variação
+    for (const [x, y, w, h] of Object.values(faces(PARTES[parte]))) {
+      ret(x, y, w, h, cor);
+      for (let i = 0; i < w * h * 3; i++) {
+        const px = x * E + ((i * 37) % (w * E)), py = y * E + ((i * 53) % (h * E));
+        retFino(px, py, 1, 1, var1);
+      }
+    }
+  };
+
+  // ---- cabeça
+  pinta("cabeca", pele);
+  const cab = faces(PARTES.cabeca);
+  ret(...cab.topo, cabelo);
+  const [fx, fy] = cab.frente;
+  // cabelo nas laterais e atrás conforme o estilo
+  const altCabelo = { curto: 2, comprido: 7, cacheado: 3, coque: 2, raspado: 1 }[ap.cabelo];
+  for (const f of ["dir", "esq", "tras"]) {
+    const [x, y, w] = cab[f];
+    ret(x, y, w, f === "tras" ? Math.max(altCabelo, 3) : altCabelo, cabelo);
+  }
+  ret(fx, fy, 8, ap.cabelo === "raspado" ? 1 : 2, cabelo);           // franja
+  if (ap.cabelo === "comprido") { ret(fx, fy + 2, 1, 5, cabelo); ret(fx + 7, fy + 2, 1, 5, cabelo); }
+  if (ap.cabelo === "cacheado") {
+    for (const f of ["frente", "dir", "esq", "tras", "topo"]) {
+      const [x, y, w, h] = cab[f];
+      for (let i = 0; i < w; i += 2) retFino((x + i) * E, (y + (f === "topo" ? h - 1 : 2)) * E + E / 2, E, E, escurece(cabelo, 0.75));
+    }
+  }
+  if (ap.cabelo === "coque") { const [x, y] = cab.tras; ret(x + 3, y, 2, 2, escurece(cabelo, 0.8)); }
+  // rosto
+  retFino(fx * E + 4, (fy + 3) * E + 1, E * 3 - 4, E - 2, escurece(cabelo, 1));     // sobrancelhas
+  retFino((fx + 5) * E, (fy + 3) * E + 1, E * 3 - 4, E - 2, escurece(cabelo, 1));
+  ret(fx + 1, fy + 4, 2, 1, "#ffffff"); ret(fx + 5, fy + 4, 2, 1, "#ffffff");      // olhos
+  ret(fx + 2, fy + 4, 1, 1, "#2b2b33"); ret(fx + 5, fy + 4, 1, 1, "#2b2b33");
+  retFino((fx + 2) * E + 1, (fy + 4) * E + 1, 2, 2, "#ffffff");
+  retFino((fx + 5) * E + 1, (fy + 4) * E + 1, 2, 2, "#ffffff");
+  ret(fx + 3, fy + 5, 2, 1, escurece(pele, 0.85));                                  // nariz
+  ret(fx + 3, fy + 6, 2, 1, "#9b4a4a");                                              // boca
+
+  // ---- camisa (corpo e mangas curtas)
+  textura("corpo", camisaCor, ap.camisa === "polo" ? "#26262b" : "#e6e8ec");
+  const corpo = faces(PARTES.corpo);
+  const [cx, cy] = corpo.frente;
+  if (ap.camisa === "polo") {
+    ret(cx + 2, cy, 4, 1, "#2e2e34"); ret(cx + 3, cy + 1, 2, 2, "#2e2e34");          // gola e carcela
+    retFino((cx + 3) * E + 6, (cy + 1) * E + 2, 3, 3, amarelo); retFino((cx + 3) * E + 6, (cy + 2) * E + 2, 3, 3, amarelo);
+    ret(cx + 1, cy, 1, 1, "#3a3a40"); ret(cx + 6, cy, 1, 1, "#3a3a40");
+  } else {
+    ret(cx + 3, cy, 2, 1, pele);                                                    // gola careca
+    retFino((cx + 2) * E, (cy + 1) * E - 2, 4 * E, 2, "#d5d8dc");
+  }
+  // logo: "bright" + abelha no peito (lado esquerdo do aluno = direita de quem olha)
+  logoBright(g, (cx + 3) * E + 2, (cy + 3) * E, ap.camisa === "polo" ? amarelo : preto);
+  for (const b of ["bracoD", "bracoE"]) {
+    pinta(b, pele);
+    for (const f of ["frente", "tras", "dir", "esq"]) { const [x, y, w] = faces(PARTES[b])[f]; ret(x, y, w, 4, camisaCor); }
+    const [x, y, w] = faces(PARTES[b]).topo; ret(x, y, w, 4, camisaCor);
+    if (ap.camisa === "polo") for (const f of ["frente", "tras", "dir", "esq"]) { const [x, y2, w] = faces(PARTES[b])[f]; ret(x, y2 + 3, w, 1, "#2e2e34"); }
+  }
+
+  // ---- parte de baixo
+  const meiaETenis = perna => {
+    const fs = faces(PARTES[perna]);
+    for (const f of ["frente", "tras", "dir", "esq"]) {
+      const [x, y, w, h] = fs[f];
+      ret(x, y + h - 2, w, 2, preto);                                // tênis
+      retFino(x * E, (y + h) * E - 3, w * E, 3, "#e9e9e9");           // sola
+      if (ap.baixo !== "calca") ret(x, y + h - 4, w, 2, branco);     // meia
+    }
+    ret(...fs.baixo, "#e9e9e9");
+  };
+  for (const p of ["pernaD", "pernaE"]) {
+    const fs = faces(PARTES[p]);
+    if (ap.baixo === "calca") textura(p, preto, "#26262b");
+    else {
+      pinta(p, pele);
+      if (ap.baixo === "bermuda") for (const f of ["frente", "tras", "dir", "esq"]) { const [x, y, w] = fs[f]; ret(x, y, w, 6, preto); }
+      if (ap.baixo === "bermuda") ret(...fs.topo, preto);
+    }
+    meiaETenis(p);
+  }
+  // barra da camisa sobre a parte de baixo
+  for (const f of ["frente", "tras", "dir", "esq"]) { const [x, y, w, h] = corpo[f]; ret(x, y + h - 1, w, 1, ap.baixo === "saia" ? amarelo : preto); }
+  // saia (peça própria em volta do quadril, com pregas)
+  if (ap.baixo === "saia") {
+    textura("saia", amarelo, "#f7cf45");
+    for (const [x, y, w, h] of Object.values(faces(PARTES.saia)))
+      for (let i = 1; i < w; i += 2) retFino((x + i) * E, (y + 1) * E, 2, (h - 1) * E, "#d9a71f");
+  }
+  return cv;
+}
+
+/** Logotipo do uniforme: abelhinha e a palavra "bright" (fonte de 3x5 em pixels de textura). */
+export function logoBright(g, x, y, corTexto) {
+  const abelha = ["..WW.WW..", ".WWWWWWW.", "..YKYKY..", ".YKYKYKY.", "KYKYKYKYK", ".YKYKYKY.", "..YKYKY..", "....K...."];
+  const c = { W: "#cfefff", Y: "#f6c22d", K: "#1d1d1f" };
+  abelha.forEach((l, j) => [...l].forEach((ch, i) => { if (c[ch]) { g.fillStyle = c[ch]; g.fillRect(x + 5 + i, y + j, 1, 1); } }));
+  const fonte = {
+    b: ["100", "100", "110", "101", "110"], r: ["000", "000", "110", "100", "100"], i: ["010", "000", "010", "010", "010"],
+    g: ["000", "011", "101", "011", "001", "110"], h: ["100", "100", "110", "101", "101"], t: ["010", "111", "010", "010", "011"],
+  };
+  let cx = x, cy = y + 10;
+  g.fillStyle = corTexto;
+  for (const ch of "bright") {
+    fonte[ch].forEach((l, j) => [...l].forEach((bit, i) => { if (bit === "1") g.fillRect(cx + i, cy + j, 1, 1); }));
+    cx += ch === "i" ? 2 : 4;
+  }
+}
+
+// ---------------------------------------------------------------- boneco 3D
+const PX = 1.8 / 32;   // tamanho de 1 pixel da skin em blocos
+
+function caixa(parte, w, h, d, tex) {
+  const [u0, v0] = PARTES[parte];
+  const fs = faces([u0, v0, w, h, d]);
+  const hx = w / 2 * PX, hy = h / 2 * PX, hz = d / 2 * PX;
+  const pos = [], uv = [], ind = [];
+  const quad = (cantos, [fu, fv, fw, fh]) => {
+    const b = pos.length / 3;
+    cantos.forEach(c => pos.push(c[0] * hx, c[1] * hy, c[2] * hz));
+    const U0 = fu * E / TAM, U1 = (fu + fw) * E / TAM, V0 = 1 - (fv + fh) * E / TAM, V1 = 1 - fv * E / TAM;
+    uv.push(U0, V0, U1, V0, U1, V1, U0, V1);
+    ind.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  };
+  // frente em -Z; lado direito do aluno em +X (ver comentário no README da turma)
+  quad([[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], fs.frente);
+  quad([[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], fs.tras);
+  quad([[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]], fs.dir);
+  quad([[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]], fs.esq);
+  quad([[1, 1, -1], [-1, 1, -1], [-1, 1, 1], [1, 1, 1]], fs.topo);
+  quad([[1, -1, 1], [-1, -1, 1], [-1, -1, -1], [1, -1, -1]], fs.baixo);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(ind);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, tex);
+}
+
+function etiqueta(texto) {
+  const cv = document.createElement("canvas");
+  const g = cv.getContext("2d");
+  g.font = "bold 40px sans-serif";
+  const w = Math.ceil(g.measureText(texto).width) + 28;
+  cv.width = w; cv.height = 56;
+  g.font = "bold 40px sans-serif";
+  g.fillStyle = "rgba(0,0,0,0.45)";
+  g.fillRect(0, 0, w, 56);
+  g.fillStyle = "#ffffff";
+  g.textBaseline = "middle";
+  g.fillText(texto, 14, 30);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true, transparent: true }));
+  sp.scale.set(w / 56 * 0.3, 0.3, 1);
+  return sp;
+}
+
+export class Boneco {
+  constructor(aparencia, nome = "") {
+    this.grupo = new THREE.Group();
+    this.fase = 0;
+    this.nome = null;
+    this.setAparencia(aparencia);
+    this.setNome(nome);
+  }
+
+  setAparencia(ap) {
+    this.aparencia = limpaAparencia(ap);
+    const chave = JSON.stringify(this.aparencia);
+    if (chave === this._chave) return;
+    this._chave = chave;
+    if (this.corpo) { this.grupo.remove(this.corpo); this.material.map.dispose(); }
+    const tex = new THREE.CanvasTexture(desenhaSkin(this.aparencia));
+    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.material = new THREE.MeshLambertMaterial({ map: tex, transparent: false });
+    const m = this.material;
+    const c = new THREE.Group();
+    // pivôs: quadril (pernas), ombros (braços), pescoço (cabeça); origem nos pés
+    const peca = (parte, w, h, d, px, py, pz, pivoY) => {
+      const piv = new THREE.Group();
+      piv.position.set(px * PX, pivoY * PX, pz * PX);
+      const mesh = caixa(parte, w, h, d, m);
+      mesh.position.y = (py - pivoY) * PX;
+      piv.add(mesh);
+      c.add(piv);
+      return piv;
+    };
+    this.pernaD = peca("pernaD", 4, 12, 4, 2, 6, 0, 12);
+    this.pernaE = peca("pernaE", 4, 12, 4, -2, 6, 0, 12);
+    this.tronco = peca("corpo", 8, 12, 4, 0, 18, 0, 12);
+    this.bracoD = peca("bracoD", 4, 12, 4, 6, 18, 0, 22);
+    this.bracoE = peca("bracoE", 4, 12, 4, -6, 18, 0, 22);
+    this.cabeca = peca("cabeca", 8, 8, 8, 0, 28, 0, 24);
+    if (this.aparencia.baixo === "saia") {
+      const s = caixa("saia", 9, 6, 5, m);
+      s.position.y = 10.5 * PX;
+      c.add(s);
+    }
+    this.corpo = c;
+    this.grupo.add(c);
+  }
+
+  setNome(nome) {
+    if (nome === this.nome) return;
+    this.nome = nome;
+    if (this.placa) { this.grupo.remove(this.placa); this.placa.material.map.dispose(); }
+    if (!nome) { this.placa = null; return; }
+    this.placa = etiqueta(nome);
+    this.placa.position.y = 2.15;
+    this.grupo.add(this.placa);
+  }
+
+  /** Anda (balança braços e pernas conforme a velocidade) e vira a cabeça para onde olha. */
+  anima(dt, velocidade, pitch = 0, voando = false) {
+    this.fase += dt * Math.min(velocidade, 6) * 2.2;
+    const amp = Math.min(1, velocidade / 4) * 0.7 * (voando ? 0.2 : 1);
+    const a = Math.sin(this.fase) * amp;
+    this.pernaD.rotation.x = a; this.pernaE.rotation.x = -a;
+    this.bracoD.rotation.x = -a; this.bracoE.rotation.x = a;
+    this.cabeca.rotation.x = pitch * 0.8;
+  }
+
+  libera() {
+    this.grupo.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    if (this.material) this.material.map.dispose();
+    if (this.placa) this.placa.material.map.dispose();
+  }
+}

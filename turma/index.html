@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CajuCraft da Turma</title>
+<style>
+:root{--am:#f6c22d;--am2:#ffd84a;--pr:#1c1c20;--br:#f4f5f7;--cin:#2a2b30;--ok:#2f9e44;--erro:#e5484d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#7fc4e8;font-family:system-ui,"Segoe UI",Roboto,sans-serif;color:#fff;overflow:hidden}
+button{font:inherit;cursor:pointer}
+canvas#tela{position:fixed;inset:0;width:100%;height:100%;display:block}
+.esconde{display:none!important}
+
+/* ---------- entrada ---------- */
+#entrada{position:fixed;inset:0;z-index:10;overflow:auto;background:
+  repeating-linear-gradient(60deg,rgba(0,0,0,.05) 0 18px,transparent 18px 36px),linear-gradient(160deg,#ffd84a,#f2b51e 60%,#e3961a)}
+.cartao{max-width:980px;margin:24px auto;padding:22px;background:var(--pr);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.35);
+  display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px}
+.topo{grid-column:1/-1;display:flex;align-items:center;gap:14px}
+.topo h1{margin:0;font-size:30px;letter-spacing:1px}
+.topo h1 b{color:var(--am)}
+.topo p{margin:2px 0 0;color:#c9c9cf;font-size:14px}
+.selo{width:54px;height:54px;border-radius:14px;background:var(--am);display:grid;place-items:center;flex:none}
+.selo canvas{width:44px;height:44px;image-rendering:pixelated}
+label.t{display:block;font-size:12px;font-weight:700;letter-spacing:2px;color:var(--am);margin:14px 0 6px}
+input.txt{width:100%;font:600 18px system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid #444;background:#111;color:#fff;outline:none}
+input.txt:focus{border-color:var(--am)}
+.opcoes{display:flex;flex-wrap:wrap;gap:8px}
+.op{padding:8px 12px;border-radius:10px;border:2px solid #444;background:#222;color:#eee;font-weight:600}
+.op[aria-pressed="true"]{border-color:var(--am);background:#3a3216;color:#fff}
+.cor{width:34px;height:34px;border-radius:50%;border:3px solid #444}
+.cor[aria-pressed="true"]{border-color:var(--am);transform:scale(1.08)}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.bloco{background:#26272c;border-radius:14px;padding:14px}
+.bloco h3{margin:0 0 6px;font-size:16px}
+.bloco p{margin:0 0 10px;color:#bbb;font-size:13px}
+.grande{width:100%;padding:12px;border:0;border-radius:12px;font-weight:800;font-size:16px;letter-spacing:1px}
+.amarelo{background:var(--am);color:var(--pr)} .amarelo:hover{background:var(--am2)}
+.claro{background:#fff;color:var(--pr)}
+.linha{display:flex;gap:8px} .linha input{flex:1;text-transform:uppercase;letter-spacing:4px;text-align:center}
+#erro{color:#ffb3b5;min-height:20px;margin-top:10px;font-weight:600}
+.previa{background:linear-gradient(#87c9ec,#cfeafa);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:380px;position:relative;overflow:hidden}
+.previa canvas{width:100%;height:100%;position:absolute;inset:0}
+.previa span{position:relative;z-index:1;margin:10px;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.45);font-size:13px}
+.ajuda-entrada{grid-column:1/-1;color:#aaa;font-size:13px;line-height:1.5}
+.ajuda-entrada b{color:#eee}
+@media (max-width:820px){.cartao{grid-template-columns:1fr;margin:12px}.acoes{grid-template-columns:1fr}.previa{min-height:280px}}
+
+/* ---------- jogo ---------- */
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none}
+#mira{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%)}
+#mira:before,#mira:after{content:"";position:absolute;background:#fff;mix-blend-mode:difference}
+#mira:before{left:10px;top:0;width:2px;height:22px} #mira:after{top:10px;left:0;height:2px;width:22px}
+#barra{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:rgba(0,0,0,.45);border-radius:10px}
+.slot{width:48px;height:48px;border:3px solid rgba(255,255,255,.25);border-radius:6px;position:relative;background:rgba(0,0,0,.25)}
+.slot canvas{width:36px;height:36px;position:absolute;left:3px;top:3px;image-rendering:pixelated}
+.slot.ativo{border-color:var(--am)}
+.slot u{position:absolute;right:3px;bottom:1px;font-size:13px;font-weight:800;text-decoration:none;text-shadow:0 1px 2px #000}
+#vida{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font-size:20px;color:#ff4d5e;letter-spacing:1px;text-shadow:0 1px 2px #000}
+#inventario button.receita{display:flex;flex-direction:column;align-items:center;gap:2px}
+#inventario button.receita small{color:#999;font-size:10px}
+#inventario button:disabled{opacity:.4;cursor:default}
+.slot i{position:absolute;right:2px;top:0;font-size:10px;font-style:normal;color:#ddd}
+#nomebloco{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);font-weight:700;text-shadow:0 2px 3px #000;transition:opacity .4s}
+#info{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:10px;font-size:14px;line-height:1.5}
+#info b{color:var(--am)}
+#status{position:absolute;right:12px;top:12px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:10px;font-size:13px}
+#chat{position:absolute;left:12px;bottom:84px;width:min(460px,60vw);display:flex;flex-direction:column;gap:3px}
+.msg{background:rgba(0,0,0,.45);padding:4px 8px;border-radius:6px;font-size:14px;text-shadow:0 1px 2px #000;animation:some 12s forwards}
+.msg b{color:var(--am)} .msg.sis{color:#bfe3ff}
+@keyframes some{0%,85%{opacity:1}100%{opacity:0}}
+#chat.aberto .msg{animation:none;opacity:1}
+#digita{position:absolute;left:12px;bottom:50px;width:min(460px,60vw);pointer-events:auto;font:15px system-ui;padding:8px 10px;border-radius:8px;border:2px solid var(--am);background:rgba(0,0,0,.7);color:#fff;outline:none}
+#aviso{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:var(--am);color:var(--pr);font-weight:800;padding:10px 18px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:80vw;text-align:center}
+#lista{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:12px 18px;border-radius:12px;min-width:260px}
+#lista h3{margin:0 0 8px;color:var(--am)} #lista div{padding:2px 0}
+.painel{position:fixed;inset:0;z-index:7;display:grid;place-items:center;background:rgba(0,0,0,.45);pointer-events:auto}
+.painel>div{background:var(--pr);border-radius:16px;padding:20px 24px;max-width:640px;width:calc(100% - 32px);max-height:90vh;overflow:auto}
+.painel h2{margin:0 0 10px;color:var(--am)}
+.painel table{border-collapse:collapse;width:100%;font-size:14px} .painel td{padding:4px 6px;border-bottom:1px solid #333} .painel td:first-child{color:var(--am);font-weight:700;white-space:nowrap}
+#inventario .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+#inventario button{background:#26272c;border:2px solid #333;border-radius:8px;padding:6px;color:#ddd;font-size:11px}
+#inventario button:hover{border-color:var(--am)}
+#inventario canvas{display:block;margin:0 auto 4px;width:40px;height:40px;image-rendering:pixelated}
+#clique{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:rgba(0,0,0,.35);pointer-events:auto;cursor:pointer}
+#clique div{background:var(--pr);padding:18px 26px;border-radius:14px;text-align:center}
+#clique b{color:var(--am);font-size:20px}
+#travado{position:absolute;right:12px;top:48px;background:var(--erro);padding:6px 10px;border-radius:10px;font-size:13px;font-weight:700}
+</style>
+</head>
+<body>
+
+<div id="entrada">
+  <div class="cartao">
+    <div class="topo">
+      <div class="selo"><canvas id="seloAbelha" width="10" height="8"></canvas></div>
+      <div><h1>CajuCraft <b>da Turma</b></h1><p>Escola Bright · todo mundo no mesmo mundo, direto do navegador</p></div>
+    </div>
+    <div>
+      <label class="t" for="nome">SEU NOME</label>
+      <input class="txt" id="nome" maxlength="16" placeholder="ex.: Ana_7B" autocomplete="off">
+      <label class="t">CAMISA</label><div class="opcoes" id="opCamisa"></div>
+      <label class="t">PARTE DE BAIXO</label><div class="opcoes" id="opBaixo"></div>
+      <label class="t">CABELO</label><div class="opcoes" id="opCabelo"></div>
+      <label class="t">COR DO CABELO</label><div class="opcoes" id="opCabeloCor"></div>
+      <label class="t">TOM DE PELE</label><div class="opcoes" id="opPele"></div>
+      <div class="acoes">
+        <div class="bloco">
+          <h3>Entrar numa sala</h3>
+          <p>Digite o código que o professor mostrou.</p>
+          <div class="linha"><input class="txt" id="codigo" maxlength="6" placeholder="ABCD1" autocomplete="off"><button class="grande amarelo" id="entrar" style="width:auto;padding:0 18px">ENTRAR</button></div>
+        </div>
+        <div class="bloco">
+          <h3>Criar sala (professor)</h3>
+          <p>Gera um código para a turma. Deixe esta aba aberta durante a aula.</p>
+          <button class="grande claro" id="criar">CRIAR SALA</button>
+        </div>
+      </div>
+      <div id="erro"></div>
+    </div>
+    <div class="previa"><canvas id="previa"></canvas><span>Esse é você</span></div>
+    <div class="ajuda-entrada">
+      <b>Como jogar:</b> W A S D anda · espaço pula · mouse olha · clique esquerdo quebra · clique direito coloca ·
+      1 a 9 ou rodinha troca o bloco · E abre o inventário e as receitas · V vê de fora · T fala no chat · Tab mostra quem está na sala · H ajuda.
+    </div>
+  </div>
+</div>
+
+<canvas id="tela" class="esconde"></canvas>
+<div id="hud" class="esconde">
+  <div id="mira"></div>
+  <div id="info"></div>
+  <div id="status">conectando…</div>
+  <div id="travado" class="esconde">construção travada pelo professor</div>
+  <div id="aviso" class="esconde"></div>
+  <div id="lista" class="esconde"></div>
+  <div id="chat"></div>
+  <input id="digita" class="esconde" maxlength="200" placeholder="Escreva e aperte Enter (Esc cancela)">
+  <div id="nomebloco"></div>
+  <div id="vida"></div>
+  <div id="barra"></div>
+</div>
+<div id="clique" class="esconde"><div><b>Clique para jogar</b><br><small>Esc solta o mouse · H mostra a ajuda</small></div></div>
+<div id="inventario" class="painel esconde"><div><h2>Todos os blocos</h2><p style="color:#bbb;margin-top:0">Clique num bloco para colocá-lo no espaço selecionado da barra.</p><div class="grade"></div></div></div>
+<div id="ajuda" class="painel esconde"><div>
+  <h2>Ajuda</h2>
+  <table>
+    <tr><td>W A S D</td><td>andar</td></tr>
+    <tr><td>Espaço</td><td>pular (voando: subir)</td></tr>
+    <tr><td>Shift</td><td>correr (voando: descer)</td></tr>
+    <tr><td>F</td><td>liga e desliga o voo (só no criativo)</td></tr>
+    <tr><td>Clique esquerdo</td><td>quebrar bloco (sobrevivência: segure)</td></tr>
+    <tr><td>Clique direito</td><td>colocar bloco</td></tr>
+    <tr><td>1 a 9 / rodinha</td><td>escolher bloco da barra</td></tr>
+    <tr><td>E</td><td>inventário e receitas (criativo: todos os blocos)</td></tr>
+    <tr><td>V</td><td>ver o seu boneco de fora</td></tr>
+    <tr><td>T ou Enter</td><td>chat</td></tr>
+    <tr><td>Tab</td><td>quem está na sala</td></tr>
+    <tr><td>R</td><td>voltar para a frente da escola</td></tr>
+  </table>
+  <h2 style="margin-top:16px">Comandos do professor (no chat)</h2>
+  <table>
+    <tr><td>/aviso texto</td><td>mostra um aviso grande para todos</td></tr>
+    <tr><td>/criativo · /sobrevivencia</td><td>troca o modo de jogo da sala toda</td></tr>
+    <tr><td>/travar · /destravar</td><td>trava ou libera a construção</td></tr>
+    <tr><td>/expulsar nome</td><td>tira alguém da sala</td></tr>
+    <tr><td>/encerrar</td><td>fecha a sala no fim da aula</td></tr>
+  </table>
+  <p style="color:#bbb">Aperte H ou Esc para fechar.</p>
+</div></div>
+
+<script src="vendor/mqtt.min.js"></script>
+<script type="module" src="js/jogo.js"></script>
+</body>
+</html>

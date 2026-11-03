@@ -1,0 +1,348 @@
+// Mundo de blocos: geração (igual em todos os computadores, a partir do código da sala),
+// montagem das malhas por pedaço (chunk) e mira (raycast).
+import * as THREE from "../vendor/three.module.min.js";
+import { AGUA, AR, BLOCOS, FLORES, NAO_MIRA, ROCHA, TRANSPARENTE, atlas, uvDe } from "./blocos.js";
+
+export const L = 96;        // largura e profundidade (blocos)
+export const H = 48;        // altura
+export const CH = 16;       // tamanho do pedaço
+const idx = (x, y, z) => x + z * L + y * L * L;
+
+export class Mundo {
+  constructor(semente) {
+    this.blocos = new Uint8Array(L * L * H);
+    this.semente = semente;
+    this.edicoes = new Map();          // "x,y,z" -> bloco (o que mudou desde a geração)
+    this.malhas = new Map();           // "cx,cz" -> THREE.Mesh
+    this.sujos = new Set();
+    this.grupo = new THREE.Group();
+    this.gera();
+    const a = atlas();
+    const tex = new THREE.CanvasTexture(a.canvas);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.material = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, alphaTest: 0.5, side: THREE.FrontSide });
+    for (let cx = 0; cx < L / CH; cx++) for (let cz = 0; cz < L / CH; cz++) this.sujos.add(cx + "," + cz);
+  }
+
+  get(x, y, z) {
+    if (x < 0 || z < 0 || x >= L || z >= L || y < 0) return ROCHA;
+    if (y >= H) return AR;
+    return this.blocos[idx(x, y, z)];
+  }
+
+  /** Muda um bloco e marca os pedaços que precisam ser redesenhados. Devolve true se mudou. */
+  set(x, y, z, b, registrar = true) {
+    if (x < 0 || z < 0 || x >= L || z >= L || y < 1 || y >= H) return false;
+    const i = idx(x, y, z);
+    if (this.blocos[i] === b) return false;
+    this.blocos[i] = b;
+    if (registrar) this.edicoes.set(x + "," + y + "," + z, b);
+    const cx = Math.floor(x / CH), cz = Math.floor(z / CH);
+    this.sujos.add(cx + "," + cz);
+    if (x % CH === 0 && cx > 0) this.sujos.add(cx - 1 + "," + cz);
+    if (x % CH === CH - 1 && cx < L / CH - 1) this.sujos.add(cx + 1 + "," + cz);
+    if (z % CH === 0 && cz > 0) this.sujos.add(cx + "," + (cz - 1));
+    if (z % CH === CH - 1 && cz < L / CH - 1) this.sujos.add(cx + "," + (cz + 1));
+    return true;
+  }
+
+  // ---------------------------------------------------------------- geração
+  /** Mundo normal: morros, florestas, lagos, praias, cavernas e minérios; no centro, a praça BOAS FÉRIAS. */
+  gera() {
+    const s = hashTexto(this.semente);
+    const ruido = (x, z, escala, sal) => valorSuave(x / escala, z / escala, s + sal);
+    const MAR = 14, meio = L / 2;
+    const alturas = new Int16Array(L * L);
+    for (let x = 0; x < L; x++) for (let z = 0; z < L; z++) {
+      const morro = Math.max(0, ruido(x, z, 30, 3)) ** 2 * 14;          // montanhas de vez em quando
+      let h = 16 + ruido(x, z, 24, 1) * 5 + ruido(x, z, 9, 2) * 2 + morro;
+      const d = Math.hypot(x - meio, z - meio);
+      const praca = Math.max(0, 1 - Math.max(0, d - 9) / 8);          // centro plano para a placa
+      h = Math.round(h * (1 - praca) + 18 * praca);
+      alturas[x + z * L] = Math.max(4, Math.min(H - 8, h));
+    }
+    for (let x = 0; x < L; x++) for (let z = 0; z < L; z++) {
+      const h = alturas[x + z * L];
+      const praia = h <= MAR + 1;
+      const montanha = h >= 27;
+      for (let y = 0; y < H; y++) {
+        let b = AR;
+        if (y === 0) b = ROCHA;
+        else if (y < h - 3) b = 3;
+        else if (y < h) b = praia ? 4 : montanha ? 3 : 2;
+        else if (y === h) b = praia ? 4 : montanha ? (h >= 31 ? 12 : 3) : 1;   // neve (lã branca) no topo dos picos
+        else if (y <= MAR) b = AGUA;
+        this.blocos[idx(x, y, z)] = b;
+      }
+    }
+    // cavernas (minhoca de ruído 3D) e minérios
+    for (let x = 1; x < L - 1; x++) for (let z = 1; z < L - 1; z++) {
+      const h = alturas[x + z * L];
+      for (let y = 2; y < h - 4; y++) {
+        const c = valorSuave3(x / 11, y / 7, z / 11, s + 9);
+        if (Math.abs(c) < 0.075 && Math.hypot(x - meio, z - meio) > 12) { this.blocos[idx(x, y, z)] = AR; continue; }
+        if (this.blocos[idx(x, y, z)] !== 3) continue;
+        const r = ruidoInteiro(x * 7 + y, z * 13 - y, s + 21);
+        if (r < 0.012) this.blocos[idx(x, y, z)] = 26;
+        else if (r < 0.018 && y < 16) this.blocos[idx(x, y, z)] = 27;
+        else if (r < 0.0205 && y < 10) this.blocos[idx(x, y, z)] = 28;
+        else if (r < 0.0215 && y < 7) this.blocos[idx(x, y, z)] = 29;
+      }
+    }
+    // árvores (mais nas florestas) e flores
+    const r = aleatorio(s + 7);
+    for (let i = 0; i < 260; i++) {
+      const x = 3 + Math.floor(r() * (L - 6)), z = 3 + Math.floor(r() * (L - 6));
+      if (Math.hypot(x - meio, z - meio) < 15) continue;
+      const floresta = ruido(x, z, 20, 5) > 0.15;
+      if (!floresta && r() > 0.25) continue;
+      const y = this.topo(x, z);
+      if (this.get(x, y, z) !== 1) continue;
+      const alt = 4 + Math.floor(r() * 3);
+      for (let k = 1; k <= alt; k++) this.blocos[idx(x, y + k, z)] = 5;
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = alt - 2; dy <= alt + 1; dy++) {
+        if (Math.abs(dx) + Math.abs(dz) + Math.max(0, dy - alt + 1) * 2 > 3 + (dy < alt ? 1 : 0)) continue;
+        const xx = x + dx, zz = z + dz, yy = y + dy;
+        if (this.get(xx, yy, zz) === AR) this.blocos[idx(xx, yy, zz)] = 6;
+      }
+    }
+    for (let i = 0; i < 220; i++) {
+      const x = 1 + Math.floor(r() * (L - 2)), z = 1 + Math.floor(r() * (L - 2));
+      const y = this.topo(x, z);
+      if (this.get(x, y, z) === 1 && this.get(x, y + 1, z) === AR) this.blocos[idx(x, y + 1, z)] = r() < 0.5 ? 30 : 31;
+    }
+    this.boasFerias(meio, 18, meio);
+  }
+
+  topo(x, z) {
+    for (let y = H - 1; y > 0; y--) { const b = this.blocos[idx(x, y, z)]; if (b !== AR && b !== AGUA && !FLORES.has(b)) return y; }
+    return 0;
+  }
+
+  /** Praça do centro: placa BOAS FÉRIAS (letras pretas em painel amarelo), colmeias e flores. */
+  boasFerias(cx, chao, cz) {
+    const b = (x, y, z, id) => { if (x >= 0 && z >= 0 && x < L && z < L && y > 0 && y < H) this.blocos[idx(x, y, z)] = id; };
+    // grama na praça e caminho de pedregulho
+    for (let x = cx - 14; x <= cx + 14; x++) for (let z = cz - 14; z <= cz + 14; z++) {
+      if (Math.hypot(x - cx, z - cz) > 14) continue;
+      for (let y = chao + 1; y < chao + 12; y++) b(x, y, z, AR);
+      b(x, chao, z, Math.abs(z - cz - 4) <= 1 || Math.abs(x - cx) <= 1 && z > cz ? 13 : 1);
+    }
+    const letras = {
+      B: ["110", "101", "110", "101", "110"], O: ["111", "101", "101", "101", "111"], A: ["010", "101", "111", "101", "101"],
+      S: ["011", "100", "010", "001", "110"], F: ["111", "100", "110", "100", "100"], E: ["111", "100", "110", "100", "111"],
+      R: ["110", "101", "110", "101", "101"], I: ["111", "010", "010", "010", "111"], " ": ["000", "000", "000", "000", "000"],
+    };
+    const texto = "BOAS FERIAS", larg = texto.length * 4 - 1;
+    const x0 = cx - Math.floor(larg / 2), topo = chao + 13, z = cz;
+    // painel (dos dois lados) e postes
+    for (let x = x0 - 2; x <= x0 + larg + 1; x++) for (let y = topo - 8; y <= topo; y++) {
+      const borda = x === x0 - 2 || x === x0 + larg + 1 || y === topo - 8 || y === topo;
+      b(x, y, z, borda ? 11 : 10);
+    }
+    for (const x of [x0, x0 + larg - 1]) for (let y = chao + 1; y < topo - 8; y++) b(x, y, z, 5);
+    [...texto].forEach((ch, i) => letras[ch].forEach((linha, rr) => [...linha].forEach((bit, c) => {
+      if (bit !== "1") return;
+      b(x0 + larg - 1 - (i * 4 + c), topo - 2 - rr, z, 11);  // frente (lado -z): quem olha de lá lê da esquerda para a direita
+    })));
+    // acento do É (sétima letra: B O A S _ F E)
+    b(x0 + larg - 1 - (6 * 4 + 1), topo - 1, z, 11);
+    // colmeias em postes, com flores em volta (as abelhas voam aqui)
+    this.colmeias = [];
+    for (const [hx, hz] of [[cx - 9, cz - 6], [cx + 9, cz - 6], [cx - 8, cz + 8], [cx + 8, cz + 8]]) {
+      for (let y = chao + 1; y <= chao + 2; y++) b(hx, y, hz, 5);
+      b(hx, chao + 3, hz, 14); b(hx, chao + 4, hz, 19);
+      this.colmeias.push([hx + 0.5, chao + 4.5, hz + 0.5]);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) b(hx + dx, chao + 1, hz + dz, (dx + dz) % 2 ? 30 : 31);
+    }
+    this.centro = [cx + 0.5, chao + 1, cz + 0.5];
+    this.spawn = [cx + 0.5, chao + 1, cz - 8.5];
+  }
+
+  // ---------------------------------------------------------------- malhas
+  /** Redesenha até `limite` pedaços por quadro (para não travar o Chromebook). */
+  atualiza(limite = 3) {
+    let feitos = 0;
+    for (const chave of this.sujos) {
+      this.sujos.delete(chave);
+      const [cx, cz] = chave.split(",").map(Number);
+      const antiga = this.malhas.get(chave);
+      if (antiga) { this.grupo.remove(antiga); antiga.geometry.dispose(); }
+      const geo = this.malhaDoPedaco(cx, cz);
+      if (geo) {
+        const m = new THREE.Mesh(geo, this.material);
+        this.malhas.set(chave, m);
+        this.grupo.add(m);
+      } else this.malhas.delete(chave);
+      if (++feitos >= limite) break;
+    }
+  }
+
+  malhaDoPedaco(cx, cz) {
+    const pos = [], uv = [], cor = [], ind = [];
+    const x0 = cx * CH, z0 = cz * CH;
+    for (let y = 1; y < H; y++) for (let z = z0; z < z0 + CH; z++) for (let x = x0; x < x0 + CH; x++) {
+      const b = this.blocos[idx(x, y, z)];
+      if (b === AR) continue;
+      const def = BLOCOS[b];
+      if (FLORES.has(b)) {                     // flor: duas folhas cruzadas, visíveis dos dois lados
+        const [u0, v0, u1, v1] = uvDe(def[2]);
+        for (const [ax, az, bx, bz] of [[0.15, 0.15, 0.85, 0.85], [0.85, 0.15, 0.15, 0.85], [0.85, 0.85, 0.15, 0.15], [0.15, 0.85, 0.85, 0.15]]) {
+          const base = pos.length / 3;
+          pos.push(x + ax, y, z + az, x + bx, y, z + bz, x + bx, y + 1, z + bz, x + ax, y + 1, z + az);
+          for (let k = 0; k < 4; k++) cor.push(0.9, 0.9, 0.9);
+          uv.push(u0, 1 - v1, u1, 1 - v1, u1, 1 - v0, u0, 1 - v0);
+          ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+        continue;
+      }
+      for (const f of FACES) {
+        const v = this.get(x + f.n[0], y + f.n[1], z + f.n[2]);
+        if (!TRANSPARENTE(v) || v === b) continue;
+        if (b === AGUA && v !== AR) continue;      // água só mostra a superfície com o ar
+        const [u0, v0, u1, v1] = uvDe(def[f.tex]);
+        const base = pos.length / 3;
+        f.cantos.forEach(([dx, dy, dz], k) => {
+          pos.push(x + dx, y + dy, z + dz);
+          const ao = this.oclusao(x, y, z, f, k);
+          const s = f.luz * (0.55 + 0.45 * ao);
+          cor.push(s, s, s);
+        });
+        uv.push(u0, 1 - v1, u1, 1 - v1, u1, 1 - v0, u0, 1 - v0);
+        ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    }
+    if (!pos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(cor, 3));
+    g.setIndex(ind);
+    g.computeBoundingSphere();
+    return g;
+  }
+
+  /** Sombrinha nos cantos (ambient occlusion simples): 1 = aberto, 0 = canto fechado. */
+  oclusao(x, y, z, f, k) {
+    const [ax, ay, az] = f.ao[k][0], [bx, by, bz] = f.ao[k][1];
+    const n = f.n;
+    const s1 = !TRANSPARENTE(this.get(x + n[0] + ax, y + n[1] + ay, z + n[2] + az));
+    const s2 = !TRANSPARENTE(this.get(x + n[0] + bx, y + n[1] + by, z + n[2] + bz));
+    const c = !TRANSPARENTE(this.get(x + n[0] + ax + bx, y + n[1] + ay + by, z + n[2] + az + bz));
+    if (s1 && s2) return 0;
+    return (3 - (s1 + s2 + c)) / 3;
+  }
+
+  // ---------------------------------------------------------------- mira
+  /** Bloco que a câmera está mirando (até `alcance` blocos) e a face atingida. */
+  mira(origem, direcao, alcance = 6) {
+    let x = Math.floor(origem.x), y = Math.floor(origem.y), z = Math.floor(origem.z);
+    const passo = [Math.sign(direcao.x), Math.sign(direcao.y), Math.sign(direcao.z)];
+    const delta = [Math.abs(1 / direcao.x), Math.abs(1 / direcao.y), Math.abs(1 / direcao.z)];
+    const prox = d => passo[d] === 0 ? Infinity : (passo[d] > 0 ? Math.floor(origem.getComponent(d)) + 1 - origem.getComponent(d) : origem.getComponent(d) - Math.floor(origem.getComponent(d))) * delta[d];
+    let t = [prox(0), prox(1), prox(2)];
+    let face = null, dist = 0;
+    while (dist <= alcance) {
+      const b = this.get(x, y, z);
+      if (b !== AR && !NAO_MIRA(b) && y < H) return { x, y, z, b, face };
+      const eixo = t[0] < t[1] ? (t[0] < t[2] ? 0 : 2) : (t[1] < t[2] ? 1 : 2);
+      dist = t[eixo];
+      t[eixo] += delta[eixo];
+      if (eixo === 0) x += passo[0]; else if (eixo === 1) y += passo[1]; else z += passo[2];
+      face = [0, 0, 0]; face[eixo] = -passo[eixo];
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- edições em formato compacto
+  /** Edições como base64: 4 bytes por bloco (x, y, z, id). */
+  exportaEdicoes() {
+    const bytes = new Uint8Array(this.edicoes.size * 4);
+    let i = 0;
+    for (const [k, b] of this.edicoes) {
+      const [x, y, z] = k.split(",").map(Number);
+      bytes[i++] = x; bytes[i++] = y; bytes[i++] = z; bytes[i++] = b;
+    }
+    let s = "";
+    for (let j = 0; j < bytes.length; j += 8192) s += String.fromCharCode(...bytes.subarray(j, j + 8192));
+    return btoa(s);
+  }
+
+  /** Aplica um retrato completo das edições (corrige quem ficou dessincronizado). */
+  importaEdicoes(b64) {
+    const s = atob(b64);
+    const novas = new Map();
+    for (let i = 0; i + 3 < s.length; i += 4)
+      novas.set(s.charCodeAt(i) + "," + s.charCodeAt(i + 1) + "," + s.charCodeAt(i + 2), s.charCodeAt(i + 3));
+    // desfaz o que este computador tinha e o retrato não tem (volta ao terreno original)
+    if ([...this.edicoes.keys()].some(k => !novas.has(k))) {
+      const original = new Mundo.Gerador(this.semente);
+      for (const k of this.edicoes.keys()) if (!novas.has(k)) {
+        const [x, y, z] = k.split(",").map(Number);
+        this.set(x, y, z, original.blocos[idx(x, y, z)], false);
+      }
+    }
+    this.edicoes = new Map();
+    for (const [k, b] of novas) {
+      const [x, y, z] = k.split(",").map(Number);
+      this.set(x, y, z, b, false);
+      this.edicoes.set(k, b);
+    }
+  }
+}
+
+/** Só gera o terreno (sem malhas), para consultar o mundo original. */
+Mundo.Gerador = class {
+  constructor(semente) {
+    const m = Object.create(Mundo.prototype);
+    m.blocos = new Uint8Array(L * L * H);
+    m.semente = semente;
+    m.gera();
+    this.blocos = m.blocos;
+  }
+};
+
+// faces: normal, cantos (ordem anti-horária vista de fora), índice da textura (1 topo, 2 lado, 3 baixo), luz
+const FACES = [
+  { n: [0, 1, 0], tex: 1, luz: 1.0, cantos: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]] },
+  { n: [0, -1, 0], tex: 3, luz: 0.5, cantos: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
+  { n: [1, 0, 0], tex: 2, luz: 0.8, cantos: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
+  { n: [-1, 0, 0], tex: 2, luz: 0.8, cantos: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
+  { n: [0, 0, 1], tex: 2, luz: 0.65, cantos: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
+  { n: [0, 0, -1], tex: 2, luz: 0.65, cantos: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]] },
+];
+// vizinhos de cada canto para a sombrinha: dois eixos da face, com o sinal do canto
+for (const f of FACES) {
+  const eixos = [0, 1, 2].filter(e => f.n[e] === 0);
+  f.ao = f.cantos.map(c => eixos.map(e => { const v = [0, 0, 0]; v[e] = c[e] ? 1 : -1; return v; }));
+}
+
+// ---------------------------------------------------------------- ruído determinístico
+export function hashTexto(t) {
+  let h = 2166136261;
+  for (const ch of String(t)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function aleatorio(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+function ruidoInteiro(x, z, s) {
+  let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263) ^ Math.imul(s, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function valorSuave3(x, y, z, s) {
+  const a = valorSuave(x, z + y * 31.7, s), b = valorSuave(x + 57.3, z + (y + 1) * 31.7, s);
+  const t = y - Math.floor(y);
+  return a + (b - a) * t * t * (3 - 2 * t);
+}
+function valorSuave(x, z, s) {
+  const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi;
+  const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+  const a = ruidoInteiro(xi, zi, s), b = ruidoInteiro(xi + 1, zi, s), c = ruidoInteiro(xi, zi + 1, s), d = ruidoInteiro(xi + 1, zi + 1, s);
+  return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+}
