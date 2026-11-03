@@ -151,7 +151,7 @@ export class Mundo {
       for (let y = 0; y < H; y++) {
         let b = AR;
         if (y < fundo) b = AR;
-        else if (y === 0) b = ROCHA;
+        else if (y === 0 || y === fundo || (y === fundo + 1 && (x * 31 + z * 17) % 3 === 0)) b = ROCHA;   // rocha-mãe embaixo da ilha
         else if (y < h - 3) b = 3;
         else if (y < h) b = praia ? 4 : montanha ? 3 : 2;
         else if (y === h) b = praia ? 4 : montanha ? (h >= 31 ? 12 : 3) : 1;   // neve (lã branca) no topo dos picos
@@ -183,6 +183,14 @@ export class Mundo {
       const y = this.topo(x, z);
       if (this.get(x, y, z) !== 1) continue;
       this.arvore(x, y, z, 4 + Math.floor(r() * 3));
+    }
+    // abóboras e melancias em moitinhas pela grama
+    for (let i = 0; i < 70; i++) {
+      const x = 4 + Math.floor(r() * (L - 8)), z = 4 + Math.floor(r() * (L - 8)), tipo = r() < 0.5 ? 42 : 43;
+      for (let k = 0; k < 3; k++) {
+        const xx = x + Math.floor(r() * 3) - 1, zz = z + Math.floor(r() * 3) - 1, y = this.topo(xx, zz);
+        if (this.get(xx, y, zz) === 1 && this.get(xx, y + 1, zz) === AR) this.blocos[idx(xx, y + 1, zz)] = tipo;
+      }
     }
     for (let i = 0; i < 900; i++) {
       const x = 1 + Math.floor(r() * (L - 2)), z = 1 + Math.floor(r() * (L - 2));

@@ -92,6 +92,7 @@ export class Combate {
   falta() { return Math.max(0, 1 - (performance.now() - (this.ultimoBalao || 0)) / (RECARGA_BALAO * 1000)); }
 
   joga(origem, dir) {
+    if (this.baloesLigados === false) return false;
     if (this.baloes <= 0) { this.ctx.mensagem("", "Sem balões! Entre na água para encher de novo.", true); return false; }
     if (this.falta() > 0) return false;
     this.ultimoBalao = performance.now();
@@ -139,6 +140,7 @@ export class Combate {
     } else if (m.tipo === "golpe") {
       if (m.para !== this.ctx.rede.id) { this.ctx.outros.get(m.para)?.boneco.machuca(); return; }
       const quem = this.ctx.outros.get(m.i)?.nome || "alguém";
+      if (m.arma === "balao" && this.baloesLigados === false) return;   // desligou os balões: não é molhado
       const kb = Array.isArray(m.kb) ? m.kb.map(n => Math.max(-9, Math.min(9, Number(n) || 0))) : [0, 4, 0];
       this.ctx.empurra(kb);                                  // balão e soco sempre empurram
       if (m.arma === "balao") { this.ctx.molhado(); return; }  // balão não tira vida

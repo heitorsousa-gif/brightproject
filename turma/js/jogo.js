@@ -1,6 +1,6 @@
 // BRIGHT (jogo da turma): tela de entrada, controles, física, construção e jogadores da sala.
 import * as THREE from "../vendor/three.module.min.js";
-import { AGUA, AR, BAU, BLOCOS, FLORES, PALETA_INICIAL, PASSAVEL, QUEBRAVEL, icone } from "./blocos.js";
+import { AGUA, AR, BANCADA, BAU, BLOCOS, FLORES, PALETA_INICIAL, PASSAVEL, PORTA, PORTA_ABERTA, QUEBRAVEL, icone } from "./blocos.js";
 import { Abelhas, Ceu, Vagalumes, claridade, corDoCeu, horaDoDia } from "./efeitos.js";
 import { som } from "./som.js";
 import { Mundo, L, H, geometriaBloco } from "./mundo.js";
@@ -189,13 +189,44 @@ const inventario = new Map();               // id do bloco -> quantidade (sobrev
 let vida = 20, abelhas, vagalumes;
 let combate, ceu;
 let mostraFps = !!guarda.get("fps"), sensib = guarda.get("sensib") || 1;
+let baloesLigados = guarda.get("baloes") !== false;    // quem só quer construir desliga e não é molhado
 som.liga(guarda.get("som") !== false);
 let cenaMao, cameraMao, mao, braco, blocoMao, blocoMaoId = -1, balanco = 0, passos = 0;
 
 // tempo (s) para quebrar cada bloco com a mão; o que cai quando quebra
 const DUREZA = { 1: 0.6, 2: 0.5, 3: 2.2, 4: 0.5, 5: 1.4, 6: 0.25, 7: 1.2, 8: 2.0, 9: 0.3, 13: 2.0, 14: 0.6, 18: 2.4,
-  19: 1.0, 23: 1.2, 24: 0.4, 26: 2.6, 27: 2.8, 28: 3.0, 29: 3.4, 30: 0.05, 31: 0.05 };
-const SOLTA = { 1: 2, 3: 13, 9: 0, 6: 0 };   // grama vira terra, pedra vira pedregulho, vidro e folhas somem
+  19: 1.0, 23: 1.2, 24: 0.4, 26: 2.6, 27: 2.8, 28: 3.0, 29: 3.4, 30: 0.05, 31: 0.05,
+  33: 1.4, 34: 1.2, 35: 1.2, 36: 2.2, 37: 2.2, 38: 1.2, 41: 1.8, 42: 0.8, 43: 0.8, 44: 0.5, 45: 2.0, 46: 3.0, 47: 3.5 };
+const SOLTA = { 1: 2, 3: 13, 9: 0, 6: 0, 35: 34 };   // grama vira terra, pedra vira pedregulho, vidro e folhas somem
+// ferramentas (itens, não blocos): cada uma acelera um tipo de bloco
+const PEDRAS = new Set([3, 8, 13, 18, 26, 27, 28, 29, 36, 37, 41, 45, 46, 47]);
+const MADEIRAS = new Set([5, 7, 23, 33, 34, 35, 38, 42, 43]);
+const TERRAS = new Set([1, 2, 4, 44]);
+const FERRAMENTAS = {
+  101: { nome: "Picareta de madeira", tipo: PEDRAS, forca: 2, cabo: "#8a6238", ponta: "#b8894f", forma: "picareta" },
+  102: { nome: "Picareta de pedra", tipo: PEDRAS, forca: 4, cabo: "#8a6238", ponta: "#8b8b8b", forma: "picareta" },
+  103: { nome: "Picareta de ferro", tipo: PEDRAS, forca: 6, cabo: "#8a6238", ponta: "#e6e6e6", forma: "picareta" },
+  104: { nome: "Machado de pedra", tipo: MADEIRAS, forca: 4, cabo: "#8a6238", ponta: "#8b8b8b", forma: "machado" },
+  105: { nome: "Pá de pedra", tipo: TERRAS, forca: 4, cabo: "#8a6238", ponta: "#8b8b8b", forma: "pa" },
+};
+const iconesFerramenta = {};
+function iconeFerramenta(id, tam = 40) {
+  if (!iconesFerramenta[id]) {
+    const f = FERRAMENTAS[id], cv = document.createElement("canvas");
+    cv.width = cv.height = 16;
+    const g = cv.getContext("2d"), px = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+    for (let i = 0; i < 11; i++) { px(3 + i, 12 - i, f.cabo); px(3 + i, 13 - i, "#5a3f22"); }    // cabo na diagonal
+    if (f.forma === "picareta") for (let i = 0; i < 9; i++) { px(6 + i, 2 + Math.abs(i - 4) * 0.5 | 0, f.ponta); px(6 + i, 3 + Math.abs(i - 4) * 0.5 | 0, f.ponta); }
+    if (f.forma === "machado") for (let y = 1; y < 7; y++) for (let x = 10; x < 15; x++) if (x - 10 + y > 2) px(x, y, f.ponta);
+    if (f.forma === "pa") for (let y = 1; y < 6; y++) for (let x = 10; x < 15; x++) px(x, y, f.ponta);
+    iconesFerramenta[id] = cv;
+  }
+  const out = document.createElement("canvas");
+  out.width = out.height = tam;
+  const o = out.getContext("2d"); o.imageSmoothingEnabled = false;
+  o.drawImage(iconesFerramenta[id], 0, 0, tam, tam);
+  return out;
+}
 const RECEITAS = [
   { faz: [7, 4], pede: [[5, 1]], nome: "4 Tábuas" },
   { faz: [23, 1], pede: [[7, 3], [26, 1]], nome: "Estante" },
@@ -209,16 +240,39 @@ const RECEITAS = [
   { faz: [11, 2], pede: [[12, 1], [26, 1]], nome: "2 Lãs pretas" },
   { faz: [19, 1], pede: [[14, 1], [28, 1]], nome: "Bloco Bright (colmeia + ouro)" },
   { faz: [14, 2], pede: [[30, 1], [31, 1], [7, 1]], nome: "2 Colmeias" },
+  { faz: [BANCADA, 1], pede: [[7, 4]], nome: "Bancada de trabalho" },
+  // estas precisam de uma bancada perto (até 4 blocos)
+  { faz: [101, 1], pede: [[7, 5]], nome: "Picareta de madeira", bancada: true },
+  { faz: [102, 1], pede: [[13, 3], [7, 2]], nome: "Picareta de pedra", bancada: true },
+  { faz: [103, 1], pede: [[27, 3], [7, 2]], nome: "Picareta de ferro", bancada: true },
+  { faz: [104, 1], pede: [[13, 3], [7, 2]], nome: "Machado de pedra", bancada: true },
+  { faz: [105, 1], pede: [[13, 1], [7, 2]], nome: "Pá de pedra", bancada: true },
+  { faz: [PORTA, 1], pede: [[7, 6]], nome: "Porta", bancada: true },
+  { faz: [36, 4], pede: [[13, 4]], nome: "4 Pedras lisas", bancada: true },
+  { faz: [37, 4], pede: [[36, 4]], nome: "4 Tijolos de pedra", bancada: true },
+  { faz: [38, 4], pede: [[7, 4], [26, 1]], nome: "4 Tábuas escuras", bancada: true },
+  { faz: [41, 4], pede: [[2, 4], [26, 1]], nome: "4 Terracotas", bancada: true },
+  { faz: [45, 4], pede: [[36, 4], [9, 1]], nome: "4 Quartzos", bancada: true },
+  { faz: [39, 2], pede: [[12, 1], [31, 1]], nome: "2 Lãs rosas" },
+  { faz: [40, 2], pede: [[15, 1], [17, 1]], nome: "2 Lãs ciano" },
+  { faz: [46, 1], pede: [[28, 4]], nome: "Bloco de ouro", bancada: true },
+  { faz: [47, 1], pede: [[29, 4]], nome: "Bloco de diamante", bancada: true },
 ];
+function bancadaPerto() {
+  const x0 = Math.floor(eu.pos.x), y0 = Math.floor(eu.pos.y), z0 = Math.floor(eu.pos.z);
+  for (let x = x0 - 4; x <= x0 + 4; x++) for (let y = y0 - 2; y <= y0 + 3; y++) for (let z = z0 - 4; z <= z0 + 4; z++)
+    if (mundo.get(x, y, z) === BANCADA) return true;
+  return false;
+}
 const criativo = () => modo === "criativo";
-const quantos = id => (id === BALAO ? (combate ? combate.baloes : 0) : criativo() ? Infinity : inventario.get(id) || 0);
-const nomeItem = id => (id === BALAO ? "Balão d'água" : BLOCOS[id]?.[0] || "");
-const iconeItem = (id, t) => (id === BALAO ? iconeBalao(t) : icone(id, t));
+const quantos = id => (id === BALAO ? (combate && baloesLigados ? combate.baloes : 0) : criativo() ? Infinity : inventario.get(id) || 0);
+const nomeItem = id => (id === BALAO ? "Balão d'água" : FERRAMENTAS[id] ? FERRAMENTAS[id].nome : BLOCOS[id]?.[0] || "");
+const iconeItem = (id, t) => (id === BALAO ? iconeBalao(t) : FERRAMENTAS[id] ? iconeFerramenta(id, t) : icone(id, t));
 function ganha(id, n = 1) {
   if (!id || criativo()) return;
   inventario.set(id, (inventario.get(id) || 0) + n);
   if (!paleta.includes(id)) {                 // entra na barra no primeiro espaço vazio
-    const vazio = paleta.findIndex((b, i) => i !== 8 && !quantos(b));   // o 9 é sempre do balão
+    const vazio = paleta.findIndex((b, i) => (i !== 8 || !baloesLigados) && !quantos(b));   // o 9 é do balão
     if (vazio >= 0) paleta[vazio] = id;
   }
   montaBarra();
@@ -339,6 +393,7 @@ function montaCena() {
     empurra: kb => { eu.vel.x += kb[0]; eu.vel.z += kb[2]; eu.vel.y = Math.max(eu.vel.y, kb[1]); eu.empurrado = 0.45; eu.chao = false; som.toca("soco"); },
     molhado: () => { som.toca("respingo"); molha(); } });
   ceu = new Ceu(cena, H + 14);
+  combate.baloesLigados = baloesLigados;
   meuBoneco = new Boneco(aparencia);
   meuBoneco.grupo.visible = false;
   cena.add(meuBoneco.grupo);
@@ -366,9 +421,10 @@ function redimensiona() {
 
 // ---------------------------------------------------------------- HUD
 function montaBarra() {
-  // o balão d'água mora sempre no último espaço (9) e não sai de lá
+  // o balão d'água mora sempre no último espaço (9) e não sai de lá (se a brincadeira estiver ligada)
   for (let i = 0; i < 8; i++) if (paleta[i] === BALAO) paleta[i] = 0;
-  paleta[8] = BALAO;
+  if (baloesLigados) paleta[8] = BALAO;
+  else if (paleta[8] === BALAO) paleta[8] = 0;
   $("barra").innerHTML = "";
   paleta.forEach((id, i) => {
     const d = document.createElement("div");
@@ -415,7 +471,7 @@ function trocaModo(m) {
 }
 /** Balão d'água entra na barra quando o modo batalha liga e sai quando desliga. */
 function ajustaBalao() {
-  if (!paleta.includes(BALAO)) paleta[8] = BALAO;
+  if (baloesLigados && !paleta.includes(BALAO)) paleta[8] = BALAO;
   $("batalha").classList.toggle("esconde", !combate?.podeBrigar());
   montaBarra();
 }
@@ -441,20 +497,21 @@ function montaInventario() {
   const titulo = $("inventario").querySelector("h2"), dica = $("inventario").querySelector("p");
   g.innerHTML = "";
   const poeNaBarra = id => {
-    const i = selecionado === 8 ? 0 : selecionado;           // o último espaço é dos balões
+    const i = selecionado === 8 && baloesLigados ? 0 : selecionado;   // o último espaço é dos balões
     paleta[i] = id; selecionado = i;
     if (criativo()) guarda.set("paleta", paleta.slice(0, 8)); montaBarra(); fechaPaineis();
   };
   if (criativo()) {
     titulo.textContent = "Todos os blocos";
     dica.textContent = "Clique num bloco para colocá-lo no espaço selecionado da barra.";
-    BLOCOS.forEach((def, id) => {
-      if (!def || id === 20 || id === BAU) return;
+    const ids = [];
+    BLOCOS.forEach((def, id) => { if (def && id !== 20 && id !== BAU && id !== PORTA_ABERTA && id !== AGUA) ids.push(id); });
+    for (const id of [...ids, ...Object.keys(FERRAMENTAS).map(Number)]) {
       const b = document.createElement("button");
-      b.appendChild(icone(id, 40)); b.appendChild(document.createTextNode(def[0]));
+      b.appendChild(iconeItem(id, 40)); b.appendChild(document.createTextNode(nomeItem(id)));
       b.onclick = () => poeNaBarra(id);
       g.appendChild(b);
-    });
+    }
     return;
   }
   titulo.textContent = "Inventário e receitas";
@@ -463,23 +520,26 @@ function montaInventario() {
   if (!meus.length) g.appendChild(Object.assign(document.createElement("div"), { textContent: "Ainda vazio: segure o clique num bloco para minerar.", style: "color:#bbb;grid-column:1/-1" }));
   for (const [id, n] of meus) {
     const b = document.createElement("button");
-    b.appendChild(icone(id, 40)); b.appendChild(document.createTextNode(`${BLOCOS[id][0]} ×${n}`));
+    b.appendChild(iconeItem(id, 40)); b.appendChild(document.createTextNode(`${nomeItem(id)} ×${n}`));
     b.onclick = () => poeNaBarra(id);
     g.appendChild(b);
   }
-  const t = document.createElement("h2"); t.textContent = "Receitas"; t.style.cssText = "grid-column:1/-1;margin:12px 0 0";
+  const temBancada = bancadaPerto();
+  const t = document.createElement("h2");
+  t.textContent = temBancada ? "Receitas (bancada perto: todas liberadas)" : "Receitas (fique perto de uma bancada para as de ferramenta e porta)";
+  t.style.cssText = "grid-column:1/-1;margin:12px 0 0;font-size:17px";
   g.appendChild(t);
   for (const r of RECEITAS) {
-    const pode = r.pede.every(([id, n]) => (inventario.get(id) || 0) >= n);
+    const pode = r.pede.every(([id, n]) => (inventario.get(id) || 0) >= n) && (!r.bancada || temBancada);
     const b = document.createElement("button");
     b.className = "receita"; b.disabled = !pode;
-    b.appendChild(icone(r.faz[0], 40));
+    b.appendChild(iconeItem(r.faz[0], 40));
     b.appendChild(document.createTextNode(r.nome));
     const pede = document.createElement("small");
-    pede.textContent = r.pede.map(([id, n]) => `${n} ${BLOCOS[id][0]}`).join(" + ");
+    pede.textContent = r.pede.map(([id, n]) => `${n} ${nomeItem(id)}`).join(" + ") + (r.bancada && !temBancada ? " · precisa de bancada" : "");
     b.appendChild(pede);
     b.onclick = () => {
-      if (!r.pede.every(([id, n]) => (inventario.get(id) || 0) >= n)) return;
+      if (!r.pede.every(([id, n]) => (inventario.get(id) || 0) >= n) || (r.bancada && !bancadaPerto())) return;
       for (const [id, n] of r.pede) inventario.set(id, inventario.get(id) - n);
       ganha(r.faz[0], r.faz[1]);
       montaInventario();
@@ -570,6 +630,15 @@ function montaPausa() {
   cod.classList.toggle("esconde", !(souProfessor || rede.ehHost));
   cod.innerHTML = `<small>Código da sala</small><b>${rede.sala}</b><small>${rede.lista.length ? rede.lista.length + " nomes na lista da turma" : "sem lista: qualquer nome entra"}</small>`;
   botao("Voltar ao jogo", voltaAoJogo, "amarelo");
+  botao(`Balões d'água: ${baloesLigados ? "ligados" : "desligados (só construir)"}`, () => {
+    baloesLigados = !baloesLigados; guarda.set("baloes", baloesLigados); combate.baloesLigados = baloesLigados;
+    mensagem("", baloesLigados ? "Balões ligados: você joga e pode ser molhado." : "Balões desligados: ninguém te molha nem te empurra com balão.", true);
+    montaBarra(); montaPausa();
+  });
+  botao(combate.liberado ? `Modo batalha: ${combate.ativo ? "ligado" : "desligado"}` : "Modo batalha: o professor não liberou", () => {
+    if (!combate.liberado) return;
+    combate.alterna(); ajustaBalao(); mostraVida(); montaPausa();
+  });
   botao(`Mostrar FPS: ${mostraFps ? "sim" : "não"}`, () => { mostraFps = !mostraFps; guarda.set("fps", mostraFps); $("fps").classList.toggle("esconde", !mostraFps); montaPausa(); });
   const gr = guarda.get("graficos") || "normal";
   const nomesGr = { leve: "Leve", normal: "Normal", longe: "Longe" };
@@ -613,6 +682,8 @@ document.addEventListener("mousedown", e => {
   if (e.button === 2) {
     const a = alvo();
     if (a && a.b === BAU) { abreBau(a); return; }
+    if (a && (a.b === PORTA || a.b === PORTA_ABERTA)) { alternaPorta(a); return; }
+    if (a && a.b === BANCADA && !criativo()) { montaInventario(); abrePainel("inventario"); return; }
     if (paleta[selecionado] === BALAO) { if (combate.joga(olho(), direcaoOlhar())) { bate(); som.toca("balao"); montaBarra(); } return; }
     coloca();
   }
@@ -678,12 +749,13 @@ for (const b of document.querySelectorAll("#emotes [data-emote]")) b.onclick = (
 let bauAberto = null;
 function conteudoBau(a) {
   if (Math.abs(a.x - Math.floor(L / 2)) < 8 && Math.abs(a.z - Math.floor(L / 2)) < 8)
-    return { tipo: "materiais", itens: [7, 8, 9, 10, 11, 12, 15, 16, 17, 21, 22, 13, 18, 19, 14, 24, 4, 23].map(id => [id, 16]) };
+    return { tipo: "materiais", itens: [7, 8, 9, 10, 11, 12, 15, 16, 17, 21, 22, 39, 40, 13, 18, 19, 14, 24, 4, 23, 36, 37, 38, 41, 42, 43, 44, 45]
+      .map(id => [id, 16]).concat([[BANCADA, 1], [PORTA, 4]]) };
   const pego = guarda.get("baus_" + rede.sala) || [];
   if (pego.includes(a.x + "," + a.y + "," + a.z)) return { tipo: "tesouro", itens: [] };
   let s = (a.x * 73856093) ^ (a.z * 19349663) ^ (a.y * 83492791);
   const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-  const opcoes = [[7, 12], [8, 10], [9, 8], [10, 8], [15, 8], [16, 8], [17, 8], [19, 3], [24, 4], [26, 6], [27, 4], [28, 3], [29, 1], [14, 4]];
+  const opcoes = [[7, 12], [8, 10], [9, 8], [10, 8], [15, 8], [16, 8], [17, 8], [19, 3], [24, 4], [26, 6], [27, 4], [28, 3], [29, 1], [14, 4], [102, 1], [104, 1], [105, 1], [46, 1]];
   const itens = [];
   for (let i = 0; i < 4; i++) { const [id, n] = opcoes[Math.floor(r() * opcoes.length)]; itens.push([id, n]); }
   return { tipo: "tesouro", itens };
@@ -703,7 +775,7 @@ function montaBau() {
   g.innerHTML = "";
   for (const [id, n] of c.itens) {
     const b = document.createElement("button");
-    b.appendChild(icone(id, 40)); b.appendChild(document.createTextNode(`${BLOCOS[id][0]} ×${n}`));
+    b.appendChild(iconeItem(id, 40)); b.appendChild(document.createTextNode(`${nomeItem(id)} ×${n}`));
     b.onclick = () => {
       if (c.tipo === "tesouro") {
         for (const [i2, n2] of c.itens) recebeDoBau(i2, n2);
@@ -792,6 +864,10 @@ function quebra() {
   if (mundo.set(a.x, a.y, a.z, AR)) {
     som.toca("quebra");
     rede.enviaEdicao(a.x, a.y, a.z, AR);
+    if (a.b === PORTA || a.b === PORTA_ABERTA) for (const dy of [1, -1]) {   // a outra metade da porta vai junto
+      const o = mundo.get(a.x, a.y + dy, a.z);
+      if ((o === PORTA || o === PORTA_ABERTA) && mundo.set(a.x, a.y + dy, a.z, AR)) { rede.enviaEdicao(a.x, a.y + dy, a.z, AR); break; }
+    }
     ganha(a.b in SOLTA ? SOLTA[a.b] : a.b);
     // flor em cima de um bloco quebrado cai junto
     const cima = mundo.get(a.x, a.y + 1, a.z);
@@ -811,11 +887,23 @@ function minera(dt) {
   if (progresso < 0) progresso = 0;
   const chave = a.x + "," + a.y + "," + a.z;
   if (chave !== alvoMinerando) { alvoMinerando = chave; progresso = 0; }
-  progresso += dt / (DUREZA[a.b] || 1);
+  const ferr = FERRAMENTAS[paleta[selecionado]];
+  progresso += dt * (ferr && ferr.tipo.has(a.b) ? ferr.forca : 1) / (DUREZA[a.b] || 1);
   if (balanco <= 0) balanco = 1;              // continua batendo enquanto minera
   racha.position.set(a.x + 0.5, a.y + 0.5, a.z + 0.5);
   racha.material.opacity = Math.min(0.6, progresso * 0.6);
   if (progresso >= 1) { quebra(); progresso = 0; alvoMinerando = null; racha.material.opacity = 0; }
+}
+function alternaPorta(a) {
+  bate();
+  const novo = a.b === PORTA ? PORTA_ABERTA : PORTA;
+  for (const dy of [0, 1, -1]) {
+    const y = a.y + dy;
+    if (dy && mundo.get(a.x, y, a.z) !== a.b) continue;
+    if (mundo.set(a.x, y, a.z, novo)) rede.enviaEdicao(a.x, y, a.z, novo);
+    if (dy) break;
+  }
+  som.toca("coloca", 0.6);
 }
 function coloca() {
   if (travado && !rede.ehHost) return mensagem("", "A construção está travada pelo professor.", true);
@@ -829,8 +917,14 @@ function coloca() {
   if (ocupa(eu.pos)) return;
   for (const o of outros.values()) if (ocupa(o.boneco.grupo.position)) return;
   const b = paleta[selecionado];
-  if (!b || b === BALAO || quantos(b) <= 0) return;
+  if (!b || b === BALAO || FERRAMENTAS[b] || quantos(b) <= 0) return;
   bate();
+  if (b === PORTA) {                                  // porta tem dois blocos de altura
+    if (mundo.get(x, y + 1, z) !== AR || ocupa(eu.pos) || !gasta(b)) return;
+    for (const dy of [0, 1]) if (mundo.set(x, y + dy, z, PORTA)) rede.enviaEdicao(x, y + dy, z, PORTA);
+    som.toca("coloca");
+    return;
+  }
   if (FLORES.has(b) && mundo.get(x, y - 1, z) !== 1 && mundo.get(x, y - 1, z) !== 2) return;   // flor só na grama/terra
   if (!gasta(b)) return;
   if (mundo.set(x, y, z, b)) { rede.enviaEdicao(x, y, z, b); som.toca("coloca"); }
@@ -971,15 +1065,26 @@ function sincronizaOutros(dt) {
 
 // ---------------------------------------------------------------- mão em primeira pessoa
 const DIR_BRACO = new THREE.Vector3(), BAIXO = new THREE.Vector3(0, -1, 0);
+const matsFerramenta = {};
+function materialFerramenta(id) {
+  if (!matsFerramenta[id]) {
+    const t = new THREE.CanvasTexture(iconeFerramenta(id, 16));
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+    matsFerramenta[id] = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide });
+  }
+  return matsFerramenta[id];
+}
 const GIRO_BRACO = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7);
 function atualizaMao(dt, velH) {
   const id = paleta[selecionado];
   const segura = id && quantos(id) > 0 ? id : 0;
   if (segura !== blocoMaoId) {
     blocoMaoId = segura;
-    if (segura && segura !== BALAO) { blocoMao.geometry.dispose(); blocoMao.geometry = geometriaBloco(segura); }
-    else if (segura === BALAO) { blocoMao.geometry.dispose(); blocoMao.geometry = new THREE.SphereGeometry(0.26, 12, 10); }
-    blocoMao.material = segura === BALAO ? combate.matBalao : mundo.material;
+    blocoMao.geometry.dispose();
+    if (FERRAMENTAS[segura]) blocoMao.geometry = new THREE.PlaneGeometry(1.7, 1.7);
+    else if (segura && segura !== BALAO) blocoMao.geometry = geometriaBloco(segura);
+    else if (segura === BALAO) blocoMao.geometry = new THREE.SphereGeometry(0.26, 12, 10);
+    blocoMao.material = segura === BALAO ? combate.matBalao : FERRAMENTAS[segura] ? materialFerramenta(segura) : mundo.material;
     blocoMao.visible = !!segura;
     braco.visible = !segura;                    // mão vazia mostra o braço; com bloco, mostra o bloco
   }
@@ -1124,6 +1229,9 @@ if (params.get("teste")) {
     abreBau: (x, y, z) => abreBau({ x, y, z, b: BAU }),
     baus: () => mundo.baus,
     pausa: () => abrePausa(),
+    ganha: (id, n) => ganha(id, n),
+    porta: (x, y, z) => alternaPorta({ x, y, z, b: mundo.get(x, y, z) }),
+    menuTextos: () => [...$("pausa").querySelectorAll(".botoes button")].map(b => b.textContent),
     baloes: () => combate.baloes,
     protegido: (x, y, z) => mundo.protegido(x, y, z),
     placa: () => mundo.placa,

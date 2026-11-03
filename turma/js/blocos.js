@@ -37,13 +37,29 @@ export const BLOCOS = [
   ["Flor amarela", "flor_amarela", "flor_amarela", "flor_amarela", true],
   ["Flor vermelha", "flor_vermelha", "flor_vermelha", "flor_vermelha", true],
   ["Baú", "bau_topo", "bau_frente", "bau_topo"],
+  ["Bancada de trabalho", "bancada_topo", "bancada_lado", "tabuas"],          // 33
+  ["Porta", "porta", "porta", "porta"],                                     // 34 fechada
+  ["Porta aberta", "porta_aberta", "porta_aberta", "porta_aberta", true],   // 35 (dá para passar)
+  ["Pedra lisa", "pedra_lisa", "pedra_lisa", "pedra_lisa"],
+  ["Tijolo de pedra", "tijolo_pedra", "tijolo_pedra", "tijolo_pedra"],
+  ["Tábuas escuras", "tabuas_escuras", "tabuas_escuras", "tabuas_escuras"],
+  ["Lã rosa", "la_rosa", "la_rosa", "la_rosa"],
+  ["Lã ciano", "la_ciano", "la_ciano", "la_ciano"],
+  ["Terracota", "terracota", "terracota", "terracota"],
+  ["Abóbora", "abobora_topo", "abobora_lado", "abobora_topo"],
+  ["Melancia", "melancia_topo", "melancia_lado", "melancia_topo"],
+  ["Feno", "feno_topo", "feno_lado", "feno_topo"],
+  ["Quartzo", "quartzo", "quartzo", "quartzo"],
+  ["Bloco de ouro", "ouro", "ouro", "ouro"],
+  ["Bloco de diamante", "diamante", "diamante", "diamante"],                // 47
 ];
+export const BANCADA = 33, PORTA = 34, PORTA_ABERTA = 35;
 export const BAU = 32;
 export const ROCHA = 20;
 export const AGUA = 25;
 export const FLORES = new Set([30, 31]);
 /** Blocos que não seguram ninguém (dá para atravessar). */
-export const PASSAVEL = id => id === AR || id === AGUA || FLORES.has(id);
+export const PASSAVEL = id => id === AR || id === AGUA || id === 35 || FLORES.has(id);
 export const QUEBRAVEL = id => id !== AR && id !== ROCHA && id !== 32;   // baús ficam no lugar
 export const TRANSPARENTE = id => id === AR || !!(BLOCOS[id] && BLOCOS[id][4]);
 export const PALETA_INICIAL = [1, 2, 3, 7, 8, 9, 10, 11, 14];
@@ -201,7 +217,7 @@ for (const [nome, cor] of [["flor_amarela", "#ffd83b"], ["flor_vermelha", "#e23a
   };
 }
 const LAS = { la_amarela: "#f2c12e", la_preta: "#1f1f22", la_branca: "#e9ecef", la_azul: "#2f5fb3",
-  la_vermelha: "#b8322b", la_verde: "#4f8a2b", la_laranja: "#e3782a", la_roxa: "#7a3fa8" };
+  la_vermelha: "#b8322b", la_verde: "#4f8a2b", la_laranja: "#e3782a", la_roxa: "#7a3fa8", la_rosa: "#e98bb0", la_ciano: "#2a9a9e" };
 for (const [nome, base] of Object.entries(LAS)) {
   DESENHOS[nome] = p => {
     const [r, g, b] = hex(base);
@@ -210,6 +226,59 @@ for (const [nome, base] of Object.entries(LAS)) {
     for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) p.px(x, y, v(((x + y * 2) % 4 === 0 ? -12 : 0) + Math.floor(rr() * 10) - 5));
   };
 }
+
+// ---- blocos novos
+const madeira = (p, cores, borda, seed) => {
+  const r = rnd(seed);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++)
+    p.px(x, y, y % 4 === 3 || x === ((y >> 2) % 2 ? 4 : 11) ? borda : cores[Math.floor(r() * cores.length)]);
+};
+Object.assign(DESENHOS, {
+  bancada_topo(p) {
+    madeira(p, ["#b8894f", "#ad7f47", "#c19256"], "#7a5a32", 61);
+    for (let i = 0; i < T; i++) { p.px(i, 0, "#5a4026"); p.px(i, 15, "#5a4026"); p.px(0, i, "#5a4026"); p.px(15, i, "#5a4026"); }
+    for (let i = 3; i < 13; i++) { p.px(i, 7, "#5a4026"); p.px(7, i, "#5a4026"); }   // grade da bancada
+  },
+  bancada_lado(p) {
+    madeira(p, ["#9c7444", "#916a3d", "#a67c49"], "#6b4e2b", 62);
+    for (let x = 2; x < 6; x++) for (let y = 3; y < 7; y++) p.px(x, y, "#8d8d8d");        // martelo e serrote
+    for (let y = 7; y < 13; y++) p.px(4, y, "#5a4026");
+    for (let x = 9; x < 14; x++) for (let y = 4; y < 6; y++) p.px(x, y, "#b9b9b9");
+  },
+  porta(p) {
+    madeira(p, ["#a8784a", "#9e7043", "#b28050"], "#6e4f2c", 63);
+    for (let i = 0; i < T; i++) { p.px(0, i, "#5a3f22"); p.px(15, i, "#5a3f22"); }
+    for (let x = 3; x < 13; x++) for (let y = 2; y < 7; y++) p.px(x, y, x === 7 || x === 8 ? "#6e4f2c" : "#c9e6f0");   // janelinha
+    p.px(12, 9, "#f2c12e"); p.px(12, 10, "#c79a1f");                                                       // maçaneta
+  },
+  porta_aberta(p) {                       // só o batente: o resto é vazio para passar
+    for (let i = 0; i < T; i++) { p.px(0, i, "#6e4f2c"); p.px(1, i, "#8a6238"); p.px(i, 0, "#6e4f2c"); }
+  },
+  pedra_lisa(p) {
+    p.ruido(["#9a9a9a", "#a2a2a2", "#959595"], 64);
+    for (let i = 0; i < T; i++) { p.px(i, 0, "#b3b3b3"); p.px(i, 15, "#7a7a7a"); p.px(0, i, "#b3b3b3"); p.px(15, i, "#7a7a7a"); }
+  },
+  tijolo_pedra(p) {
+    p.ruido(["#8c8c8c", "#858585", "#939393"], 65);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++)
+      if (y % 8 === 7 || (x + ((y >> 3) % 2) * 8) % 16 === 15) p.px(x, y, "#5e5e5e");
+  },
+  tabuas_escuras: p => madeira(p, ["#5c3d22", "#53361e", "#664427"], "#3a2614", 66),
+  terracota: p => p.ruido(["#a35a3c", "#9c5536", "#ab6142", "#96503a"], 67),
+  abobora_topo(p) { p.ruido(["#d9851e", "#cf7c1a", "#e08f27"], 68); for (let y = 6; y < 10; y++) for (let x = 6; x < 10; x++) p.px(x, y, "#4f6b21"); },
+  abobora_lado(p) { for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) p.px(x, y, x % 4 === 0 ? "#b5661a" : (x + y) % 5 ? "#e08f27" : "#d4821f"); },
+  melancia_topo(p) { p.ruido(["#3f8a2a", "#4c9a31", "#35761f"], 69); for (let y = 6; y < 10; y++) for (let x = 6; x < 10; x++) p.px(x, y, "#6b4b1f"); },
+  melancia_lado(p) { for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) p.px(x, y, (x + Math.floor(y / 3)) % 4 < 2 ? "#2f6d1f" : "#5aa83a"); },
+  feno_topo(p) { p.ruido(["#d6b33c", "#c9a634", "#e0bd47"], 70); for (let i = 2; i < 14; i++) { p.px(i, 5, "#8f4b23"); p.px(i, 10, "#8f4b23"); } },
+  feno_lado(p) {
+    const r = rnd(71);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) p.px(x, y, ["#d6b33c", "#c9a634", "#b8962b"][Math.floor(r() * 3)]);
+    for (let x = 0; x < T; x++) { p.px(x, 3, "#8f4b23"); p.px(x, 12, "#8f4b23"); }
+  },
+  quartzo(p) { p.ruido(["#ece6df", "#e5dfd7", "#f3eee8"], 72); for (let i = 0; i < T; i++) { p.px(i, 0, "#fffaf4"); p.px(0, i, "#fffaf4"); p.px(i, 15, "#cfc7bd"); p.px(15, i, "#cfc7bd"); } },
+  ouro(p) { p.ruido(["#f5cc2e", "#f0c020", "#fbd94a", "#e3ae17"], 73); for (let i = 1; i < 15; i++) { p.px(i, 1, "#fff2a6"); p.px(1, i, "#fff2a6"); } },
+  diamante(p) { p.ruido(["#5fe3e0", "#4fd6d3", "#7debe8", "#3cc2bf"], 74); for (let i = 1; i < 15; i++) { p.px(i, 1, "#d6ffff"); p.px(1, i, "#d6ffff"); } },
+});
 
 /** Abelhinha 10x8 (a mesma do uniforme, em versão bloco). */
 export function abelha(p, ox, oy) {

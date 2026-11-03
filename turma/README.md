@@ -55,6 +55,15 @@ clique direito joga (um a cada 0,7 segundo, e o espaço 9 fica apagado enquanto 
 vida**. Para encher de novo, é só encostar em qualquer água: enchem na hora. O clique esquerdo dá um
 soquinho (no ar também), e num colega empurra de leve.
 
+**Crafting:** com 4 tábuas se faz a **bancada de trabalho**. Perto dela (ou clicando nela com o botão
+direito) liberam as receitas de picareta (madeira, pedra e ferro), machado, pá, porta, pedra lisa,
+tijolo de pedra, tábuas escuras, terracota, quartzo e blocos de ouro e diamante. As ferramentas quebram
+o tipo certo de bloco 2 a 6 vezes mais rápido. A porta tem dois blocos de altura e abre com o clique
+direito. Embaixo da ilha há uma camada de rocha-mãe que não quebra.
+
+**Balões no Esc:** quem só quer construir desliga os balões no menu Esc; aí não joga e ninguém molha
+nem empurra essa pessoa com balão. O modo batalha também liga e desliga por ali.
+
 **Emotes (G):** 6-7 (mexe os braços para cima e para baixo), tchau, dança e palmas. Todo mundo vê.
 
 **Modo batalha (opcional):** o professor libera com `/combate`; cada aluno liga com **B** (fica com ⚔
