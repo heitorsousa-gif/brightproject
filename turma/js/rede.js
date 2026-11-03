@@ -41,6 +41,7 @@ export class Rede {
     this.filaEdicoes = [];
     this.travado = false;
     this.modo = "sobrevivencia";
+    this.combate = false;
     this.inicio = Date.now();
     this.g = opts.ganchos || {};
   }
@@ -60,7 +61,7 @@ export class Rede {
       this.cli.on("connect", () => {
         this.g.status?.("conectado");
         this.cli.subscribe([this.t("sala"), this.t("estado"), this.t("mundo"), this.t("edit"), this.t("chat"),
-          this.t("sai/+"), this.t("expulso")], { qos: 1 });
+          this.t("sai/+"), this.t("expulso"), this.t("evento")], { qos: 1 });
         if (this.ehHost) this.viraHost(true);
         if (primeira) { primeira = false; clearTimeout(tempo); resolve(); }
       });
@@ -103,10 +104,14 @@ export class Rede {
   }
 
   // ---------------------------------------------------------------- envio
-  enviaEstado(p, r, v, f) {
+  enviaEvento(m) {
+    if (this.cli?.connected) this.cli.publish(this.t("evento"), JSON.stringify({ ...m, i: this.id }), { qos: 0 });
+  }
+
+  enviaEstado(p, r, v, f, b = false) {
     if (!this.cli?.connected) return;
     const agora = Date.now();
-    const msg = { p: p.map(n => Math.round(n * 100) / 100), r: r.map(n => Math.round(n * 1000) / 1000), v: Math.round(v * 10) / 10, f: f ? 1 : 0 };
+    const msg = { p: p.map(n => Math.round(n * 100) / 100), r: r.map(n => Math.round(n * 1000) / 1000), v: Math.round(v * 10) / 10, f: f ? 1 : 0, b: b ? 1 : 0 };
     if (!this._ultIdent || agora - this._ultIdent > 2000) { msg.n = this.nome; msg.ap = this.aparencia; this._ultIdent = agora; }
     if (this.ehHost) this.recebeUp(this.id, msg);
     else this.cli.publish(this.t("up/" + this.id), JSON.stringify(msg), { qos: 0 });
@@ -135,6 +140,8 @@ export class Rede {
 
   trava(sim) { if (this.ehHost) { this.travado = sim; this.g.trava?.(sim); } }
 
+  defineCombate(sim) { if (this.ehHost) { this.combate = sim; this.g.combate?.(sim); } }
+
   defineModo(m) { if (this.ehHost) { this.modo = m; this.g.modo?.(m); } }
 
   /** Apaga a sala do servidor (só o anfitrião, ao encerrar a aula). */
@@ -155,7 +162,7 @@ export class Rede {
     if (m.ap) j.ap = m.ap;
     if (Array.isArray(m.p) && m.p.length === 3) j.p = m.p.map(Number);
     if (Array.isArray(m.r) && m.r.length === 2) j.r = m.r.map(Number);
-    j.v = Number(m.v) || 0; j.f = m.f ? 1 : 0;
+    j.v = Number(m.v) || 0; j.f = m.f ? 1 : 0; j.b = m.b ? 1 : 0;
     j.visto = Date.now();
     this.jogadores.set(id, j);
   }
@@ -167,10 +174,10 @@ export class Rede {
     const comInfo = !this._ultInfo || agora - this._ultInfo > 1500;
     for (const [id, j] of this.jogadores) {
       if (!j.p) continue;
-      lista.push([id, ...j.p, ...(j.r || [0, 0]), j.v || 0, j.f || 0]);
+      lista.push([id, ...j.p, ...(j.r || [0, 0]), j.v || 0, j.f || 0, j.b || 0]);
       if (comInfo) info[id] = { n: j.n, ap: j.ap };
     }
-    const msg = { h: this.id, j: lista, lk: this.travado ? 1 : 0, md: this.modo, ini: this.inicio };
+    const msg = { h: this.id, j: lista, lk: this.travado ? 1 : 0, md: this.modo, cb: this.combate ? 1 : 0, ini: this.inicio };
     if (comInfo) { msg.i = info; this._ultInfo = agora; }
     this.cli.publish(this.t("estado"), JSON.stringify(msg), { qos: 0 });
     this.aplicaEstado(msg);
@@ -227,6 +234,9 @@ export class Rede {
       case "chat":
         if (typeof m.t === "string") this.g.chat?.({ id: m.i, nome: String(m.n || "?").slice(0, 16), texto: m.t.slice(0, 200), aviso: !!m.a && m.i === this.hostId });
         break;
+      case "evento":
+        if (m.i !== this.id) this.g.evento?.(m);
+        break;
       case "expulso":
         if (m.i === this.id && m.por === this.hostId) { this.g.expulso?.(); this.cli.end(true); }
         break;
@@ -238,14 +248,16 @@ export class Rede {
     if (m.h !== this.hostId) { this.hostId = m.h; }
     if (m.ini) this.inicio = m.ini;
     if ((m.md === "criativo" || m.md === "sobrevivencia") && m.md !== this.modo) { this.modo = m.md; this.g.modo?.(m.md); }
+    const comb = !!m.cb;
+    if (comb !== this.combate) { this.combate = comb; this.g.combate?.(comb); }
     const travar = !!m.lk;
     if (travar !== this.travado) { this.travado = travar; this.g.trava?.(travar); }
     const vistos = new Set();
     for (const linha of m.j || []) {
-      const [id, x, y, z, yaw, pitch, v, f] = linha;
+      const [id, x, y, z, yaw, pitch, v, f, b] = linha;
       vistos.add(id);
       const j = this.jogadores.get(id) || { n: "?", ap: null };
-      j.p = [x, y, z]; j.r = [yaw, pitch]; j.v = v; j.f = f; j.visto = Date.now();
+      j.p = [x, y, z]; j.r = [yaw, pitch]; j.v = v; j.f = f; j.b = b ? 1 : 0; j.visto = Date.now();
       if (m.i && m.i[id]) { j.n = String(m.i[id].n || "?").slice(0, 16); j.ap = m.i[id].ap; }
       this.jogadores.set(id, j);
     }

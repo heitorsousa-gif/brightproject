@@ -12,40 +12,47 @@ button{font:inherit;cursor:pointer}
 canvas#tela{position:fixed;inset:0;width:100%;height:100%;display:block}
 .esconde{display:none!important}
 
-/* ---------- entrada ---------- */
-#entrada{position:fixed;inset:0;z-index:10;overflow:auto;background:
-  repeating-linear-gradient(60deg,rgba(0,0,0,.05) 0 18px,transparent 18px 36px),linear-gradient(160deg,#ffd84a,#f2b51e 60%,#e3961a)}
-.cartao{max-width:980px;margin:24px auto;padding:22px;background:var(--pr);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.35);
-  display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px}
-.topo{grid-column:1/-1;display:flex;align-items:center;gap:14px}
-.topo h1{margin:0;font-size:30px;letter-spacing:1px}
-.topo h1 b{color:var(--am)}
-.topo p{margin:2px 0 0;color:#c9c9cf;font-size:14px}
-.selo{width:54px;height:54px;border-radius:14px;background:var(--am);display:grid;place-items:center;flex:none}
-.selo canvas{width:44px;height:44px;image-rendering:pixelated}
-label.t{display:block;font-size:12px;font-weight:700;letter-spacing:2px;color:var(--am);margin:14px 0 6px}
-input.txt{width:100%;font:600 18px system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid #444;background:#111;color:#fff;outline:none}
-input.txt:focus{border-color:var(--am)}
-.opcoes{display:flex;flex-wrap:wrap;gap:8px}
-.op{padding:8px 12px;border-radius:10px;border:2px solid #444;background:#222;color:#eee;font-weight:600}
-.op[aria-pressed="true"]{border-color:var(--am);background:#3a3216;color:#fff}
-.cor{width:34px;height:34px;border-radius:50%;border:3px solid #444}
-.cor[aria-pressed="true"]{border-color:var(--am);transform:scale(1.08)}
-.acoes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
-.bloco{background:#26272c;border-radius:14px;padding:14px}
-.bloco h3{margin:0 0 6px;font-size:16px}
-.bloco p{margin:0 0 10px;color:#bbb;font-size:13px}
-.grande{width:100%;padding:12px;border:0;border-radius:12px;font-weight:800;font-size:16px;letter-spacing:1px}
-.amarelo{background:var(--am);color:var(--pr)} .amarelo:hover{background:var(--am2)}
-.claro{background:#fff;color:var(--pr)}
-.linha{display:flex;gap:8px} .linha input{flex:1;text-transform:uppercase;letter-spacing:4px;text-align:center}
-#erro{color:#ffb3b5;min-height:20px;margin-top:10px;font-weight:600}
-.previa{background:linear-gradient(#87c9ec,#cfeafa);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:380px;position:relative;overflow:hidden}
-.previa canvas{width:100%;height:100%;position:absolute;inset:0}
-.previa span{position:relative;z-index:1;margin:10px;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.45);font-size:13px}
-.ajuda-entrada{grid-column:1/-1;color:#aaa;font-size:13px;line-height:1.5}
-.ajuda-entrada b{color:#eee}
-@media (max-width:820px){.cartao{grid-template-columns:1fr;margin:12px}.acoes{grid-template-columns:1fr}.previa{min-height:280px}}
+/* ---------- entrada (estilo tela inicial do Minecraft) ---------- */
+@font-face{font-family:"Pixelify";src:url(vendor/pixelify-sans.woff2) format("woff2");font-weight:400 700;font-display:swap}
+#entrada{position:fixed;inset:0;z-index:10;overflow:auto;background:#3a6f96;font-family:"Pixelify",system-ui,sans-serif}
+#fundo{position:fixed;inset:0;width:100%;height:100%;display:block;filter:blur(1.5px) saturate(1.1)}
+#entrada:after{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.05),rgba(0,0,0,.45));pointer-events:none}
+.menu{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:22px 18px 30px}
+.logo{text-align:center;position:relative;margin:6px 0 18px}
+.logo h1{margin:0;font-size:clamp(46px,8vw,92px);font-weight:700;letter-spacing:4px;line-height:1;color:#ffd84a;
+  text-shadow:0 4px 0 #b8860b,0 8px 0 #6b4a05,0 10px 18px rgba(0,0,0,.55);-webkit-text-stroke:2px #3b2a03}
+.logo small{display:block;margin-top:14px;font-size:18px;color:#fff;text-shadow:0 2px 0 #000;letter-spacing:2px}
+.splash{position:absolute;right:max(4%,calc(50% - 400px));top:58%;color:#ffff55;font-size:22px;font-weight:700;
+  text-shadow:2px 2px 0 #3f3f00;transform:rotate(-16deg);animation:pulsa .55s ease-in-out infinite alternate;white-space:nowrap}
+@keyframes pulsa{to{transform:rotate(-16deg) scale(1.1)}}
+.paineis{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.painel-mc{background:rgba(16,16,20,.78);border:3px solid #000;box-shadow:inset 0 0 0 3px #5b5b66,0 10px 30px rgba(0,0,0,.45);padding:16px 18px;color:#fff}
+.painel-mc h2{margin:0 0 6px;font-size:24px;color:#ffd84a;text-shadow:0 2px 0 #000}
+.aluno{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px}
+.previa{position:relative;min-height:330px;background:linear-gradient(#87c9ec,#cfeafa);border:3px solid #000;box-shadow:inset 0 0 0 2px #5b5b66}
+.previa canvas{position:absolute;inset:0;width:100%;height:100%}
+.previa span{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:14px;text-shadow:0 2px 0 #000}
+label.t{display:block;font-size:14px;letter-spacing:1px;color:#c9c9cf;margin:10px 0 5px}
+input.txt{width:100%;font:600 20px "Pixelify",system-ui,sans-serif;padding:9px 12px;border:3px solid #000;box-shadow:inset 0 0 0 2px #6b6b75;background:#0d0d10;color:#fff;outline:none}
+input.txt:focus{box-shadow:inset 0 0 0 2px #ffd84a}
+.opcoes{display:flex;flex-wrap:wrap;gap:6px}
+.op,.mc{font:600 15px "Pixelify",system-ui,sans-serif;color:#fff;padding:7px 12px;border:3px solid #000;cursor:pointer;
+  background:linear-gradient(#8b8b8b,#6f6f6f);box-shadow:inset 0 3px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.35);text-shadow:0 2px 0 #3a3a3a}
+.op:hover,.mc:hover{background:linear-gradient(#9fa9d8,#7d87bd)}
+.op[aria-pressed="true"]{background:linear-gradient(#ffd84a,#e0a91f);color:#2b1d00;text-shadow:none}
+.cor{width:32px;height:32px;border:3px solid #000;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+.cor[aria-pressed="true"]{outline:3px solid #ffd84a;outline-offset:1px}
+.mc.grande{width:100%;padding:13px;font-size:22px;letter-spacing:1px}
+.mc.amarelo{background:linear-gradient(#ffd84a,#e0a91f);color:#2b1d00;text-shadow:0 2px 0 rgba(255,255,255,.4)}
+.mc.amarelo:hover{background:linear-gradient(#ffe57a,#f0b92a)}
+.linha{display:flex;gap:8px} .linha input{flex:1;text-transform:uppercase;letter-spacing:6px;text-align:center}
+.divisor{height:3px;background:#000;box-shadow:0 2px 0 #5b5b66;margin:16px 0}
+details.prof summary{cursor:pointer;font-size:18px;color:#ffd84a;list-style:none}
+details.prof summary:before{content:"▶ ";font-size:13px} details.prof[open] summary:before{content:"▼ "}
+.dica{font-size:13px;color:#a9a9b3;margin:6px 0 0;line-height:1.4}
+#erro{color:#ff9b9e;min-height:22px;margin-top:10px;font-size:16px;text-shadow:0 2px 0 #000}
+.rodape{margin-top:14px;text-align:center;color:#f1f1f1;font-size:14px;text-shadow:0 2px 0 #000;line-height:1.5}
+@media (max-width:860px){.paineis{grid-template-columns:1fr}.aluno{grid-template-columns:1fr}.previa{min-height:260px}.splash{display:none}}
 
 /* ---------- jogo ---------- */
 #hud{position:fixed;inset:0;z-index:5;pointer-events:none}
@@ -86,44 +93,56 @@ input.txt:focus{border-color:var(--am)}
 #clique{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:rgba(0,0,0,.35);pointer-events:auto;cursor:pointer}
 #clique div{background:var(--pr);padding:18px 26px;border-radius:14px;text-align:center}
 #clique b{color:var(--am);font-size:20px}
+#batalha{position:absolute;right:12px;top:84px;background:#c2410c;padding:6px 10px;border-radius:10px;font-size:13px;font-weight:700}
 #travado{position:absolute;right:12px;top:48px;background:var(--erro);padding:6px 10px;border-radius:10px;font-size:13px;font-weight:700}
 </style>
 </head>
 <body>
 
 <div id="entrada">
-  <div class="cartao">
-    <div class="topo">
-      <div class="selo"><canvas id="seloAbelha" width="10" height="8"></canvas></div>
-      <div><h1>CajuCraft <b>da Turma</b></h1><p>Escola Bright · todo mundo no mesmo mundo, direto do navegador</p></div>
+  <canvas id="fundo"></canvas>
+  <div class="menu">
+    <div class="logo">
+      <h1>CAJUCRAFT</h1>
+      <div class="splash" id="splash">Boas férias!</div>
+      <small>edição da turma · escola Bright</small>
     </div>
-    <div>
-      <label class="t" for="nome">SEU NOME</label>
-      <input class="txt" id="nome" maxlength="16" placeholder="ex.: Ana_7B" autocomplete="off">
-      <label class="t">CAMISA</label><div class="opcoes" id="opCamisa"></div>
-      <label class="t">PARTE DE BAIXO</label><div class="opcoes" id="opBaixo"></div>
-      <label class="t">CABELO</label><div class="opcoes" id="opCabelo"></div>
-      <label class="t">COR DO CABELO</label><div class="opcoes" id="opCabeloCor"></div>
-      <label class="t">TOM DE PELE</label><div class="opcoes" id="opPele"></div>
-      <div class="acoes">
-        <div class="bloco">
-          <h3>Entrar numa sala</h3>
-          <p>Digite o código que o professor mostrou.</p>
-          <div class="linha"><input class="txt" id="codigo" maxlength="6" placeholder="ABCD1" autocomplete="off"><button class="grande amarelo" id="entrar" style="width:auto;padding:0 18px">ENTRAR</button></div>
+    <div class="paineis">
+      <section class="painel-mc">
+        <h2>Seu aluno</h2>
+        <div class="aluno">
+          <div>
+            <label class="t" for="nome">Nome</label>
+            <input class="txt" id="nome" maxlength="16" placeholder="ex.: Ana_7B" autocomplete="off">
+            <label class="t">Camisa</label><div class="opcoes" id="opCamisa"></div>
+            <label class="t">Parte de baixo</label><div class="opcoes" id="opBaixo"></div>
+            <label class="t">Cabelo</label><div class="opcoes" id="opCabelo"></div>
+            <label class="t">Cor do cabelo</label><div class="opcoes" id="opCabeloCor"></div>
+            <label class="t">Tom de pele</label><div class="opcoes" id="opPele"></div>
+          </div>
+          <div class="previa"><canvas id="previa"></canvas><span>esse é você</span></div>
         </div>
-        <div class="bloco">
-          <h3>Criar sala (professor)</h3>
-          <p>Gera um código para a turma. Deixe esta aba aberta durante a aula.</p>
-          <button class="grande claro" id="criar">CRIAR SALA</button>
-        </div>
-      </div>
-      <div id="erro"></div>
+      </section>
+      <section class="painel-mc">
+        <h2>Jogar</h2>
+        <label class="t" for="codigo">Código da sala</label>
+        <div class="linha"><input class="txt" id="codigo" maxlength="6" placeholder="ABCD1" autocomplete="off"></div>
+        <button class="mc grande amarelo" id="entrar" style="margin-top:10px">Entrar no mundo</button>
+        <label class="t">Gráficos</label>
+        <div class="opcoes" id="opGraficos"></div>
+        <p class="dica">Chromebook travando? Use <b>Leve</b>.</p>
+        <div class="divisor"></div>
+        <details class="prof">
+          <summary>Sou o professor</summary>
+          <label class="t" for="senha">Senha de criação de mundo</label>
+          <input class="txt" id="senha" type="password" inputmode="numeric" maxlength="12" placeholder="••••" autocomplete="off">
+          <button class="mc grande" id="criar" style="margin-top:10px">Criar mundo da turma</button>
+          <p class="dica">Gera um código para a turma. Deixe esta aba aberta durante a aula.</p>
+        </details>
+        <div id="erro"></div>
+      </section>
     </div>
-    <div class="previa"><canvas id="previa"></canvas><span>Esse é você</span></div>
-    <div class="ajuda-entrada">
-      <b>Como jogar:</b> W A S D anda · espaço pula · mouse olha · clique esquerdo quebra · clique direito coloca ·
-      1 a 9 ou rodinha troca o bloco · E abre o inventário e as receitas · V vê de fora · T fala no chat · Tab mostra quem está na sala · H ajuda.
-    </div>
+    <div class="rodape">W A S D anda · espaço pula · segure o clique para minerar · clique direito coloca · E inventário · B batalha · T chat · H ajuda</div>
   </div>
 </div>
 
@@ -133,6 +152,7 @@ input.txt:focus{border-color:var(--am)}
   <div id="info"></div>
   <div id="status">conectando…</div>
   <div id="travado" class="esconde">construção travada pelo professor</div>
+  <div id="batalha" class="esconde">⚔ modo batalha (B desliga)</div>
   <div id="aviso" class="esconde"></div>
   <div id="lista" class="esconde"></div>
   <div id="chat"></div>
@@ -157,11 +177,13 @@ input.txt:focus{border-color:var(--am)}
     <tr><td>V</td><td>ver o seu boneco de fora</td></tr>
     <tr><td>T ou Enter</td><td>chat</td></tr>
     <tr><td>Tab</td><td>quem está na sala</td></tr>
-    <tr><td>R</td><td>voltar para a frente da escola</td></tr>
+    <tr><td>B</td><td>modo batalha (quando o professor libera): soco e balão d'água</td></tr>
+    <tr><td>R</td><td>voltar para a praça</td></tr>
   </table>
   <h2 style="margin-top:16px">Comandos do professor (no chat)</h2>
   <table>
     <tr><td>/aviso texto</td><td>mostra um aviso grande para todos</td></tr>
+    <tr><td>/combate</td><td>libera ou desliga o combate (cada aluno liga o seu com B)</td></tr>
     <tr><td>/criativo · /sobrevivencia</td><td>troca o modo de jogo da sala toda</td></tr>
     <tr><td>/travar · /destravar</td><td>trava ou libera a construção</td></tr>
     <tr><td>/expulsar nome</td><td>tira alguém da sala</td></tr>

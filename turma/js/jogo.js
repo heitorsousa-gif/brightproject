@@ -1,10 +1,11 @@
 // CajuCraft da Turma: tela de entrada, controles, física, construção e jogadores da sala.
 import * as THREE from "../vendor/three.module.min.js";
-import { AGUA, AR, BLOCOS, FLORES, PALETA_INICIAL, PASSAVEL, QUEBRAVEL, abelha, icone } from "./blocos.js";
+import { AGUA, AR, BLOCOS, FLORES, PALETA_INICIAL, PASSAVEL, QUEBRAVEL, icone } from "./blocos.js";
 import { Abelhas, Vagalumes, claridade, corDoCeu, horaDoDia } from "./efeitos.js";
-import { Mundo, L, H } from "./mundo.js";
-import { Boneco, OPCOES, aparenciaAleatoria, limpaAparencia } from "./aluno.js";
+import { Mundo, L, H, geometriaBloco } from "./mundo.js";
+import { Boneco, OPCOES, aparenciaAleatoria, criaBraco, limpaAparencia } from "./aluno.js";
 import { BROKERS, Rede, leCodigo, novoCodigo, novoId } from "./rede.js";
+import { BALAO, Combate, iconeBalao } from "./combate.js";
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -18,9 +19,45 @@ let aparencia = limpaAparencia(guarda.get("aparencia") || aparenciaAleatoria());
 $("nome").value = guarda.get("nome") || "";
 if (params.get("sala")) $("codigo").value = params.get("sala").toUpperCase();
 
-(() => {   // abelhinha do selo
-  const g = $("seloAbelha").getContext("2d");
-  abelha({ px: (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); } }, 0, 0);
+const FRASES = ["Boas férias!", "Feito pela turma!", "Agora com abelhas!", "Bright!", "Cuidado com o balão!", "100% caju!",
+  "Também tem vaga-lume!", "Minere com cuidado!", "Construa junto!", "Sem lag no Chromebook!"];
+$("splash").textContent = FRASES[Math.floor(Math.random() * FRASES.length)];
+const SENHA_PROFESSOR = 2504397398;           // hash da senha de criação de mundo
+function hashSenha(t) {
+  let h = 2166136261;
+  for (const ch of "cajucraft-turma:" + t) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return h >>> 0;
+}
+
+// fundo do menu: um mundo girando devagar, como a tela inicial do Minecraft
+const fundo = (() => {
+  const cv = $("fundo");
+  let r, cena, cam, m, ativo = true, ang = 0;
+  try {
+    r = new THREE.WebGLRenderer({ canvas: cv, antialias: false });
+    r.setPixelRatio(0.75);
+    m = new Mundo("BOASFERIAS");
+    m.raio = 3;
+    cena = new THREE.Scene();
+    cena.background = new THREE.Color(0x8fd0f2);
+    cena.fog = new THREE.Fog(0x8fd0f2, 25, 46);
+    cena.add(m.grupo, new THREE.AmbientLight(0xffffff, 1.5));
+    cam = new THREE.PerspectiveCamera(70, 1, 0.1, 90);
+    const [cx, cy, cz] = m.centro;
+    do m.atualiza(64, cx, cz); while (m.pendentes > 0);
+    const anima = () => {
+      if (!ativo) return;
+      const w = innerWidth, h = innerHeight;
+      if (cv.width !== Math.floor(w * 0.75)) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+      ang += 0.0016;
+      cam.position.set(cx + Math.sin(ang) * 16, cy + 9, cz + Math.cos(ang) * 16);
+      cam.lookAt(cx, cy + 5, cz);
+      r.render(cena, cam);
+      requestAnimationFrame(anima);
+    };
+    requestAnimationFrame(anima);
+  } catch { /* sem WebGL no menu: fica o fundo azul */ }
+  return { para() { ativo = false; r?.dispose(); m = null; } };
 })();
 
 function montaOpcoes() {
@@ -41,12 +78,21 @@ function montaOpcoes() {
   grupo("opCabelo", Object.entries(OPCOES.cabelo), "cabelo");
   grupo("opCabeloCor", OPCOES.cabeloCor.map((c, i) => [i, c]), "cabeloCor");
   grupo("opPele", OPCOES.pele.map((c, i) => [i, c]), "pele");
+  const gr = guarda.get("graficos") || "normal";
+  $("opGraficos").innerHTML = "";
+  for (const [v, t] of [["leve", "Leve"], ["normal", "Normal"], ["longe", "Longe"]]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "op"; b.textContent = t;
+    b.setAttribute("aria-pressed", String(gr === v));
+    b.onclick = () => { guarda.set("graficos", v); montaOpcoes(); };
+    $("opGraficos").appendChild(b);
+  }
 }
 
 // prévia 3D girando
 const previa = (() => {
   const cv = $("previa");
-  const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+  const r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true });
   r.setPixelRatio(Math.min(devicePixelRatio, 2));
   const cena = new THREE.Scene();
   cena.add(new THREE.AmbientLight(0xffffff, 1.6));
@@ -86,6 +132,7 @@ function urlBroker(indice) {
 
 $("criar").onclick = async () => {
   const nome = nomeValido(); if (!nome) return;
+  if (hashSenha($("senha").value.trim()) !== SENHA_PROFESSOR) { erro("Senha do professor errada."); $("senha").focus(); return; }
   erro("Criando a sala…");
   for (let b = 0; b < BROKERS.length; b++) {     // usa o primeiro servidor de mensagens que responder
     const sala = novoCodigo(b);
@@ -113,6 +160,8 @@ let travado = false, terceiraPessoa = false, chatAberto = false;
 let modo = "sobrevivencia";                 // o professor troca para "criativo" com /criativo
 const inventario = new Map();               // id do bloco -> quantidade (sobrevivência)
 let vida = 20, abelhas, vagalumes;
+let combate;
+let cenaMao, cameraMao, mao, braco, blocoMao, blocoMaoId = -1, balanco = 0, passos = 0;
 
 // tempo (s) para quebrar cada bloco com a mão; o que cai quando quebra
 const DUREZA = { 1: 0.6, 2: 0.5, 3: 2.2, 4: 0.5, 5: 1.4, 6: 0.25, 7: 1.2, 8: 2.0, 9: 0.3, 13: 2.0, 14: 0.6, 18: 2.4,
@@ -133,7 +182,9 @@ const RECEITAS = [
   { faz: [14, 2], pede: [[30, 1], [31, 1], [7, 1]], nome: "2 Colmeias" },
 ];
 const criativo = () => modo === "criativo";
-const quantos = id => (criativo() ? Infinity : inventario.get(id) || 0);
+const quantos = id => (id === BALAO ? (combate?.podeBrigar() ? combate.baloes : 0) : criativo() ? Infinity : inventario.get(id) || 0);
+const nomeItem = id => (id === BALAO ? "Balão d'água" : BLOCOS[id]?.[0] || "");
+const iconeItem = (id, t) => (id === BALAO ? iconeBalao(t) : icone(id, t));
 function ganha(id, n = 1) {
   if (!id || criativo()) return;
   inventario.set(id, (inventario.get(id) || 0) + n);
@@ -166,6 +217,8 @@ async function inicia({ nome, sala, url, criar }) {
       host: sim => { if (sim && !criar) mensagem("", "Você agora é o anfitrião da sala.", true); },
       trava: sim => { travado = sim; $("travado").classList.toggle("esconde", !sim); },
       modo: m => trocaModo(m),
+      combate: sim => { combate?.libera(sim); ajustaBalao(); },
+      evento: m => combate?.recebe(m),
       expulso: () => { alert("O professor tirou você da sala."); location.reload(); },
     },
   });
@@ -175,6 +228,7 @@ async function inicia({ nome, sala, url, criar }) {
     throw new Error(`Não achei a sala ${sala}. Confira o código ou peça para o professor criar de novo.`);
   }
   previa.para();
+  fundo.para();
   $("entrada").classList.add("esconde");
   $("tela").classList.remove("esconde");
   $("hud").classList.remove("esconde");
@@ -200,8 +254,11 @@ function montaCena() {
   cena = new THREE.Scene();
   const ceu = new THREE.Color(0x8fd0f2);
   cena.background = ceu;
-  cena.fog = new THREE.Fog(ceu, 40, 90);
-  camera = new THREE.PerspectiveCamera(75, 1, 0.05, 160);
+  // distância de visão: leve (3 pedaços) para Chromebook fraco, normal (4) ou longe (6)
+  mundo.raio = { leve: 3, normal: 4, longe: 6 }[guarda.get("graficos") || "normal"] || 4;
+  const alcance = mundo.raio * 16;
+  cena.fog = new THREE.Fog(ceu, alcance * 0.55, alcance - 2);
+  camera = new THREE.PerspectiveCamera(75, 1, 0.05, alcance + 24);
   cena.add(mundo.grupo);
   const amb = new THREE.AmbientLight(0xffffff, 1.5); amb.userData.base = 1.5; cena.add(amb);
   const sol = new THREE.DirectionalLight(0xffffff, 1.2); sol.userData.base = 1.2; sol.position.set(0.4, 1, 0.3); cena.add(sol);
@@ -212,6 +269,26 @@ function montaCena() {
   borda.visible = false;
   cena.add(borda);
   cena.userData.borda = borda;
+  // mão em primeira pessoa: cena própria, desenhada por cima do mundo
+  cenaMao = new THREE.Scene();
+  const luzMao = new THREE.AmbientLight(0xffffff, 1.4); luzMao.userData.base = 1.4;
+  const solMao = new THREE.DirectionalLight(0xffffff, 1.3); solMao.userData.base = 1.3; solMao.position.set(-0.3, 1, 0.6);
+  cenaMao.add(luzMao, solMao);
+  cena.userData.luzes.push(luzMao, solMao);
+  cameraMao = new THREE.PerspectiveCamera(70, 1, 0.01, 10);
+  mao = new THREE.Group();
+  braco = criaBraco(aparencia);
+  braco.rotation.set(-1.15, 0.25, 0.2);
+  braco.position.set(0.05, 0.02, 0.05);
+  blocoMao = new THREE.Mesh(new THREE.BufferGeometry(), mundo.material);
+  blocoMao.scale.setScalar(0.24);
+  blocoMao.rotation.set(0.25, 0.75, 0);
+  blocoMao.position.set(0.02, 0.06, -0.14);
+  mao.add(braco, blocoMao);
+  cenaMao.add(mao);
+  renderer.autoClear = false;
+  combate = new Combate({ cena, rede, eu: () => eu, outros, solido: (x, y, z) => solido(x, y, z),
+    dano: (n, motivo, pvp) => dano(n, motivo, pvp), mensagem });
   meuBoneco = new Boneco(aparencia);
   meuBoneco.grupo.visible = false;
   cena.add(meuBoneco.grupo);
@@ -222,7 +299,9 @@ function montaCena() {
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
   cena.add(racha);
   cena.userData.racha = racha;
-  while (mundo.sujos.size) mundo.atualiza(64);
+  const [sx, , sz] = mundo.spawn;
+  do mundo.atualiza(64, sx, sz); while (mundo.pendentes > 0);
+  setInterval(() => mundo.passoAgua(400), 200);
   redimensiona();
   window.addEventListener("resize", redimensiona);
 }
@@ -232,6 +311,7 @@ function redimensiona() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  if (cameraMao) { cameraMao.aspect = w / h; cameraMao.updateProjectionMatrix(); }
 }
 
 // ---------------------------------------------------------------- HUD
@@ -241,9 +321,9 @@ function montaBarra() {
     const d = document.createElement("div");
     d.className = "slot" + (i === selecionado ? " ativo" : "");
     const tem = id && quantos(id) > 0;
-    if (tem) d.appendChild(icone(id, 36));
+    if (tem) d.appendChild(iconeItem(id, 36));
     const n = document.createElement("i"); n.textContent = i + 1; d.appendChild(n);
-    if (tem && !criativo()) { const c = document.createElement("u"); c.textContent = quantos(id); d.appendChild(c); }
+    if (tem && (!criativo() || id === BALAO)) { const c = document.createElement("u"); c.textContent = quantos(id); d.appendChild(c); }
     $("barra").appendChild(d);
   });
   mostraNomeBloco();
@@ -253,14 +333,14 @@ let tNomeBloco;
 function mostraNomeBloco() {
   const el = $("nomebloco");
   const id = paleta[selecionado];
-  el.textContent = id && quantos(id) > 0 ? BLOCOS[id][0] : "";
+  el.textContent = id && quantos(id) > 0 ? nomeItem(id) : "";
   el.style.opacity = 1;
   clearTimeout(tNomeBloco);
   tNomeBloco = setTimeout(() => (el.style.opacity = 0), 1500);
 }
 function mostraVida() {
   const v = $("vida");
-  v.classList.toggle("esconde", criativo());
+  v.classList.toggle("esconde", criativo() && !combate?.podeBrigar());
   v.textContent = "";
   for (let i = 0; i < 10; i++) {
     const s = document.createElement("span");
@@ -280,8 +360,18 @@ function trocaModo(m) {
   mensagem("", criativo() ? "Modo criativo: blocos infinitos, F voa." : "Modo sobrevivência: minere, junte blocos e construa!", true);
   montaBarra(); montaInventario();
 }
-function dano(n, motivo) {
-  if (criativo() || n <= 0) return;
+/** Balão d'água entra na barra quando o modo batalha liga e sai quando desliga. */
+function ajustaBalao() {
+  const tem = paleta.indexOf(BALAO);
+  if (combate?.podeBrigar()) { if (tem < 0) { const vazio = paleta.findIndex(b => !quantos(b)); paleta[vazio >= 0 ? vazio : 8] = BALAO; } }
+  else if (tem >= 0) paleta[tem] = 0;
+  $("batalha").classList.toggle("esconde", !combate?.podeBrigar());
+  montaBarra();
+}
+let ultimoDano = 0;
+function dano(n, motivo, pvp = false) {
+  if ((criativo() && !pvp) || n <= 0) return;
+  ultimoDano = performance.now();
   vida = Math.max(0, vida - n);
   mostraVida();
   $("tela").style.filter = "brightness(1.4) sepia(1) hue-rotate(-50deg) saturate(4)";
@@ -414,8 +504,14 @@ document.addEventListener("mousemove", e => {
 let minerando = false, alvoMinerando = null, progresso = 0;
 document.addEventListener("mousedown", e => {
   if (document.pointerLockElement !== tela() || !eu) return;
-  if (e.button === 0) { minerando = true; if (criativo()) quebra(); }
-  if (e.button === 2) coloca();
+  if (e.button === 0) {
+    if (combate.soca(olho(), direcaoOlhar())) { bate(); return; }
+    minerando = true; if (criativo()) quebra();
+  }
+  if (e.button === 2) {
+    if (paleta[selecionado] === BALAO) { combate.joga(olho(), direcaoOlhar()); bate(); montaBarra(); return; }
+    coloca();
+  }
 });
 document.addEventListener("mouseup", e => { if (e.button === 0) { minerando = false; progresso = 0; } });
 document.addEventListener("contextmenu", e => e.preventDefault());
@@ -441,6 +537,7 @@ document.addEventListener("keydown", e => {
     else { eu.voando = !eu.voando; eu.vel.y = 0; mensagem("", eu.voando ? "Voo ligado (espaço sobe, Shift desce)." : "Voo desligado.", true); }
   }
   if (k === "v") terceiraPessoa = !terceiraPessoa;
+  if (k === "b") { combate.alterna(); ajustaBalao(); mostraVida(); }
   if (k === "e") { montaInventario(); abrePainel("inventario"); }
   if (k === "h") abrePainel("ajuda");
   if (k === "r") { eu.pos.set(...mundo.spawn); eu.vel.set(0, 0, 0); }
@@ -489,10 +586,15 @@ function comando(t) {
       if (alvo) { rede.expulsa(alvo[0]); mensagem("", `${arg} foi tirado da sala.`, true); }
       else mensagem("", `Não achei ninguém chamado "${arg}".`, true);
     } break;
+    case "combate": if (soHost()) {
+      const liga = !rede.combate;
+      rede.defineCombate(liga);
+      rede.enviaChat(liga ? "Combate liberado! Aperte B para o modo batalha (só acerta quem também ligou)." : "Combate desligado.", true);
+    } break;
     case "criativo": if (soHost()) { rede.defineModo("criativo"); rede.enviaChat("Modo criativo ligado para todos!", true); } break;
     case "sobrevivencia": case "sobrevivência": if (soHost()) { rede.defineModo("sobrevivencia"); rede.enviaChat("Modo sobrevivência para todos!", true); } break;
     case "encerrar": if (soHost() && confirm("Encerrar a sala para todo mundo?")) { rede.encerra(); setTimeout(() => location.reload(), 600); } break;
-    default: mensagem("", "Comandos do professor: /aviso, /criativo, /sobrevivencia, /travar, /destravar, /expulsar nome, /encerrar.", true);
+    default: mensagem("", "Comandos do professor: /aviso, /combate, /criativo, /sobrevivencia, /travar, /destravar, /expulsar nome, /encerrar.", true);
   }
 }
 
@@ -503,7 +605,9 @@ function direcaoOlhar() {
 function olho() { return new THREE.Vector3(eu.pos.x, eu.pos.y + 1.62, eu.pos.z); }
 function alvo() { return mundo.mira(olho(), direcaoOlhar(), 6); }
 
+function bate() { balanco = 1; }
 function quebra() {
+  bate();
   if (travado && !rede.ehHost) return mensagem("", "A construção está travada pelo professor.", true);
   const a = alvo();
   if (!a || !QUEBRAVEL(a.b)) return;
@@ -525,6 +629,7 @@ function minera(dt) {
   const chave = a.x + "," + a.y + "," + a.z;
   if (chave !== alvoMinerando) { alvoMinerando = chave; progresso = 0; }
   progresso += dt / (DUREZA[a.b] || 1);
+  if (balanco <= 0) balanco = 1;              // continua batendo enquanto minera
   racha.position.set(a.x + 0.5, a.y + 0.5, a.z + 0.5);
   racha.material.opacity = Math.min(0.6, progresso * 0.6);
   if (progresso >= 1) { quebra(); progresso = 0; alvoMinerando = null; racha.material.opacity = 0; }
@@ -541,7 +646,8 @@ function coloca() {
   if (ocupa(eu.pos)) return;
   for (const o of outros.values()) if (ocupa(o.boneco.grupo.position)) return;
   const b = paleta[selecionado];
-  if (!b || quantos(b) <= 0) return;
+  if (!b || b === BALAO || quantos(b) <= 0) return;
+  bate();
   if (FLORES.has(b) && mundo.get(x, y - 1, z) !== 1 && mundo.get(x, y - 1, z) !== 2) return;   // flor só na grama/terra
   if (!gasta(b)) return;
   if (mundo.set(x, y, z, b)) rede.enviaEdicao(x, y, z, b);
@@ -634,7 +740,10 @@ function sincronizaOutros(dt) {
       mensagem("", `${j.n} entrou na sala.`, true);
     }
     if (j.ap) o.boneco.setAparencia(j.ap);
-    if (j.n && j.n !== o.nome) { o.nome = j.n; o.boneco.setNome(j.n); }
+    o.batalha = !!j.b;
+    const rotulo = (j.n || o.nome) + (j.b ? " ⚔" : "");
+    if (j.n) o.nome = j.n;
+    o.boneco.setNome(rotulo);
     const g = o.boneco.grupo;
     const k = Math.min(1, dt * 10);
     g.position.x += (j.p[0] - g.position.x) * k;
@@ -653,6 +762,26 @@ function sincronizaOutros(dt) {
   }
 }
 
+// ---------------------------------------------------------------- mão em primeira pessoa
+function atualizaMao(dt, velH) {
+  const id = paleta[selecionado];
+  const segura = id && quantos(id) > 0 ? id : 0;
+  if (segura !== blocoMaoId) {
+    blocoMaoId = segura;
+    if (segura && segura !== BALAO) { blocoMao.geometry.dispose(); blocoMao.geometry = geometriaBloco(segura); }
+    else if (segura === BALAO) { blocoMao.geometry.dispose(); blocoMao.geometry = new THREE.SphereGeometry(0.4, 12, 10); }
+    blocoMao.material = segura === BALAO ? combate.matBalao : mundo.material;
+    blocoMao.visible = !!segura;
+    braco.visible = !segura;                    // mão vazia mostra o braço; com bloco, mostra o bloco
+  }
+  if (eu.chao && velH > 0.5) passos += dt * velH * 1.9;
+  const bob = Math.sin(passos) * 0.035, bobY = Math.abs(Math.cos(passos)) * 0.03;
+  balanco = Math.max(0, balanco - dt * 4.2);
+  const s = Math.sin((1 - balanco) * Math.PI) * (balanco > 0 ? 1 : 0);
+  mao.position.set(0.42 + bob - s * 0.18, -0.4 - bobY + s * 0.1, -0.62 - s * 0.12);
+  mao.rotation.set(-s * 0.9, s * 0.35, s * 0.25);
+}
+
 // ---------------------------------------------------------------- quadro
 let ultimo = 0, ultEnvio = 0, ultPos = new THREE.Vector3();
 function quadro(agora) {
@@ -660,7 +789,7 @@ function quadro(agora) {
   ultimo = agora;
   move(dt);
   minera(dt);
-  mundo.atualiza(2);
+  mundo.atualiza(2, eu.pos.x, eu.pos.z);
   // dia e noite (mesma hora para todos: conta a partir do início da sala)
   const hora = horaDoDia(Date.now() - rede.inicio), luz = claridade(hora);
   corDoCeu(hora, cena.background);
@@ -669,6 +798,9 @@ function quadro(agora) {
   mundo.material.color.setRGB(tom, tom, tom * (0.9 + 0.1 * luz) + (1 - luz) * 0.08);
   cena.userData.luzes.forEach(l => (l.intensity = l.userData.base * (0.35 + 0.65 * luz)));
   const t = agora / 1000;
+  combate.atualiza(dt);
+  if (vida < 20 && performance.now() - ultimoDano > 5000 && (agora % 3000) < dt * 1000) { vida++; mostraVida(); }
+  if (combate.podeBrigar() && paleta[selecionado] === BALAO && (agora % 500) < dt * 1000) montaBarra();
   abelhas.atualiza(t, luz);
   vagalumes.atualiza(t, luz);
   // câmera
@@ -694,10 +826,12 @@ function quadro(agora) {
   const mexeu = ultPos.distanceToSquared(eu.pos) > 0.0004;
   if (agora - ultEnvio > (mexeu ? 125 : 1000)) {
     ultEnvio = agora; ultPos.copy(eu.pos);
-    rede.enviaEstado([eu.pos.x, eu.pos.y, eu.pos.z], [eu.yaw, eu.pitch], velH, eu.voando);
+    rede.enviaEstado([eu.pos.x, eu.pos.y, eu.pos.z], [eu.yaw, eu.pitch], velH, eu.voando, combate.podeBrigar());
   }
   sincronizaOutros(dt);
+  renderer.clear();
   renderer.render(cena, camera);
+  if (!terceiraPessoa) { atualizaMao(dt, velH); renderer.clearDepth(); renderer.render(cenaMao, cameraMao); }
   requestAnimationFrame(quadro);
 }
 
@@ -705,6 +839,8 @@ function quadro(agora) {
 if (params.get("teste")) {
   window.__jogo = {
     modo: () => modo,
+    batalha: () => { combate.alterna(); ajustaBalao(); return combate.podeBrigar(); },
+    jogaBalao: () => { const i = paleta.indexOf(BALAO); if (i >= 0) selecionado = i; combate.joga(olho(), direcaoOlhar()); return combate.baloes; },
     inventario: () => Object.fromEntries(inventario),
     minerar: (sim) => { minerando = sim; window.__semTrava = true; },
     receita: nome => { montaInventario(); [...document.querySelectorAll("#inventario button.receita")].find(b => b.textContent.includes(nome))?.click(); },

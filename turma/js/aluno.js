@@ -116,7 +116,7 @@ export function desenhaSkin(ap) {
     retFino((cx + 2) * E, (cy + 1) * E - 2, 4 * E, 2, "#d5d8dc");
   }
   // logo: "bright" + abelha no peito (lado esquerdo do aluno = direita de quem olha)
-  logoBright(g, (cx + 3) * E + 2, (cy + 3) * E, ap.camisa === "polo" ? amarelo : preto);
+  logoBright(g, cx * E + 5, (cy + 3) * E, ap.camisa === "polo" ? amarelo : preto);   // centralizado no peito
   for (const b of ["bracoD", "bracoE"]) {
     pinta(b, pele);
     for (const f of ["frente", "tras", "dir", "esq"]) { const [x, y, w] = faces(PARTES[b])[f]; ret(x, y, w, 4, camisaCor); }
@@ -293,4 +293,13 @@ export class Boneco {
     if (this.material) this.material.map.dispose();
     if (this.placa) this.placa.material.map.dispose();
   }
+}
+
+
+/** Braço direito do aluno para a visão em primeira pessoa (mesma textura do uniforme). */
+export function criaBraco(aparencia) {
+  const tex = new THREE.CanvasTexture(desenhaSkin(aparencia));
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return caixa("bracoD", 4, 12, 4, new THREE.MeshLambertMaterial({ map: tex }));
 }

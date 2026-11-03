@@ -27,6 +27,8 @@ def main() -> None:
     seguro = lambda codigo: codigo.replace("</script", "<\\/script")
     html = html.replace('<script src="vendor/mqtt.min.js"></script>', "<script>" + seguro(mqtt) + "</script>")
     html = html.replace('<script type="module" src="js/jogo.js"></script>', "<script>" + seguro(js) + "</script>")
+    fonte = base64.b64encode((AQUI / "vendor" / "pixelify-sans.woff2").read_bytes()).decode()
+    html = html.replace("url(vendor/pixelify-sans.woff2)", "url(data:font/woff2;base64," + fonte + ")")
     assert 'src="js/' not in html and 'src="vendor/' not in html
     (DIST / "index.html").write_text(html, encoding="utf-8")
     print(f"{DIST / 'index.html'}: {len(html.encode()) // 1024} KB")

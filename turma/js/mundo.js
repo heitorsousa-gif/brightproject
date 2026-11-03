@@ -3,14 +3,17 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { AGUA, AR, BLOCOS, FLORES, NAO_MIRA, ROCHA, TRANSPARENTE, atlas, uvDe } from "./blocos.js";
 
-export const L = 96;        // largura e profundidade (blocos)
-export const H = 48;        // altura
+export const L = 192;       // largura e profundidade (blocos)
+export const H = 64;        // altura
 export const CH = 16;       // tamanho do pedaço
 const idx = (x, y, z) => x + z * L + y * L * L;
 
 export class Mundo {
   constructor(semente) {
     this.blocos = new Uint8Array(L * L * H);
+    this.nivel = new Uint8Array(L * L * H);   // água: 0 nascente, 1-7 escorrendo, 8 caindo
+    this.filaAgua = new Set();
+    this.raio = 4;                            // pedaços desenhados em volta do jogador
     this.semente = semente;
     this.edicoes = new Map();          // "x,y,z" -> bloco (o que mudou desde a geração)
     this.malhas = new Map();           // "cx,cz" -> THREE.Mesh
@@ -39,14 +42,78 @@ export class Mundo {
     const i = idx(x, y, z);
     if (this.blocos[i] === b) return false;
     this.blocos[i] = b;
+    this.nivel[i] = 0;
     if (registrar) this.edicoes.set(x + "," + y + "," + z, b);
+    this.acordaAgua(x, y, z);
+    this.marca(x, z);
+    return true;
+  }
+
+  marca(x, z) {
     const cx = Math.floor(x / CH), cz = Math.floor(z / CH);
     this.sujos.add(cx + "," + cz);
     if (x % CH === 0 && cx > 0) this.sujos.add(cx - 1 + "," + cz);
     if (x % CH === CH - 1 && cx < L / CH - 1) this.sujos.add(cx + 1 + "," + cz);
     if (z % CH === 0 && cz > 0) this.sujos.add(cx + "," + (cz - 1));
     if (z % CH === CH - 1 && cz < L / CH - 1) this.sujos.add(cx + "," + (cz + 1));
-    return true;
+  }
+
+  // ---------------------------------------------------------------- água que escorre
+  acordaAgua(x, y, z) {
+    for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      const xx = x + dx, yy = y + dy, zz = z + dz;
+      if (xx >= 0 && zz >= 0 && xx < L && zz < L && yy > 0 && yy < H) this.filaAgua.add(idx(xx, yy, zz));
+    }
+  }
+
+  poeAgua(x, y, z, nivel) {           // água criada pela simulação (não conta como construção de ninguém)
+    const i = idx(x, y, z);
+    if (nivel < 0) { this.blocos[i] = AR; this.nivel[i] = 0; }
+    else { this.blocos[i] = AGUA; this.nivel[i] = nivel; }
+    this.acordaAgua(x, y, z);
+    this.marca(x, z);
+  }
+
+  /** Um passo da água (chamado 5x por segundo): escorre, cai, seca quando perde a nascente. */
+  passoAgua(limite = 400) {
+    const fila = [...this.filaAgua].slice(0, limite);
+    for (const i of fila) this.filaAgua.delete(i);
+    const livre = b => b === AR || FLORES.has(b);
+    for (const i of fila) {
+      const x = i % L, z = Math.floor(i / L) % L, y = Math.floor(i / (L * L));
+      if (this.blocos[i] !== AGUA) continue;
+      let nv = this.nivel[i];
+      const viz = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      if (nv !== 0) {                       // água escorrendo: precisa de algo que a alimente
+        let novo = 99, nascentes = 0;
+        if (this.get(x, y + 1, z) === AGUA) novo = 8;
+        for (const [dx, dz] of viz) {
+          if (this.get(x + dx, y, z + dz) !== AGUA) continue;
+          const n2 = this.nivel[idx(x + dx, y, z + dz)];
+          if (n2 === 0) nascentes++;
+          const ef = n2 === 8 ? 0 : n2;
+          if (ef + 1 < novo && novo !== 8) novo = ef + 1;
+        }
+        const baixo = this.get(x, y - 1, z);
+        if (nascentes >= 2 && (baixo !== AR && (baixo !== AGUA || this.nivel[idx(x, y - 1, z)] === 0))) novo = 0;  // vira nascente
+        if (novo > 7 && novo !== 8) { this.poeAgua(x, y, z, -1); continue; }
+        if (novo !== nv) { this.nivel[i] = novo; nv = novo; this.acordaAgua(x, y, z); this.marca(x, z); }
+      }
+      // espalha
+      const baixo = this.get(x, y - 1, z);
+      if (y > 1 && livre(baixo)) { this.poeAgua(x, y - 1, z, 8); continue; }
+      const ef = nv === 8 ? 0 : nv;
+      if (ef >= 7 || (baixo === AGUA && this.nivel[idx(x, y - 1, z)] !== 0 && nv !== 0)) continue;
+      for (const [dx, dz] of viz) {
+        const xx = x + dx, zz = z + dz;
+        if (xx < 0 || zz < 0 || xx >= L || zz >= L) continue;
+        const b = this.blocos[idx(xx, y, zz)];
+        if (livre(b)) this.poeAgua(xx, y, zz, ef + 1);
+        else if (b === AGUA && this.nivel[idx(xx, y, zz)] > ef + 1 && this.nivel[idx(xx, y, zz)] !== 8) {
+          this.nivel[idx(xx, y, zz)] = ef + 1; this.acordaAgua(xx, y, zz); this.marca(xx, zz);
+        }
+      }
+    }
   }
 
   // ---------------------------------------------------------------- geração
@@ -94,7 +161,7 @@ export class Mundo {
     }
     // árvores (mais nas florestas) e flores
     const r = aleatorio(s + 7);
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 1100; i++) {
       const x = 3 + Math.floor(r() * (L - 6)), z = 3 + Math.floor(r() * (L - 6));
       if (Math.hypot(x - meio, z - meio) < 15) continue;
       const floresta = ruido(x, z, 20, 5) > 0.15;
@@ -109,7 +176,7 @@ export class Mundo {
         if (this.get(xx, yy, zz) === AR) this.blocos[idx(xx, yy, zz)] = 6;
       }
     }
-    for (let i = 0; i < 220; i++) {
+    for (let i = 0; i < 900; i++) {
       const x = 1 + Math.floor(r() * (L - 2)), z = 1 + Math.floor(r() * (L - 2));
       const y = this.topo(x, z);
       if (this.get(x, y, z) === 1 && this.get(x, y + 1, z) === AR) this.blocos[idx(x, y + 1, z)] = r() < 0.5 ? 30 : 31;
@@ -159,16 +226,32 @@ export class Mundo {
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) b(hx + dx, chao + 1, hz + dz, (dx + dz) % 2 ? 30 : 31);
     }
     this.centro = [cx + 0.5, chao + 1, cz + 0.5];
-    this.spawn = [cx + 0.5, chao + 1, cz - 8.5];
+    this.spawn = [cx + 0.5, chao + 1, cz - 13.5];
   }
 
   // ---------------------------------------------------------------- malhas
   /** Redesenha até `limite` pedaços por quadro (para não travar o Chromebook). */
-  atualiza(limite = 3) {
-    let feitos = 0;
-    for (const chave of this.sujos) {
-      this.sujos.delete(chave);
+  /** Desenha os pedaços sujos mais perto de (px, pz) e libera os que ficaram longe. */
+  atualiza(limite = 3, px = L / 2, pz = L / 2) {
+    const pcx = Math.floor(px / CH), pcz = Math.floor(pz / CH), r = this.raio;
+    for (const [chave, m] of this.malhas) {
       const [cx, cz] = chave.split(",").map(Number);
+      if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > r + 1) {
+        this.grupo.remove(m); m.geometry.dispose(); this.malhas.delete(chave);
+      }
+    }
+    const perto = [];
+    for (let cx = Math.max(0, pcx - r); cx <= Math.min(L / CH - 1, pcx + r); cx++)
+      for (let cz = Math.max(0, pcz - r); cz <= Math.min(L / CH - 1, pcz + r); cz++) {
+        const chave = cx + "," + cz;
+        if (this.sujos.has(chave) || !this.malhas.has(chave) && !this.vazios?.has(chave)) perto.push([(cx - pcx) ** 2 + (cz - pcz) ** 2, cx, cz]);
+      }
+    perto.sort((a, b) => a[0] - b[0]);
+    this.pendentes = perto.length;
+    let feitos = 0;
+    for (const [, cx, cz] of perto) {
+      const chave = cx + "," + cz;
+      this.sujos.delete(chave);
       const antiga = this.malhas.get(chave);
       if (antiga) { this.grupo.remove(antiga); antiga.geometry.dispose(); }
       const geo = this.malhaDoPedaco(cx, cz);
@@ -176,7 +259,8 @@ export class Mundo {
         const m = new THREE.Mesh(geo, this.material);
         this.malhas.set(chave, m);
         this.grupo.add(m);
-      } else this.malhas.delete(chave);
+        this.vazios?.delete(chave);
+      } else { this.malhas.delete(chave); (this.vazios ||= new Set()).add(chave); }
       if (++feitos >= limite) break;
     }
   }
@@ -205,8 +289,13 @@ export class Mundo {
         if (b === AGUA && v !== AR) continue;      // água só mostra a superfície com o ar
         const [u0, v0, u1, v1] = uvDe(def[f.tex]);
         const base = pos.length / 3;
+        let topoAgua = 1;
+        if (b === AGUA && this.get(x, y + 1, z) !== AGUA) {
+          const nv = this.nivel[idx(x, y, z)];
+          topoAgua = nv === 8 ? 0.9 : 0.875 - nv * 0.1;
+        }
         f.cantos.forEach(([dx, dy, dz], k) => {
-          pos.push(x + dx, y + dy, z + dz);
+          pos.push(x + dx, y + (dy ? topoAgua : 0), z + dz);
           const ao = this.oclusao(x, y, z, f, k);
           const s = f.luz * (0.55 + 0.45 * ao);
           cor.push(s, s, s);
@@ -345,4 +434,24 @@ function valorSuave(x, z, s) {
   const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
   const a = ruidoInteiro(xi, zi, s), b = ruidoInteiro(xi + 1, zi, s), c = ruidoInteiro(xi, zi + 1, s), d = ruidoInteiro(xi + 1, zi + 1, s);
   return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+}
+
+
+/** Cubo de um bloco só (para a mão em primeira pessoa e os ícones 3D). */
+export function geometriaBloco(id) {
+  const def = BLOCOS[id];
+  const pos = [], uv = [], cor = [], ind = [];
+  for (const f of FACES) {
+    const [u0, v0, u1, v1] = uvDe(def[f.tex]);
+    const base = pos.length / 3;
+    f.cantos.forEach(([dx, dy, dz]) => { pos.push(dx - 0.5, dy - 0.5, dz - 0.5); cor.push(f.luz, f.luz, f.luz); });
+    uv.push(u0, 1 - v1, u1, 1 - v1, u1, 1 - v0, u0, 1 - v0);
+    ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(cor, 3));
+  g.setIndex(ind);
+  return g;
 }
