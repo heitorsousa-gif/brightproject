@@ -6,10 +6,12 @@ conferir se o consumo está de acordo com a ficha técnica.
 ## O que ele faz
 
 - Registra cada abastecimento: quanto pagou, preço por litro, combustível, quanto tinha no tanque
-  e os km rodados até a reserva acender (zerando o contador parcial ao abastecer).
-- Calcula o consumo assim: litros gastos = litros colocados + o que tinha no tanque − o que fica quando
-  a reserva acende (5 L por padrão, ajustável). Km/l = km até a reserva ÷ litros gastos.
-- O km pode ser informado depois, direto na tela Resumo, quando a reserva acender.
+  e os km rodados até o marcador chegar em 1 palito (zerando o contador parcial ao abastecer).
+  Rodar até a reserva força a bomba de combustível, por isso o ponto de parada é 1 palito.
+- Calcula o consumo assim: litros gastos = litros colocados + o que tinha no tanque − o que sobra com
+  1 palito (8 L por padrão, ajustável em Ajustes). Km/l = km até 1 palito ÷ litros gastos.
+  Registros antigos, feitos até a reserva, continuam calculados com o nível da reserva (5 L).
+- O km pode ser informado depois, direto na tela Início, quando chegar em 1 palito.
 - Mostra média dos últimos 3 tanques, média geral, custo por km, gasto do mês e quanto custa encher o tanque.
 - Compara com a ficha do carro e diz se está dentro do esperado, com dicas do que verificar quando cai.
 - Diz se compensa etanol ou gasolina usando o km/l que o seu carro fez com cada combustível.

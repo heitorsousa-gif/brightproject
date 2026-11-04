@@ -207,7 +207,7 @@ textarea { min-height: 90px; font-size: 0.8rem; }
       </div>
       <p class="calcline" id="litrosLine">&nbsp;</p>
       <div class="field"><label for="fAntes">Tinha no tanque (litros)</label><input type="text" inputmode="decimal" id="fAntes" placeholder="3"></div>
-      <div class="field"><label for="fKm">Km até a reserva acender</label><input type="text" inputmode="decimal" id="fKm" placeholder="preencha depois"></div>
+      <div class="field"><label for="fKm">Km até chegar em 1 palito</label><input type="text" inputmode="decimal" id="fKm" placeholder="preencha depois"></div>
       <div class="field"><label for="fData">Data</label><input type="date" id="fData"></div>
       <p class="hint" id="formHint"></p>
       <button type="submit" class="primary block" id="fSave">Salvar</button>
@@ -245,6 +245,7 @@ textarea { min-height: 90px; font-size: 0.8rem; }
           <span>Gasolina</span><input type="text" inputmode="decimal" id="rGC" aria-label="Gasolina cidade"><input type="text" inputmode="decimal" id="rGE" aria-label="Gasolina estrada">
         </div>
         <div class="grid2">
+          <div class="field"><label for="rPal">Com 1 palito sobram (L)</label><input type="text" inputmode="decimal" id="rPal"></div>
           <div class="field"><label for="rRes">Reserva acende com (L)</label><input type="text" inputmode="decimal" id="rRes"></div>
           <div class="field"><label for="rTank">Tanque (L)</label><input type="text" inputmode="decimal" id="rTank"></div>
         </div>
@@ -286,7 +287,7 @@ textarea { min-height: 90px; font-size: 0.8rem; }
 (() => {
   "use strict";
 
-  const DEFAULT_SPEC = { gc: 12.1, ge: 13.0, ec: 8.0, ee: 8.8, tank: 50, res: 5 };
+  const DEFAULT_SPEC = { gc: 12.1, ge: 13.0, ec: 8.0, ee: 8.8, tank: 50, res: 5, palito: 8 };
   const LS_KEY = "bomba-sandero.v1";
   const OK_RATIO = 0.85, WARN_RATIO = 0.75, HIGH_RATIO = 1.15;
 
@@ -384,11 +385,11 @@ textarea { min-height: 90px; font-size: 0.8rem; }
     return c;
   }
 
-  // litros gastos até a reserva acender: colocou + tinha - o que fica quando a reserva acende
+  // litros gastos: colocou + tinha - o que sobra no fim (1 palito; registros antigos iam até a reserva)
+  const endLevel = (e) => has(e.depois) ? e.depois : e.marco === "palito" ? state.spec.palito : state.spec.res;
   function usedLiters(e) {
     const antes = has(e.antes) ? e.antes : 0;
-    const depois = has(e.depois) ? e.depois : state.spec.res;
-    return e.litros + antes - depois;
+    return e.litros + antes - endLevel(e);
   }
 
   function segments() {
@@ -434,11 +435,11 @@ textarea { min-height: 90px; font-size: 0.8rem; }
   function demoEntries() {
     const d = new Date(); d.setDate(d.getDate() - 40);
     return [
-      ["etanol", 50, 4.69, 74.0], ["etanol", 50, 4.69, 76.5], ["etanol", 60, 4.75, 98.0],
-      ["gasolina", 50, 6.29, 64.3], ["etanol", 50, 4.79, 72.4], ["etanol", 50, 4.79, null],
+      ["etanol", 50, 4.69, 86.0], ["etanol", 50, 4.69, 89.5], ["etanol", 60, 4.75, 107.0],
+      ["gasolina", 50, 6.29, 87.3], ["etanol", 50, 4.79, 84.4], ["etanol", 50, 4.79, null],
     ].map(([comb, total, preco, km], i) => {
       d.setDate(d.getDate() + 6);
-      return { id: "demo" + i, modo: "km", data: d.toISOString().slice(0, 10), comb, total, preco, litros: Math.round((total / preco) * 1000) / 1000, antes: 3, km, criado: i };
+      return { id: "demo" + i, modo: "km", data: d.toISOString().slice(0, 10), comb, total, preco, litros: Math.round((total / preco) * 1000) / 1000, antes: 8, marco: "palito", km, criado: i };
     });
   }
 
@@ -457,7 +458,7 @@ textarea { min-height: 90px; font-size: 0.8rem; }
     renderCalc();
   }
 
-  // abastecimento esperando o km da reserva
+  // abastecimento esperando o km de quando chegar em 1 palito
   function renderOpen() {
     const box = $("openBox");
     const open = sorted().filter((e) => modoOf(e) === "km" && !(e.km > 0)).pop();
@@ -466,7 +467,7 @@ textarea { min-height: 90px; font-size: 0.8rem; }
     if (box.dataset.id === open.id && box.contains(document.activeElement)) return;
     box.dataset.id = open.id;
     box.innerHTML = `
-      <h2>A reserva acendeu?</h2>
+      <h2>Chegou em 1 palito?</h2>
       <p class="small muted">${brl.format(open.total)} de ${open.comb} em ${fmtDate(open.data)}</p>
       <div class="field"><label for="oKm">Km no contador</label><input type="text" inputmode="decimal" id="oKm" placeholder="71,2"></div>
       <button type="button" class="primary block" id="oSave">Salvar km</button>`;
@@ -500,7 +501,7 @@ textarea { min-height: 90px; font-size: 0.8rem; }
     $("gz2").style.width = (pos(OK_RATIO) - pos(WARN_RATIO)) + "%";
     const mark = $("gaugeMark");
     if (ratio) { mark.hidden = false; mark.style.left = pos(ratio) + "%"; } else mark.hidden = true;
-    $("refLine").textContent = avg ? `Ficha: ${n1.format(refW)} km/l` : "Registre um abastecimento com os km até a reserva";
+    $("refLine").textContent = avg ? `Ficha: ${n1.format(refW)} km/l` : "Registre um abastecimento com os km até 1 palito";
 
     const ym = today().slice(0, 7);
     const month = list.filter((e) => e.data.slice(0, 7) === ym).reduce((s, e) => s + e.total, 0);
@@ -514,7 +515,7 @@ textarea { min-height: 90px; font-size: 0.8rem; }
     $("s50").textContent = avg && lastE ? `${n0.format((50 / lastE.preco) * avg)} km` : "--";
 
     const tips = [];
-    if (ratio != null && ratio > HIGH_RATIO) tips.push("Quanto tinha no tanque", "Com quantos litros a reserva acende (Ajustes)");
+    if (ratio != null && ratio > HIGH_RATIO) tips.push("Quanto tinha no tanque", "Quantos litros sobram com 1 palito (Ajustes)");
     if (ratio != null && ratio < OK_RATIO) tips.push("Calibragem dos pneus", "Filtro de ar e velas", "Bicos e sonda lambda (luz da injeção)", "Combustível de outro posto");
     $("tipsBox").hidden = !tips.length;
     $("tips").innerHTML = "";
@@ -593,7 +594,7 @@ textarea { min-height: 90px; font-size: 0.8rem; }
     const antes = has(f.antes) ? f.antes : 0;
     if (f.litros + antes > state.spec.tank) { hint.className = "hint bad"; hint.textContent = `Não cabe: o tanque tem ${state.spec.tank} L`; return; }
     if (f.km > 0 && f.litros > 0) {
-      const used = f.litros + antes - state.spec.res;
+      const used = f.litros + antes - state.spec.palito;
       if (used <= 0) { hint.className = "hint bad"; hint.textContent = "Confira os valores"; return; }
       const kml = f.km / used, st = classify(kml / refFor(f.comb));
       hint.className = "hint " + st.cls;
@@ -611,8 +612,8 @@ textarea { min-height: 90px; font-size: 0.8rem; }
     if (last) {
       (last.comb === "gasolina" ? $("fCombG") : $("fCombE")).checked = true;
       $("fPreco").value = n2.format(last.preco);
-      if (has(last.antes)) $("fAntes").value = nx.format(last.antes);
     }
+    $("fAntes").value = nx.format(state.spec.palito);
     $("editBtns").hidden = true;
     $("fSave").textContent = "Salvar";
     updateForm();
@@ -655,13 +656,14 @@ textarea { min-height: 90px; font-size: 0.8rem; }
       total: Math.round(f.total * 100) / 100, preco: Math.round(f.preco * 1000) / 1000,
       litros: Math.round(f.litros * 1000) / 1000,
       antes: has(f.antes) ? f.antes : null, km: f.km > 0 ? f.km : null,
+      marco: prev ? (prev.marco || "reserva") : "palito",
       criado: prev && prev.criado ? prev.criado : Date.now(),
     };
     delete entry.odo; delete entry.cheio;
     const wasEditing = !!state.editing;
     state.demo = false; state.demoDismissed = true;
     try { await saveEntry(entry); } catch { toast("Não foi possível salvar"); return; }
-    toast(wasEditing || entry.km ? "Salvo" : "Salvo. Anote o km quando a reserva acender.");
+    toast(wasEditing || entry.km ? "Salvo" : "Salvo. Anote o km quando chegar em 1 palito.");
     resetForm();
     render();
     show(wasEditing ? "historico" : "inicio");
@@ -699,10 +701,10 @@ textarea { min-height: 90px; font-size: 0.8rem; }
     const s = state.spec;
     $("rGC").value = n1.format(s.gc); $("rGE").value = n1.format(s.ge);
     $("rEC").value = n1.format(s.ec); $("rEE").value = n1.format(s.ee);
-    $("rTank").value = nx.format(s.tank); $("rRes").value = nx.format(s.res);
+    $("rTank").value = nx.format(s.tank); $("rRes").value = nx.format(s.res); $("rPal").value = nx.format(s.palito);
   }
   $("rSave").addEventListener("click", async () => {
-    const v = { gc: parseNum($("rGC").value), ge: parseNum($("rGE").value), ec: parseNum($("rEC").value), ee: parseNum($("rEE").value), tank: parseNum($("rTank").value), res: parseNum($("rRes").value) };
+    const v = { gc: parseNum($("rGC").value), ge: parseNum($("rGE").value), ec: parseNum($("rEC").value), ee: parseNum($("rEE").value), tank: parseNum($("rTank").value), res: parseNum($("rRes").value), palito: parseNum($("rPal").value) };
     if (Object.values(v).some((x) => !(x > 0))) { toast("Preencha todos os valores"); return; }
     state.spec = v;
     try { await saveSpec(); } catch { toast("Não foi possível salvar"); return; }
