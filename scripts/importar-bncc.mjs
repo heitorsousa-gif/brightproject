@@ -71,6 +71,19 @@ for (const r of csv("habilidades-em.csv")) {
   });
 }
 
+// Complemento de Computação (Parecer CNE/CEB 2/2022): base para Cidadania Digital, Design e tecnologia
+const computacao = JSON.parse(readFileSync(path.join(origem, "dados", "computacao-2022", "computacao.json"), "utf8"));
+for (const e of computacao.eixos) nomes.set(e.id, e.nome);
+for (const r of csv("objetos-computacao.csv")) nomes.set(r.id, r.nome);
+for (const r of csv("computacao.csv")) {
+  if (r.vigencia_status !== "vigente") continue;
+  const base = { c: r.codigo, comp: "Computação", area: "Computação", ut: nome(r.eixo), t: r.texto };
+  const oc = separar(r.objetos_conhecimento).map(nome).filter(Boolean).join("; ");
+  if (r.etapa === "EI") itens.push({ ...base, e: "EI", g: nome(r.grupo_etario) });
+  else if (r.etapa === "EF") itens.push({ ...base, e: "EF", a: separar(r.anos).map(Number), ...(oc && { oc }) });
+  else itens.push({ ...base, e: "EM", ...(oc && { oc }) });
+}
+
 const saida = {
   fonte: "bncc.dev (mantido pela Profy), https://github.com/bncc-dev/bncc-dados",
   licenca: "CC BY 4.0",

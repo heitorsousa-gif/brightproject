@@ -7,3 +7,5 @@ hora_alerta_prazo,13:00,Horário do alerta de prazo próximo.
 dias_alerta_prazo,3; 1; 0,Quantos dias antes do prazo o alerta é enviado (0 = no dia).
 ponto_antecedencia_min,10,Quantos minutos antes do horário de ponto o lembrete chega.
 ponto_marcacoes,entrada,Quais marcações geram lembrete: entrada; saída intervalo; volta intervalo; saída.
+ano_letivo_inicio,01/02/2027,Primeiro dia de aula do ano letivo (usado pelo SCOPE).
+ano_letivo_fim,10/12/2027,Último dia de aula do ano letivo (usado pelo SCOPE).

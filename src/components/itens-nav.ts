@@ -10,6 +10,7 @@ import {
   House,
   LayoutGrid,
   ListChecks,
+  NotebookPen,
   type LucideIcon,
 } from "lucide-react";
 
@@ -24,6 +25,7 @@ export const ITENS_NAV: ItemNav[] = [
   { href: "/", rotulo: "Início", icone: House },
   { href: "/pendencias", rotulo: "Pendências", icone: ListChecks },
   { href: "/agenda", rotulo: "Minha semana", icone: CalendarClock },
+  { href: "/scope", rotulo: "SCOPE", icone: NotebookPen },
   { href: "/calendario", rotulo: "Calendário", icone: CalendarDays },
   { href: "/ponto", rotulo: "Ponto", icone: Fingerprint },
   { href: "/curriculo", rotulo: "Currículo", icone: BookOpen },

@@ -324,6 +324,8 @@ export async function lerConfig(): Promise<ConfigApp> {
     .map((m) => MARCACOES[m.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "")])
     .filter(Boolean);
   if (mapa.has("ponto_marcacoes")) c.pontoMarcacoes = marc;
+  c.anoLetivoInicio = lerData(mapa.get("ano_letivo_inicio")) ?? undefined;
+  c.anoLetivoFim = lerData(mapa.get("ano_letivo_fim")) ?? undefined;
   return c;
 }
 

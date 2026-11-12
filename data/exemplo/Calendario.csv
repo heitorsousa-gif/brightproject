@@ -15,13 +15,20 @@ Data,Data fim,Evento,Tipo,Segmento,Observação
 01/02/2027,,Início do ano letivo 2027 (rascunho),Início/Fim de período,Todos,Exemplo
 08/02/2027,09/02/2027,Carnaval,Recesso,Todos,Ponto facultativo
 10/02/2027,,Quarta-feira de Cinzas (entrada às 12h),Outro,Todos,Exemplo
+15/03/2027,19/03/2027,Semana de avaliações do 1º trimestre,Avaliação,MYP,
 26/03/2027,,Sexta-feira Santa,Feriado,Todos,
 21/04/2027,,Tiradentes,Feriado,Todos,
 01/05/2027,,Dia do Trabalho,Feriado,Todos,
+14/05/2027,,Conselho de classe 1º trimestre,Conselho,MYP,
 27/05/2027,,Corpus Christi,Recesso,Todos,Ponto facultativo
+05/07/2027,23/07/2027,Férias de julho,Férias,Todos,
 07/09/2027,,Independência do Brasil,Feriado,Todos,
+13/09/2027,17/09/2027,Semana de avaliações do 2º trimestre,Avaliação,MYP,
 12/10/2027,,Nossa Senhora Aparecida,Feriado,Todos,
 02/11/2027,,Finados,Feriado,Todos,
 15/11/2027,,Proclamação da República,Feriado,Todos,
 20/11/2027,,Dia da Consciência Negra,Feriado,Todos,
+22/11/2027,26/11/2027,Semana de avaliações finais,Avaliação,MYP,
+10/12/2027,,Último dia letivo 2027,Início/Fim de período,Todos,Rascunho
+13/12/2027,31/12/2027,Recesso de fim de ano,Recesso,Todos,
 25/12/2027,,Natal,Feriado,Todos,

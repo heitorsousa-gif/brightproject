@@ -109,6 +109,8 @@ export interface ConfigApp {
   diasAlertaPrazo: number[];
   pontoAntecedenciaMin: number;
   pontoMarcacoes: Marcacao[];
+  anoLetivoInicio?: string; // AAAA-MM-DD, usado pelo SCOPE
+  anoLetivoFim?: string;
 }
 
 export interface InscricaoPush {
@@ -128,4 +130,54 @@ export interface Envio {
   corpo: string;
   url: string;
   enviadoEm: string;
+}
+
+// ---------------- SCOPE (planejamento anual) ----------------
+
+export type StatusScope = "rascunho" | "entregue";
+
+export interface PlanoScope {
+  id: string;
+  email: string; // professor dono
+  componente: string; // nome da disciplina no colégio (ex.: Cidadania Digital)
+  serie: string; // G6
+  turma: string; // turma de referência para as datas (ex.: G6 M1)
+  ano: number;
+  eixos: string[]; // até 4 eixos temáticos do cabeçalho
+  grupoMYP: string;
+  componentesBNCC: string[];
+  inicio: string; // AAAA-MM-DD
+  fim: string;
+  status: StatusScope;
+  atualizadoEm: string;
+}
+
+export interface UnidadeScope {
+  id: string;
+  planoId: string;
+  ordem: number;
+  eixo: number; // 1 a 4 (0 = sem eixo)
+  titulo: string;
+  aulas: number; // quantidade de aulas (períodos) planejadas
+  conceitoChave: string;
+  conceitosRelacionados: string;
+  contextoGlobal: string;
+  enunciado: string; // statement of inquiry
+  criterios: string[]; // A, B, C, D
+  atl: string[];
+  bncc: string[];
+  conteudos: string[]; // um por encontro, na ordem
+  somativa: string;
+  recursos: string;
+  interdisciplinar: string;
+}
+
+/** Ajuste feito à mão num dia específico do cronograma (sobrevive a uma nova distribuição). */
+export interface AjusteScope {
+  planoId: string;
+  data: string;
+  conteudo?: string;
+  avaliacao?: string;
+  recursos?: string;
+  bncc?: string[];
 }

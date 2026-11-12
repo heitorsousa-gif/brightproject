@@ -106,6 +106,16 @@ Os atalhos da tela Plataformas. A ordem das linhas é a ordem em que aparecem.
 | Destaque | ☑ | Aparece nos atalhos da tela inicial (até 8) |
 | Ativo | ☑ | Desmarque para esconder sem apagar a linha |
 
+## SCOPE (ScopePlanos, ScopeUnidades, ScopeAjustes)
+
+Estas três abas são preenchidas pelo próprio app quando o professor monta o SCOPE. A coordenação pode consultar, mas o caminho normal é editar pela tela SCOPE.
+
+- **ScopePlanos:** um SCOPE por professor, disciplina e série (turma de referência para as datas, ano, eixos temáticos, grupo MYP, componentes BNCC, período e status).
+- **ScopeUnidades:** as unidades MYP de cada SCOPE (aulas, key concept, related concepts, global context, statement of inquiry, critérios, ATL, BNCC, conteúdos um por linha, somativa, recursos e proposta interdisciplinar).
+- **ScopeAjustes:** dias editados à mão no cronograma.
+
+As datas das aulas saem da aba **Horarios** (a disciplina e a turma precisam estar escritas igual) e da aba **Calendario**. Feriado, recesso e férias tiram a aula do cronograma.
+
 ## Config
 
 | Chave | Padrão | O que faz |
@@ -117,6 +127,8 @@ Os atalhos da tela Plataformas. A ordem das linhas é a ordem em que aparecem.
 | hora_alerta_prazo | 13:00 | Alerta de prazo próximo |
 | dias_alerta_prazo | 3; 1; 0 | Quantos dias antes do prazo o alerta sai (0 = no dia) |
 | ponto_antecedencia_min | 10 | Minutos de antecedência do lembrete de ponto |
+| ano_letivo_inicio | 01/02/2027 | Primeiro dia de aula, usado como padrão no SCOPE |
+| ano_letivo_fim | 10/12/2027 | Último dia de aula, usado como padrão no SCOPE |
 | ponto_marcacoes | entrada | Quais marcações geram lembrete: entrada; saída intervalo; volta intervalo; saída. Vazio desliga |
 
 ## Abas ocultas

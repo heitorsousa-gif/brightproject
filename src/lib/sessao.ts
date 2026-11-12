@@ -19,9 +19,16 @@ export interface Usuario {
  * O perfil vem da planilha a cada requisição, então mudanças da secretaria valem na hora.
  */
 export const usuarioAtual = cache(async (): Promise<Usuario> => {
+  const u = await usuarioOuNulo();
+  if (!u) redirect("/login");
+  return u;
+});
+
+/** Igual a usuarioAtual, mas devolve null em vez de redirecionar (para rotas de API). */
+export const usuarioOuNulo = cache(async (): Promise<Usuario | null> => {
   const sessao = await auth();
   const email = sessao?.user?.email?.toLowerCase();
-  if (!email || !emailPermitido(email)) redirect("/login");
+  if (!email || !emailPermitido(email)) return null;
   const pessoa = await buscarPessoa(email);
   const nome = pessoa?.nome ?? sessao?.user?.name ?? email;
   return {

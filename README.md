@@ -9,6 +9,7 @@ App web (instalável no celular) para os professores e a equipe do colégio, com
 | **Coordenação** | Painel para coordenação/secretaria lançar pendências (para uma pessoa, um segmento ou todos) e confirmar entregas |
 | **Minha semana** | Aulas, planejamento, reuniões e plantões. A coordenação pode ver a semana de qualquer professor |
 | **Ponto** | Jornada de cada pessoa e lembrete antes do horário de registro |
+| **SCOPE** | Planejamento anual por unidades MYP: o app distribui os conteúdos nas datas reais da turma (descontando feriados e férias), sugere BNCC e elementos do MYP e gera a planilha no padrão do colégio |
 | **Calendário** | Calendário escolar mantido pela secretaria, com filtro por segmento |
 | **Currículo** | Referência do PYP, MYP e DP, materiais do colégio e busca na BNCC completa (1.580 aprendizagens) |
 | **Plataformas** | Atalhos para todas as ferramentas do colégio (reserva de Chromebooks, Toddle, Teachy, Wayground, Google...), mantidos pela secretaria na planilha |

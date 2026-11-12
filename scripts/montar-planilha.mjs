@@ -27,7 +27,7 @@ const cliente = await new GoogleAuth({ credentials, scopes: ["https://www.google
 const api = async (url, method = "GET", data) =>
   (await cliente.request({ url: `https://sheets.googleapis.com/v4/spreadsheets/${id}${url}`, method, data })).data;
 
-const ORDEM = ["Pessoas", "Pendencias", "Horarios", "Ponto", "Calendario", "Curriculo", "Plataformas", "Config", "_Inscricoes", "_Envios"];
+const ORDEM = ["Pessoas", "Pendencias", "Horarios", "Ponto", "Calendario", "Curriculo", "Plataformas", "ScopePlanos", "ScopeUnidades", "ScopeAjustes", "Config", "_Inscricoes", "_Envios"];
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 // Validações por aba: nome da coluna -> caixa de seleção ou lista de opções
 const VALIDACOES = {
@@ -48,6 +48,7 @@ const VALIDACOES = {
   },
   Curriculo: { Programa: ["PYP", "MYP", "DP", "BNCC"] },
   Plataformas: { Destaque: true, Ativo: true },
+  ScopePlanos: { Status: ["rascunho", "entregue"], "Início": "data", Fim: "data" },
 };
 
 const pasta = path.join(process.cwd(), "data", "exemplo");
@@ -75,6 +76,7 @@ for (const aba of ORDEM) {
   const [cabecalho, ...linhas] = abasCsv[aba];
   const celula = (v) => (v === "TRUE" ? true : v === "FALSE" ? false : v);
   const comExemplos = !semExemplos || aba === "Config" || aba === "Plataformas";
+  // as abas do SCOPE são preenchidas pelo app; com --sem-exemplos ficam só com o cabeçalho
   const valores = (comExemplos ? [cabecalho, ...linhas] : [cabecalho]).map((l) => l.map(celula));
   await api(`/values/${encodeURIComponent(`'${aba}'!A1`)}?valueInputOption=USER_ENTERED`, "PUT", { values: valores });
   const sheetId = existentes.get(aba);

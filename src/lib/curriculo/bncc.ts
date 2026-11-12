@@ -48,3 +48,6 @@ export function componentesBNCC(etapa?: string): string[] {
     a.localeCompare(b, "pt-BR"),
   );
 }
+
+const porCodigo = new Map(itens.map((i) => [i.c, i]));
+export const itemBNCC = (codigo: string) => porCodigo.get(codigo.trim().toUpperCase());
