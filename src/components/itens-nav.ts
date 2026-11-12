@@ -7,7 +7,7 @@ import {
   ClipboardList,
   Fingerprint,
   House,
-  Laptop,
+  LayoutGrid,
   ListChecks,
   type LucideIcon,
 } from "lucide-react";
@@ -26,7 +26,7 @@ export const ITENS_NAV: ItemNav[] = [
   { href: "/calendario", rotulo: "Calendário", icone: CalendarDays },
   { href: "/ponto", rotulo: "Ponto", icone: Fingerprint },
   { href: "/curriculo", rotulo: "Currículo", icone: BookOpen },
-  { href: "/chromebooks", rotulo: "Chromebooks", icone: Laptop },
+  { href: "/plataformas", rotulo: "Plataformas", icone: LayoutGrid },
   { href: "/avisos", rotulo: "Avisos", icone: Bell },
   { href: "/coordenacao", rotulo: "Coordenação", icone: ClipboardList, gestao: true },
 ];

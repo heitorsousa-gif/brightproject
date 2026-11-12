@@ -1,0 +1,10 @@
+Nome,Descrição,Link,Categoria,Para quem,Destaque,Ativo
+Reserva de Chromebooks,Reserve os Chromebooks para as suas aulas.,https://chromebooks.brightbee.com.br/,Colégio,Todos,TRUE,TRUE
+Toddle,"Planejamento das unidades IB, portfólios e relatórios.",https://web.toddleapp.com/,Planejamento e IB,PYP; MYP; DP,TRUE,TRUE
+Teachy,Planos de aula e materiais com inteligência artificial.,https://teachy.ai/,Sala de aula,Todos,TRUE,TRUE
+Wayground,Quizzes e atividades interativas (antigo Quizizz).,https://wayground.com/,Sala de aula,Todos,TRUE,TRUE
+Google Classroom,"Turmas, tarefas e materiais para os alunos.",https://classroom.google.com/,Google Workspace,Todos,FALSE,TRUE
+Google Drive,Arquivos e pastas compartilhadas do colégio.,https://drive.google.com/,Google Workspace,Todos,FALSE,TRUE
+Google Agenda,Agenda institucional e convites de reunião.,https://calendar.google.com/,Google Workspace,Todos,FALSE,TRUE
+Gmail,E-mail institucional.,https://mail.google.com/,Google Workspace,Todos,FALSE,TRUE
+Google Chat,Comunicação interna do colégio.,https://chat.google.com/,Google Workspace,Todos,FALSE,TRUE

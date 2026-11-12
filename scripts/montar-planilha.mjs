@@ -27,7 +27,7 @@ const cliente = await new GoogleAuth({ credentials, scopes: ["https://www.google
 const api = async (url, method = "GET", data) =>
   (await cliente.request({ url: `https://sheets.googleapis.com/v4/spreadsheets/${id}${url}`, method, data })).data;
 
-const ORDEM = ["Pessoas", "Pendencias", "Horarios", "Ponto", "Calendario", "Curriculo", "Config", "_Inscricoes", "_Envios"];
+const ORDEM = ["Pessoas", "Pendencias", "Horarios", "Ponto", "Calendario", "Curriculo", "Plataformas", "Config", "_Inscricoes", "_Envios"];
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 // Validações por aba: nome da coluna -> caixa de seleção ou lista de opções
 const VALIDACOES = {
@@ -42,6 +42,7 @@ const VALIDACOES = {
     Segmento: ["Todos", "PYP", "MYP", "DP"],
   },
   Curriculo: { Programa: ["PYP", "MYP", "DP", "BNCC"] },
+  Plataformas: { Destaque: true, Ativo: true },
 };
 
 const pasta = path.join(process.cwd(), "data", "exemplo");
@@ -68,7 +69,8 @@ if (novas.length) {
 for (const aba of ORDEM) {
   const [cabecalho, ...linhas] = abasCsv[aba];
   const celula = (v) => (v === "TRUE" ? true : v === "FALSE" ? false : v);
-  const valores = (aba === "Config" || !semExemplos ? [cabecalho, ...linhas] : [cabecalho]).map((l) => l.map(celula));
+  const comExemplos = !semExemplos || aba === "Config" || aba === "Plataformas";
+  const valores = (comExemplos ? [cabecalho, ...linhas] : [cabecalho]).map((l) => l.map(celula));
   await api(`/values/${encodeURIComponent(`'${aba}'!A1`)}?valueInputOption=USER_ENTERED`, "PUT", { values: valores });
   const sheetId = existentes.get(aba);
   const pedidos = [

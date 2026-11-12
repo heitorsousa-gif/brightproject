@@ -2,6 +2,7 @@ import "server-only";
 import { armazenamento } from "./index";
 import { ABAS, type Linha } from "./armazenamento";
 import { lerBooleano, lerData, lerDiaSemana, lerHora } from "../tempo";
+import { PERFIS_GESTAO } from "../types";
 import type {
   ConfigApp,
   DiaSemana,
@@ -11,6 +12,7 @@ import type {
   InscricaoPush,
   ItemCurriculoEscola,
   JornadaPonto,
+  Plataforma,
   Marcacao,
   Pendencia,
   Perfil,
@@ -234,6 +236,46 @@ export async function listarCurriculoEscola(): Promise<ItemCurriculoEscola[]> {
       link: l.link ?? "",
     }))
     .filter((i) => i.titulo);
+}
+
+// ---------------- Plataformas ----------------
+
+/** Só aceita links http(s), para um link estranho na planilha não virar código no navegador. */
+function linkSeguro(v: string | undefined): string {
+  const t = (v ?? "").trim();
+  if (!t) return "";
+  const comProtocolo = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  try {
+    const u = new URL(comProtocolo);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Plataformas ativas que a pessoa pode ver (por segmento, grupo ou perfil, conforme a coluna "Para quem"). */
+export async function listarPlataformas(pessoa?: Pessoa | null): Promise<Plataforma[]> {
+  const linhas = await db().ler(ABAS.plataformas);
+  const alvos = pessoa
+    ? [pessoa.segmento, pessoa.perfil, ...pessoa.grupos].map(semAcento)
+    : [];
+  return linhas
+    .filter((l) => l.ativo === undefined || l.ativo === "" || lerBooleano(l.ativo))
+    .map((l) => ({
+      nome: l.nome?.trim() ?? "",
+      descricao: l.descricao?.trim() ?? "",
+      link: linkSeguro(l.link),
+      categoria: l.categoria?.trim() || "Outras",
+      paraQuem: lista(l.paraquem),
+      destaque: lerBooleano(l.destaque),
+    }))
+    .filter((p) => p.nome && p.link)
+    .filter((p) => {
+      // coordenação, secretaria e admin veem todas, para poder conferir a lista
+      if (pessoa && PERFIS_GESTAO.includes(pessoa.perfil)) return true;
+      const quem = p.paraQuem.map(semAcento);
+      return !quem.length || quem.includes("todos") || quem.some((q) => alvos.includes(q));
+    });
 }
 
 // ---------------- Config ----------------

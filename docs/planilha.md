@@ -85,6 +85,20 @@ Materiais do colégio que aparecem na tela Currículo.
 | Descrição | |
 | Link | Link do Drive para o planner |
 
+## Plataformas
+
+Os atalhos da tela Plataformas. A ordem das linhas é a ordem em que aparecem.
+
+| Coluna | Exemplo | Observação |
+|---|---|---|
+| Nome | Toddle | |
+| Descrição | Planejamento das unidades IB | Uma frase curta |
+| Link | https://web.toddleapp.com/ | Endereço completo do site |
+| Categoria | Planejamento e IB | As plataformas são agrupadas por categoria |
+| Para quem | PYP; MYP; DP | Todos, ou segmentos, grupos ou perfis separados por ponto e vírgula. Coordenação e secretaria sempre veem todas |
+| Destaque | ☑ | Aparece nos atalhos da tela inicial (até 8) |
+| Ativo | ☑ | Desmarque para esconder sem apagar a linha |
+
 ## Config
 
 | Chave | Padrão | O que faz |

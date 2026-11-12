@@ -32,6 +32,7 @@ export const ABAS = {
   ponto: "Ponto",
   calendario: "Calendario",
   curriculo: "Curriculo",
+  plataformas: "Plataformas",
   config: "Config",
   inscricoes: "_Inscricoes",
   envios: "_Envios",

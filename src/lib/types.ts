@@ -86,6 +86,15 @@ export interface ItemCurriculoEscola {
   link: string;
 }
 
+export interface Plataforma {
+  nome: string;
+  descricao: string;
+  link: string;
+  categoria: string;
+  paraQuem: string[]; // vazio ou "Todos" = todo mundo; senão segmentos, grupos ou perfis
+  destaque: boolean; // aparece nos atalhos da tela inicial
+}
+
 export interface ConfigApp {
   janelaInicio: string; // HH:MM
   janelaFim: string;

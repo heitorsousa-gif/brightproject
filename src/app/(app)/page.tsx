@@ -1,9 +1,16 @@
 import Link from "next/link";
 import { CalendarClock, CalendarDays, ChevronRight, Fingerprint, ListChecks } from "lucide-react";
 import { FaixaNotificacoes } from "@/components/notificacoes";
+import { CartaoPlataforma } from "@/components/plataformas";
 import { ItemAgenda } from "@/components/item-agenda";
 import { Cartao, Selo, TituloCartao, Vazio } from "@/components/ui";
-import { listarCalendario, listarHorarios, listarJornadas, listarPendencias } from "@/lib/data/repositorio";
+import {
+  listarCalendario,
+  listarHorarios,
+  listarJornadas,
+  listarPendencias,
+  listarPlataformas,
+} from "@/lib/data/repositorio";
 import { eventosDaPessoa, situacaoDoDia } from "@/lib/notificacoes/planejador";
 import { ordenarPorPrazo, situacaoPrazo } from "@/lib/pendencias";
 import { usuarioAtual } from "@/lib/sessao";
@@ -20,12 +27,14 @@ function saudacao(min: number) {
 export default async function Inicio() {
   const u = await usuarioAtual();
   const agora = momentoLocal();
-  const [pendencias, horarios, jornadas, calendario] = await Promise.all([
+  const [pendencias, horarios, jornadas, calendario, plataformas] = await Promise.all([
     listarPendencias(u.email),
     listarHorarios(u.email),
     listarJornadas(u.email),
     listarCalendario(),
+    listarPlataformas(u.pessoa),
   ]);
+  const atalhos = plataformas.filter((p) => p.destaque).slice(0, 8);
 
   const abertas = pendencias.filter((p) => !p.concluida && !p.sinalizada).sort(ordenarPorPrazo);
   const atrasadas = abertas.filter((p) => p.prazo && p.prazo < agora.data).length;
@@ -58,6 +67,24 @@ export default async function Inicio() {
       </div>
 
       <FaixaNotificacoes chavePublica={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
+
+      {atalhos.length > 0 && (
+        <section className="mb-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Atalhos</h2>
+            <Link href="/plataformas" className="text-sm text-muted hover:text-text">
+              Todas as plataformas
+            </Link>
+          </div>
+          <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {atalhos.map((p) => (
+              <li key={p.nome} className="min-w-0">
+                <CartaoPlataforma p={p} compacto />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Cartao className="md:row-span-2">

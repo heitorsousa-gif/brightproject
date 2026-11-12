@@ -11,7 +11,7 @@ App web (instalável no celular) para os professores e a equipe do colégio, com
 | **Ponto** | Jornada de cada pessoa e lembrete antes do horário de registro |
 | **Calendário** | Calendário escolar mantido pela secretaria, com filtro por segmento |
 | **Currículo** | Referência do PYP, MYP e DP, materiais do colégio e busca na BNCC completa (1.580 aprendizagens) |
-| **Chromebooks** | Atalho para o sistema de reservas (chromebooks.brightbee.com.br) |
+| **Plataformas** | Atalhos para todas as ferramentas do colégio (reserva de Chromebooks, Toddle, Teachy, Wayground, Google...), mantidos pela secretaria na planilha |
 | **Avisos** | Liga as notificações no aparelho e mostra o histórico de avisos |
 
 ## Como funciona

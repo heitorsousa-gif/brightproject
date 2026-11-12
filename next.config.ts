@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    // a reserva de Chromebooks agora fica dentro de Plataformas
+    return [{ source: "/chromebooks", destination: "/plataformas", permanent: true }];
+  },
   async headers() {
     return [
       {
