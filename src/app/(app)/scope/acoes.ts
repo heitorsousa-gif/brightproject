@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { listarHorarios } from "@/lib/data/repositorio";
 import {
   buscarPlano,
+  listarPlanos,
   listarUnidades,
   novoIdScope,
   removerAjuste,
@@ -33,23 +34,17 @@ const atualizar = (planoId: string) => revalidatePath(`/scope/${planoId}`);
 
 export interface EstadoScope {
   erro?: string;
+  ok?: string;
 }
 
-export async function criarScope(_: EstadoScope, form: FormData): Promise<EstadoScope> {
-  const u = await usuarioAtual();
-  const [componente, turma] = texto(form.get("aula")).split("|");
-  const ano = Number(form.get("ano")) || new Date().getFullYear() + 1;
-  const eixos = [1, 2, 3, 4].map((n) => texto(form.get(`eixo${n}`), 200));
-  if (!componente || !turma) return { erro: "Escolha a disciplina e a turma." };
-  const minhas = await listarHorarios(u.email);
-  if (!minhas.some((h) => h.atividade === componente && h.turma === turma)) return { erro: "Essa aula não está na sua grade." };
-
+/** Cria um SCOPE com uma unidade por eixo preenchido. Devolve o id. */
+async function criarUmScope(email: string, componente: string, turma: string, ano: number, eixos: string[]) {
   const { bncc, grupo } = classificarDisciplina(componente);
   const { inicio, fim } = await periodoLetivoPadrao(ano);
   const id = novoIdScope("PS");
   await salvarPlano({
     id,
-    email: u.email,
+    email,
     componente,
     serie: serieDaTurma(turma),
     turma,
@@ -65,10 +60,44 @@ export async function criarScope(_: EstadoScope, form: FormData): Promise<Estado
   // Já cria uma unidade por eixo preenchido: o cronograma do ano aparece na hora.
   let ordem = 1;
   for (const [i, eixo] of eixos.entries()) {
-    if (!eixo) continue;
-    await salvarUnidade(unidadeVazia(id, ordem++, i + 1, eixo));
+    if (eixo) await salvarUnidade(unidadeVazia(id, ordem++, i + 1, eixo));
   }
-  redirect(`/scope/${id}`);
+  return id;
+}
+
+/**
+ * Cria de uma vez os SCOPEs das séries marcadas (ex.: G6, G7, G8 e G9 da mesma disciplina).
+ * O formulário manda, para cada linha i: sel_i, componente_i, turma_i e eixo_i_1..4.
+ */
+export async function criarScopes(_: EstadoScope, form: FormData): Promise<EstadoScope> {
+  const u = await usuarioAtual();
+  const ano = Number(form.get("ano")) || new Date().getFullYear() + 1;
+  const grade = await listarHorarios(u.email);
+  const existentes = (await listarPlanos(u.email)).filter((p) => p.ano === ano);
+  const indices = [...form.keys()].filter((k) => k.startsWith("sel_")).map((k) => k.slice(4));
+  if (!indices.length) return { erro: "Marque pelo menos uma série." };
+
+  const criados: string[] = [];
+  const pulados: string[] = [];
+  for (const i of indices) {
+    const componente = texto(form.get(`componente_${i}`), 120);
+    const turma = texto(form.get(`turma_${i}`), 60);
+    if (!grade.some((h) => h.atividade === componente && h.turma === turma)) return { erro: `${componente} ${turma} não está na sua grade.` };
+    const serie = serieDaTurma(turma);
+    if (existentes.some((p) => p.componente === componente && p.serie === serie)) {
+      pulados.push(`${componente} ${serie}`);
+      continue;
+    }
+    const eixos = [1, 2, 3, 4].map((n) => texto(form.get(`eixo_${i}_${n}`), 200));
+    criados.push(await criarUmScope(u.email, componente, turma, ano, eixos));
+  }
+  revalidatePath("/scope");
+  if (criados.length === 1 && !pulados.length) redirect(`/scope/${criados[0]}`);
+  const partes = [
+    criados.length && `${criados.length} ${criados.length === 1 ? "SCOPE criado" : "SCOPEs criados"}`,
+    pulados.length && `já existiam: ${pulados.join(", ")}`,
+  ].filter(Boolean);
+  return criados.length ? { ok: `${partes.join(" · ")}.` } : { erro: `Nada criado, ${partes.join("")}.` };
 }
 
 function unidadeVazia(planoId: string, ordem: number, eixo: number, titulo: string): UnidadeScope {

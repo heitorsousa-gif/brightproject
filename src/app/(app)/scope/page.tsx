@@ -5,7 +5,8 @@ import { Cabecalho, Selo, Vazio } from "@/components/ui";
 import { listarHorarios, listarPessoas } from "@/lib/data/repositorio";
 import { listarPlanos } from "@/lib/data/scope";
 import { usuarioAtual } from "@/lib/sessao";
-import { FormNovoScope } from "./form-novo";
+import { serieDaTurma } from "@/lib/scope/disciplinas";
+import { FormNovosScopes, type GrupoAula } from "./form-novo";
 
 export const metadata: Metadata = { title: "SCOPE" };
 
@@ -17,7 +18,21 @@ export default async function Scopes() {
     listarHorarios(u.email),
     u.gestao ? listarPessoas() : Promise.resolve([]),
   ]);
-  const aulas = [...new Map(horarios.filter((h) => h.tipo === "Aula").map((h) => [`${h.atividade}|${h.turma}`, { componente: h.atividade, turma: h.turma }])).values()];
+  const anoPadrao = new Date().getFullYear() + 1;
+  // disciplina + série da grade do professor, com as turmas de cada uma (G6 M1, G6 M2...)
+  const porSerie = new Map<string, GrupoAula>();
+  for (const h of horarios.filter((x) => x.tipo === "Aula" && x.turma)) {
+    const serie = serieDaTurma(h.turma);
+    const chave = `${h.atividade}|${serie}`;
+    const g = porSerie.get(chave) ?? { componente: h.atividade, serie, turmas: [], existe: false };
+    if (!g.turmas.includes(h.turma)) g.turmas.push(h.turma);
+    porSerie.set(chave, g);
+  }
+  const numeroSerie = (s: string) => (s.startsWith("K") ? -10 : 0) + Number(s.replace(/\D/g, ""));
+  const grupos = [...porSerie.values()]
+    .map((g) => ({ ...g, turmas: g.turmas.sort(), existe: meus.some((p) => p.ano === anoPadrao && p.componente === g.componente && p.serie === g.serie) }))
+    .sort((a, b) => a.componente.localeCompare(b.componente) || numeroSerie(a.serie) - numeroSerie(b.serie));
+  meus.sort((a, b) => b.ano - a.ano || numeroSerie(a.serie) - numeroSerie(b.serie));
   const nome = new Map(pessoas.map((p) => [p.email, p.nome]));
   const outros = todos.filter((p) => p.email !== u.email).sort((a, b) => a.serie.localeCompare(b.serie) || a.componente.localeCompare(b.componente));
 
@@ -47,13 +62,13 @@ export default async function Scopes() {
         subtitulo="Planejamento anual por unidades. O app distribui as aulas no calendário real, puxa BNCC e MYP e gera a planilha no padrão do colégio."
       />
       <div className="mb-6">
-        <FormNovoScope aulas={aulas} anoPadrao={new Date().getFullYear() + 1} />
+        <FormNovosScopes grupos={grupos} anoPadrao={anoPadrao} />
       </div>
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Meus SCOPEs</h2>
       {meus.length ? (
         <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">{meus.map((p) => cartao(p))}</ul>
       ) : (
-        <Vazio icone={<NotebookPen className="size-8" aria-hidden />} titulo="Nenhum SCOPE ainda" texto="Crie o primeiro escolhendo uma aula da sua grade." />
+        <Vazio icone={<NotebookPen className="size-8" aria-hidden />} titulo="Nenhum SCOPE ainda" texto="Use o botão acima para criar os SCOPEs de todas as suas séries de uma vez." />
       )}
       {u.gestao && (
         <>
