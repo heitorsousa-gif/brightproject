@@ -8,17 +8,19 @@ import {
   listarPlanos,
   listarUnidades,
   novoIdScope,
-  removerAjuste,
+  removerAulaScope,
   removerUnidade,
-  salvarAjuste,
+  salvarAulaScope,
   salvarPlano,
   salvarUnidade,
 } from "@/lib/data/scope";
 import { classificarDisciplina, GRUPOS_MYP, serieDaTurma } from "@/lib/scope/disciplinas";
-import { periodoLetivoPadrao } from "@/lib/scope/servico";
+import { serie } from "@/lib/curriculo/series";
+import { lancarConteudos } from "@/lib/scope/cronograma";
+import { carregarScope, periodoLetivoPadrao } from "@/lib/scope/servico";
 import { usuarioAtual } from "@/lib/sessao";
 import { lerData } from "@/lib/tempo";
-import type { UnidadeScope } from "@/lib/types";
+import type { AulaScope, UnidadeScope } from "@/lib/types";
 
 const texto = (v: FormDataEntryValue | null, max = 2000) => String(v ?? "").trim().slice(0, max);
 
@@ -38,7 +40,8 @@ export interface EstadoScope {
 
 /** Cria um SCOPE com uma unidade por eixo preenchido. Devolve o id. */
 async function criarUmScope(email: string, componente: string, turma: string, ano: number, eixos: string[]) {
-  const { bncc, grupo } = classificarDisciplina(componente);
+  const etapa = serie(serieDaTurma(turma))?.bncc.etapa ?? "EF";
+  const { bncc, grupo } = classificarDisciplina(componente, etapa);
   const { inicio, fim } = await periodoLetivoPadrao(ano);
   const id = novoIdScope("PS");
   await salvarPlano({
@@ -65,26 +68,24 @@ async function criarUmScope(email: string, componente: string, turma: string, an
 }
 
 /**
- * Caixinha única da tela SCOPE: abre o SCOPE da série escolhida ou, se ainda não existe, cria e abre.
+ * Cria o SCOPE da série escolhida, vazio: só cabeçalho e as datas das aulas (vindas da grade e do calendário).
  * Valor do select: "disciplina|série" (ex.: "Cidadania Digital|G7").
  */
-export async function abrirOuCriarScope(form: FormData) {
+export async function criarScope(form: FormData) {
   const u = await usuarioAtual();
-  const [componente, serie] = texto(form.get("aula")).split("|");
+  const [componente, serieCodigo] = texto(form.get("aula")).split("|");
   const ano = Number(form.get("ano")) || new Date().getFullYear() + 1;
-  if (!componente || !serie) redirect("/scope");
-  const existente = (await listarPlanos(u.email)).find((p) => p.ano === ano && p.componente === componente && p.serie === serie);
+  if (!componente || !serieCodigo) redirect("/scope");
+  const existente = (await listarPlanos(u.email)).find((p) => p.ano === ano && p.componente === componente && p.serie === serieCodigo);
   if (existente) redirect(`/scope/${existente.id}`);
   const turmas = (await listarHorarios(u.email))
-    .filter((h) => h.tipo === "Aula" && h.atividade === componente && serieDaTurma(h.turma) === serie)
+    .filter((h) => h.tipo === "Aula" && h.atividade === componente && serieDaTurma(h.turma) === serieCodigo)
     .map((h) => h.turma)
     .sort();
   if (!turmas.length) redirect("/scope");
-  // quatro unidades, uma por eixo do modelo do colégio; os nomes chegam quando os eixos forem preenchidos
   const id = await criarUmScope(u.email, componente, turmas[0], ano, ["", "", "", ""]);
-  for (let n = 1; n <= 4; n++) await salvarUnidade(unidadeVazia(id, n, n, `Unidade ${n}`));
   revalidatePath("/scope");
-  redirect(`/scope/${id}?aba=cabecalho`);
+  redirect(`/scope/${id}`);
 }
 
 function unidadeVazia(planoId: string, ordem: number, eixo: number, titulo: string): UnidadeScope {
@@ -94,7 +95,6 @@ function unidadeVazia(planoId: string, ordem: number, eixo: number, titulo: stri
     ordem,
     eixo,
     titulo,
-    aulas: 0,
     conceitoChave: "",
     conceitosRelacionados: "",
     contextoGlobal: "",
@@ -102,6 +102,10 @@ function unidadeVazia(planoId: string, ordem: number, eixo: number, titulo: stri
     criterios: [],
     atl: [],
     bncc: [],
+    linhasInvestigacao: "",
+    perfilAprendiz: [],
+    tok: "",
+    cas: "",
     conteudos: [],
     somativa: "",
     recursos: "",
@@ -116,7 +120,7 @@ export async function salvarUnidadeScope(planoId: string, dados: Omit<UnidadeSco
     ...dados,
     planoId,
     titulo: dados.titulo.trim().slice(0, 200) || "Unidade sem título",
-    aulas: Math.max(0, Math.min(400, Math.round(Number(dados.aulas) || 0))),
+    perfilAprendiz: limpa(dados.perfilAprendiz),
     eixo: Math.max(0, Math.min(4, Number(dados.eixo) || 0)),
     criterios: limpa(dados.criterios).filter((c) => "ABCD".includes(c)),
     atl: limpa(dados.atl),
@@ -126,12 +130,14 @@ export async function salvarUnidadeScope(planoId: string, dados: Omit<UnidadeSco
   atualizar(planoId);
 }
 
-export async function novaUnidadeScope(planoId: string) {
+export async function novaUnidadeScope(planoId: string, titulo?: string, eixo = 0): Promise<string> {
   await planoDoDono(planoId);
   const unidades = await listarUnidades(planoId);
   const ordem = Math.max(0, ...unidades.map((u) => u.ordem)) + 1;
-  await salvarUnidade(unidadeVazia(planoId, ordem, 0, `Unidade ${unidades.length + 1}`));
+  const u = unidadeVazia(planoId, ordem, eixo, titulo?.trim().slice(0, 200) || `Unidade ${unidades.length + 1}`);
+  await salvarUnidade(u);
   atualizar(planoId);
+  return u.id;
 }
 
 export async function excluirUnidadeScope(planoId: string, id: string) {
@@ -152,27 +158,47 @@ export async function moverUnidadeScope(planoId: string, id: string, direcao: -1
   atualizar(planoId);
 }
 
-export async function salvarDiaScope(
-  planoId: string,
-  data: string,
-  campos: { conteudo: string; avaliacao: string; recursos: string; bncc: string },
-) {
+/** Salva uma aula com os campos da planilha. Se a unidade vier como "nova:Título", cria a unidade antes. */
+export async function salvarAulaScopeAcao(planoId: string, a: Omit<AulaScope, "planoId">) {
   await planoDoDono(planoId);
-  await salvarAjuste({
+  let unidadeId = a.unidadeId;
+  if (unidadeId.startsWith("nova:")) unidadeId = await novaUnidadeScope(planoId, unidadeId.slice(5));
+  const lista = (v: string[], max = 30) => v.map((x) => x.trim()).filter(Boolean).slice(0, max);
+  await salvarAulaScope({
     planoId,
-    data,
-    conteudo: campos.conteudo.trim().slice(0, 2000),
-    avaliacao: campos.avaliacao.trim().slice(0, 1000),
-    recursos: campos.recursos.trim().slice(0, 1000),
-    bncc: campos.bncc.split(/[;,\s]+/).map((c) => c.trim().toUpperCase()).filter(Boolean),
+    data: a.data,
+    unidadeId,
+    aulas: a.aulas && a.aulas > 0 ? Math.min(12, Math.round(a.aulas)) : null,
+    conteudo: a.conteudo.trim().slice(0, 3000),
+    tipoAvaliacao: ["Formative", "Summative"].includes(a.tipoAvaliacao) ? a.tipoAvaliacao : "",
+    avaliacao: a.avaliacao.trim().slice(0, 1500),
+    recursos: a.recursos.trim().slice(0, 1500),
+    interdisciplinar: a.interdisciplinar.trim().slice(0, 1500),
+    bncc: lista(a.bncc).map((c) => c.toUpperCase()),
+    criterios: lista(a.criterios).filter((c) => "ABCD".includes(c)),
+    atl: lista(a.atl),
   });
+  atualizar(planoId);
+  return unidadeId;
+}
+
+export async function limparAulaScope(planoId: string, data: string) {
+  await planoDoDono(planoId);
+  await removerAulaScope(planoId, data);
   atualizar(planoId);
 }
 
-export async function desfazerDiaScope(planoId: string, data: string) {
+/** Automação opcional: lança a lista de conteúdos da unidade nas próximas aulas vazias. */
+export async function lancarConteudosScope(planoId: string, unidadeId: string, aPartirDe: string): Promise<number> {
+  const u = await usuarioAtual();
   await planoDoDono(planoId);
-  await removerAjuste(planoId, data);
+  const s = await carregarScope(planoId, u);
+  const unidade = s?.unidades.find((x) => x.id === unidadeId);
+  if (!s || !unidade) return 0;
+  const novos = lancarConteudos(s.cronograma.linhas, unidade, aPartirDe);
+  for (const n of novos) await salvarAulaScope(n);
   atualizar(planoId);
+  return novos.length;
 }
 
 export async function salvarCabecalhoScope(planoId: string, _: EstadoScope, form: FormData): Promise<EstadoScope> {

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, NotebookPen } from "lucide-react";
-import { Cabecalho, Selo, Vazio, campo, classeBotao, cx } from "@/components/ui";
+import { Cabecalho, Selo, Vazio } from "@/components/ui";
 import { listarHorarios, listarPessoas } from "@/lib/data/repositorio";
 import { listarPlanos } from "@/lib/data/scope";
 import { usuarioAtual } from "@/lib/sessao";
 import { serieDaTurma } from "@/lib/scope/disciplinas";
-import { abrirOuCriarScope } from "./acoes";
+import { SeletorScope, type OpcaoScope } from "./seletor";
 
 interface GrupoAula {
   componente: string;
@@ -39,6 +39,17 @@ export default async function Scopes() {
   const grupos = [...porSerie.values()]
     .map((g) => ({ ...g, turmas: g.turmas.sort(), existe: meus.some((p) => p.ano === anoPadrao && p.componente === g.componente && p.serie === g.serie) }))
     .sort((a, b) => a.componente.localeCompare(b.componente) || numeroSerie(a.serie) - numeroSerie(b.serie));
+  const variasDisciplinas = new Set(grupos.map((g) => g.componente)).size > 1;
+  // "G6 - M1 - M2 - M3" (com a disciplina na frente só quando o professor tem mais de uma)
+  const opcoes: OpcaoScope[] = grupos.map((g) => {
+    const turmas = g.turmas.map((t) => t.replace(new RegExp(`^${g.serie}\\s*`, "i"), "").trim()).filter(Boolean);
+    const rotulo = [g.serie, ...turmas].join(" - ");
+    return {
+      valor: `${g.componente}|${g.serie}`,
+      rotulo: variasDisciplinas ? `${g.componente} · ${rotulo}` : rotulo,
+      planoId: meus.find((p) => p.ano === anoPadrao && p.componente === g.componente && p.serie === g.serie)?.id ?? null,
+    };
+  });
   meus.sort((a, b) => b.ano - a.ano || numeroSerie(a.serie) - numeroSerie(b.serie));
   const nome = new Map(pessoas.map((p) => [p.email, p.nome]));
   const outros = todos.filter((p) => p.email !== u.email).sort((a, b) => a.serie.localeCompare(b.serie) || a.componente.localeCompare(b.componente));
@@ -56,7 +67,7 @@ export default async function Scopes() {
             {p.eixos.filter(Boolean).length ? ` · ${p.eixos.filter(Boolean).length} eixos` : ""}
           </span>
         </span>
-        {p.status === "entregue" ? <Selo tom="sucesso">Entregue</Selo> : <Selo tom="alerta">Rascunho</Selo>}
+        {p.status === "entregue" ? <Selo tom="sucesso">Entregue</Selo> : <Selo tom="info">Em preenchimento</Selo>}
         <ChevronRight className="size-4 text-muted" aria-hidden />
       </Link>
     </li>
@@ -66,31 +77,14 @@ export default async function Scopes() {
     <>
       <Cabecalho
         titulo="SCOPE"
-        subtitulo="Planejamento anual por unidades. O app distribui as aulas no calendário real, puxa BNCC e MYP e gera a planilha no padrão do colégio."
+        subtitulo="Planejamento anual aula a aula. As datas já vêm da sua grade e do calendário; você preenche e o app sugere BNCC e IB."
       />
-      <form action={abrirOuCriarScope} className="mb-8 flex max-w-xl flex-wrap items-end gap-2">
-        <input type="hidden" name="ano" value={anoPadrao} />
-        <label className="block min-w-0 flex-1">
-          <span className="mb-1 block text-sm font-medium">Disciplina e turma</span>
-          <select id="scope-aula" name="aula" required defaultValue="" className={cx(campo, "min-w-56")}>
-            <option value="" disabled>
-              Escolha da sua grade
-            </option>
-            {grupos.map((g) => (
-              <option key={`${g.componente}|${g.serie}`} value={`${g.componente}|${g.serie}`}>
-                {g.componente} · {g.serie} ({g.turmas.join(", ")}){g.existe ? "" : " · novo"}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className={classeBotao("primario")}>Abrir SCOPE de {anoPadrao}</button>
-        {grupos.length === 0 && <p className="w-full text-sm text-warning">Não encontrei aulas na sua grade. Peça para a coordenação preencher a aba Horarios.</p>}
-      </form>
+      <SeletorScope opcoes={opcoes} ano={anoPadrao} />
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Meus SCOPEs</h2>
       {meus.length ? (
         <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">{meus.map((p) => cartao(p))}</ul>
       ) : (
-        <Vazio icone={<NotebookPen className="size-8" aria-hidden />} titulo="Nenhum SCOPE ainda" texto="Escolha uma turma na caixinha acima para criar o primeiro." />
+        <Vazio icone={<NotebookPen className="size-8" aria-hidden />} titulo="Nenhum SCOPE ainda" texto="Escolha uma turma na caixinha acima e clique em Criar SCOPE." />
       )}
       {u.gestao && (
         <>

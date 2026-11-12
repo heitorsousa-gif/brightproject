@@ -2,7 +2,7 @@ import "server-only";
 import { armazenamento } from "./index";
 import { ABAS, type Linha } from "./armazenamento";
 import { lerData } from "../tempo";
-import type { AjusteScope, PlanoScope, UnidadeScope } from "../types";
+import type { AulaScope, PlanoScope, TipoAvaliacao, UnidadeScope } from "../types";
 
 const db = () => armazenamento();
 const lista = (v: string | undefined) => (v ?? "").split(/[;,]/).map((s) => s.trim()).filter(Boolean);
@@ -79,7 +79,10 @@ function paraUnidade(l: Linha): UnidadeScope {
     ordem: Number(l.ordem) || 0,
     eixo: Number(l.eixo) || 0,
     titulo: l.titulo ?? "",
-    aulas: Number(l.aulas) || 0,
+    linhasInvestigacao: l.linhasdeinvestigacao ?? "",
+    perfilAprendiz: lista(l.perfildoaprendiz),
+    tok: l.tok ?? "",
+    cas: l.cas ?? "",
     conceitoChave: l.conceitochave ?? "",
     conceitosRelacionados: l.conceitosrelacionados ?? "",
     contextoGlobal: l.contextoglobal ?? "",
@@ -101,7 +104,10 @@ function linhaUnidade(u: UnidadeScope): Linha {
     ordem: String(u.ordem),
     eixo: String(u.eixo),
     titulo: u.titulo,
-    aulas: u.aulas ? String(u.aulas) : "",
+    linhasdeinvestigacao: u.linhasInvestigacao,
+    perfildoaprendiz: u.perfilAprendiz.join("; "),
+    tok: u.tok,
+    cas: u.cas,
     conceitochave: u.conceitoChave,
     conceitosrelacionados: u.conceitosRelacionados,
     contextoglobal: u.contextoGlobal,
@@ -134,37 +140,53 @@ export async function removerUnidade(planoId: string, id: string) {
   await tocarPlano(planoId);
 }
 
-// ---------- ajustes por dia ----------
+// ---------- aulas (um registro por dia preenchido) ----------
 
-export async function listarAjustes(planoId: string): Promise<AjusteScope[]> {
-  return (await db().ler(ABAS.scopeAjustes))
+const TIPOS: TipoAvaliacao[] = ["", "Formative", "Summative"];
+
+export async function listarAulasScope(planoId: string): Promise<AulaScope[]> {
+  return (await db().ler(ABAS.scopeAulas))
     .filter((l) => l.plano === planoId)
     .map((l) => ({
       planoId,
       data: lerData(l.data) ?? "",
+      unidadeId: l.unidade ?? "",
+      aulas: l.aulas ? Number(l.aulas) || null : null,
       conteudo: l.conteudo ?? "",
+      tipoAvaliacao: TIPOS.find((t) => t && t.toLowerCase() === (l.tipodeavaliacao ?? "").toLowerCase()) ?? "",
       avaliacao: l.avaliacao ?? "",
       recursos: l.recursos ?? "",
+      interdisciplinar: l.interdisciplinar ?? "",
       bncc: lista(l.bncc),
+      criterios: lista(l.criterios),
+      atl: lista(l.atl),
     }))
-    .filter((a) => a.data);
+    .filter((a) => a.data)
+    .sort((a, b) => a.data.localeCompare(b.data));
 }
 
-export async function salvarAjuste(a: Required<AjusteScope>) {
+export async function salvarAulaScope(a: AulaScope) {
   const linha = {
     plano: a.planoId,
     data: paraPlanilha(a.data),
+    unidade: a.unidadeId,
+    aulas: a.aulas ? String(a.aulas) : "",
     conteudo: a.conteudo,
+    tipodeavaliacao: a.tipoAvaliacao,
     avaliacao: a.avaliacao,
     recursos: a.recursos,
+    interdisciplinar: a.interdisciplinar,
     bncc: a.bncc.join("; "),
+    criterios: a.criterios.join("; "),
+    atl: a.atl.join("; "),
   };
   const mesmo = (l: Linha) => l.plano === a.planoId && lerData(l.data) === a.data;
-  const n = await db().atualizar(ABAS.scopeAjustes, mesmo, linha);
-  if (!n) await db().adicionar(ABAS.scopeAjustes, [linha]);
+  const n = await db().atualizar(ABAS.scopeAulas, mesmo, linha);
+  if (!n) await db().adicionar(ABAS.scopeAulas, [linha]);
   await tocarPlano(a.planoId);
 }
 
-export async function removerAjuste(planoId: string, data: string) {
-  await db().remover(ABAS.scopeAjustes, (l) => l.plano === planoId && lerData(l.data) === data);
+export async function removerAulaScope(planoId: string, data: string) {
+  await db().remover(ABAS.scopeAulas, (l) => l.plano === planoId && lerData(l.data) === data);
+  await tocarPlano(planoId);
 }

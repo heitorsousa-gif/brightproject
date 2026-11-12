@@ -158,26 +158,41 @@ export interface UnidadeScope {
   ordem: number;
   eixo: number; // 1 a 4 (0 = sem eixo)
   titulo: string;
-  aulas: number; // quantidade de aulas (períodos) planejadas
-  conceitoChave: string;
+  // MYP
+  conceitoChave: string; // no PYP pode ter vários, separados por "; "
   conceitosRelacionados: string;
-  contextoGlobal: string;
-  enunciado: string; // statement of inquiry
+  contextoGlobal: string; // MYP: global context | PYP: transdisciplinary theme
+  enunciado: string; // MYP: statement of inquiry | PYP: central idea
   criterios: string[]; // A, B, C, D
   atl: string[];
   bncc: string[];
-  conteudos: string[]; // um por encontro, na ordem
+  // PYP
+  linhasInvestigacao: string;
+  perfilAprendiz: string[];
+  // DP
+  tok: string;
+  cas: string;
+  // opcional: lista de conteúdos para lançar nas próximas aulas, se o professor quiser
+  conteudos: string[];
   somativa: string;
   recursos: string;
   interdisciplinar: string;
 }
 
-/** Ajuste feito à mão num dia específico do cronograma (sobrevive a uma nova distribuição). */
-export interface AjusteScope {
+export type TipoAvaliacao = "" | "Formative" | "Summative";
+
+/** Uma aula (um dia) do SCOPE, com os mesmos campos da planilha do colégio. */
+export interface AulaScope {
   planoId: string;
-  data: string;
-  conteudo?: string;
-  avaliacao?: string;
-  recursos?: string;
-  bncc?: string[];
+  data: string; // AAAA-MM-DD
+  unidadeId: string;
+  aulas: number | null; // null = usa a quantidade da grade
+  conteudo: string;
+  tipoAvaliacao: TipoAvaliacao;
+  avaliacao: string;
+  recursos: string;
+  interdisciplinar: string;
+  bncc: string[];
+  criterios: string[];
+  atl: string[];
 }

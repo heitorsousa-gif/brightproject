@@ -3,7 +3,7 @@ import dados from "../../../data/bncc.json";
 
 export interface ItemBNCC {
   c: string; // código
-  e: "EI" | "EF" | "EM";
+  e: "EI" | "EF" | "EM" | "GERAL";
   a?: number[]; // anos (EF)
   g?: string; // grupo etário (EI)
   comp: string;
@@ -32,7 +32,8 @@ export function buscarBNCC(f: FiltroBNCC, limite = 60) {
   const resultado: ItemBNCC[] = [];
   let total = 0;
   itens.forEach((item, i) => {
-    if (f.etapa && item.e !== f.etapa) return;
+    if (f.etapa && item.e !== f.etapa && item.e !== "GERAL") return;
+    if (item.e === "GERAL" && f.componente !== "Competências gerais") return;
     if (f.ano && item.e === "EF" && !item.a?.includes(f.ano)) return;
     if (f.grupo && item.e === "EI" && item.g !== f.grupo) return;
     if (f.componente && item.comp !== f.componente) return;

@@ -174,6 +174,7 @@ function PainelBNCC({ sp }: { sp: Params }) {
                   {i.e === "EF" && i.a && `${i.a.join("º, ")}º ano`}
                   {i.e === "EI" && i.g}
                   {i.e === "EM" && "Ensino Médio"}
+                  {i.e === "GERAL" && "Todas as etapas"}
                 </span>
               </div>
               <p className="text-sm leading-relaxed">{i.t}</p>

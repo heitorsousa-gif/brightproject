@@ -27,7 +27,7 @@ const cliente = await new GoogleAuth({ credentials, scopes: ["https://www.google
 const api = async (url, method = "GET", data) =>
   (await cliente.request({ url: `https://sheets.googleapis.com/v4/spreadsheets/${id}${url}`, method, data })).data;
 
-const ORDEM = ["Pessoas", "Pendencias", "Horarios", "Ponto", "Calendario", "Curriculo", "Plataformas", "ScopePlanos", "ScopeUnidades", "ScopeAjustes", "Config", "_Inscricoes", "_Envios"];
+const ORDEM = ["Pessoas", "Pendencias", "Horarios", "Ponto", "Calendario", "Curriculo", "Plataformas", "ScopePlanos", "ScopeUnidades", "ScopeAulas", "Config", "_Inscricoes", "_Envios"];
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 // Validações por aba: nome da coluna -> caixa de seleção ou lista de opções
 const VALIDACOES = {
@@ -49,6 +49,7 @@ const VALIDACOES = {
   Curriculo: { Programa: ["PYP", "MYP", "DP", "BNCC"] },
   Plataformas: { Destaque: true, Ativo: true },
   ScopePlanos: { Status: ["rascunho", "entregue"], "Início": "data", Fim: "data" },
+  ScopeAulas: { Data: "data", "Tipo de avaliação": ["Formative", "Summative"] },
 };
 
 const pasta = path.join(process.cwd(), "data", "exemplo");

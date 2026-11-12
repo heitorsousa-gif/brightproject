@@ -4,7 +4,7 @@
  * Funções puras, cobertas por tests/scope.test.ts.
  */
 import { diaDaSemana, somarDias } from "../tempo";
-import type { AjusteScope, DiaSemana, EventoCalendario, Horario, UnidadeScope } from "../types";
+import type { AulaScope, DiaSemana, EventoCalendario, Horario, UnidadeScope } from "../types";
 
 export interface DiaDoAno {
   data: string;
@@ -58,128 +58,84 @@ export function encontros(dias: DiaDoAno[], porDia: Map<DiaSemana, number>, inic
     .filter((e) => e.aulas > 0);
 }
 
-export interface LinhaCronograma extends Encontro {
-  unidadeId: string | null;
-  unidade: string;
-  numero: number; // encontro dentro da unidade (1, 2, 3...)
+export interface LinhaAula {
+  data: string;
+  aulasGrade: number; // quantidade de aulas pela grade da turma
+  aulas: number; // quantidade usada (o professor pode mudar)
+  evento: string; // evento do calendário no dia (reunião, avaliação...)
+  registro: AulaScope | null; // null = aula ainda não preenchida
+  numeroNaUnidade: number; // 1, 2, 3... entre as aulas preenchidas da mesma unidade
   totalNaUnidade: number;
-  conteudo: string;
-  avaliacao: string;
-  recursos: string;
-  interdisciplinar: string;
-  bncc: string[];
-  ajustado: boolean;
-}
-
-export interface ResumoUnidade {
-  id: string;
-  titulo: string;
-  planejadas: number; // aulas pedidas (0 = automático)
-  alocadas: number; // aulas que couberam no calendário
-  encontros: number;
-  inicio: string | null;
-  fim: string | null;
-  conteudosSemData: number; // conteúdos listados que não couberam
-  encontrosSemConteudo: number;
 }
 
 export interface Cronograma {
-  linhas: LinhaCronograma[];
-  unidades: ResumoUnidade[];
-  aulasDisponiveis: number;
-  aulasPlanejadas: number;
-  aulasSobrando: number; // depois da última unidade
+  linhas: LinhaAula[];
+  foraDoCalendario: AulaScope[]; // aulas preenchidas em datas que deixaram de ter aula
+  total: number; // encontros no ano
+  preenchidas: number;
+  aulasNoAno: number;
+  porMes: { mes: string; total: number; preenchidas: number }[];
+  porUnidade: { id: string; encontros: number; aulas: number; inicio: string | null; fim: string | null }[];
+}
+
+const preenchida = (a: AulaScope) => !!(a.conteudo.trim() || a.unidadeId || a.avaliacao.trim() || a.recursos.trim() || a.bncc.length);
+
+/** Junta as datas reais das aulas com o que o professor já preencheu. Nada é inventado: dia sem registro fica vazio. */
+export function montarCronograma(lista: Encontro[], dias: DiaDoAno[], registros: AulaScope[], unidades: UnidadeScope[]): Cronograma {
+  const evento = new Map(dias.map((d) => [d.data, d.evento]));
+  const porData = new Map(registros.filter(preenchida).map((r) => [r.data, r]));
+  const datas = new Set(lista.map((e) => e.data));
+  const linhas: LinhaAula[] = lista.map((e) => {
+    const r = porData.get(e.data) ?? null;
+    return { data: e.data, aulasGrade: e.aulas, aulas: r?.aulas ?? e.aulas, evento: evento.get(e.data) ?? "", registro: r, numeroNaUnidade: 0, totalNaUnidade: 0 };
+  });
+  const porUnidade = unidades.map((u) => {
+    const daUnidade = linhas.filter((l) => l.registro?.unidadeId === u.id);
+    daUnidade.forEach((l, i) => ((l.numeroNaUnidade = i + 1), (l.totalNaUnidade = daUnidade.length)));
+    return {
+      id: u.id,
+      encontros: daUnidade.length,
+      aulas: daUnidade.reduce((s, l) => s + l.aulas, 0),
+      inicio: daUnidade[0]?.data ?? null,
+      fim: daUnidade.at(-1)?.data ?? null,
+    };
+  });
+  const meses = [...new Set(linhas.map((l) => l.data.slice(0, 7)))];
+  return {
+    linhas,
+    foraDoCalendario: [...porData.values()].filter((r) => !datas.has(r.data)),
+    total: linhas.length,
+    preenchidas: linhas.filter((l) => l.registro).length,
+    aulasNoAno: linhas.reduce((s, l) => s + l.aulas, 0),
+    porMes: meses.map((m) => {
+      const doMes = linhas.filter((l) => l.data.startsWith(m));
+      return { mes: m, total: doMes.length, preenchidas: doMes.filter((l) => l.registro).length };
+    }),
+    porUnidade,
+  };
 }
 
 /**
- * Distribui as unidades, na ordem, pelos encontros reais.
- * Unidade com "aulas" = 0 divide igualmente o que sobrar depois das unidades com quantidade fixa.
- * Cada encontro recebe o próximo conteúdo da lista da unidade; o último encontro recebe a avaliação somativa.
+ * Automação opcional: o professor tem uma lista de conteúdos da unidade e pede para lançar
+ * nas próximas aulas vazias a partir de uma data. Não mexe em aula já preenchida.
  */
-export function distribuir(lista: Encontro[], unidades: UnidadeScope[], ajustes: AjusteScope[] = []): Cronograma {
-  const ordem = [...unidades].sort((a, b) => a.ordem - b.ordem);
-  const disponiveis = lista.reduce((s, e) => s + e.aulas, 0);
-  const fixas = ordem.reduce((s, u) => s + Math.max(0, u.aulas || 0), 0);
-  const automaticas = ordem.filter((u) => !(u.aulas > 0));
-  const cotaAuto = automaticas.length ? Math.max(1, Math.floor(Math.max(0, disponiveis - fixas) / automaticas.length)) : 0;
-  const meta = new Map(ordem.map((u) => [u.id, u.aulas > 0 ? u.aulas : cotaAuto]));
-  // o resto da divisão vai para a última unidade automática, para não sobrar aula sem unidade
-  const sobra = disponiveis - fixas - cotaAuto * automaticas.length;
-  if (automaticas.length && sobra > 0) {
-    const ultima = automaticas[automaticas.length - 1];
-    meta.set(ultima.id, cotaAuto + sobra);
-  }
-
-  const porUnidade = new Map<string, Encontro[]>();
-  const semUnidade: Encontro[] = [];
-  let i = 0;
-  let usado = 0;
-  for (const e of lista) {
-    while (i < ordem.length && usado >= (meta.get(ordem[i].id) ?? 0)) {
-      i++;
-      usado = 0;
-    }
-    if (i >= ordem.length) {
-      semUnidade.push(e);
-      continue;
-    }
-    const u = ordem[i];
-    porUnidade.set(u.id, [...(porUnidade.get(u.id) ?? []), e]);
-    usado += e.aulas;
-  }
-
-  const ajustePorData = new Map(ajustes.map((a) => [a.data, a]));
-  const linhas: LinhaCronograma[] = [];
-  const resumo: ResumoUnidade[] = [];
-  for (const u of ordem) {
-    const encs = porUnidade.get(u.id) ?? [];
-    encs.forEach((e, k) => {
-      const ultimo = k === encs.length - 1;
-      linhas.push({
-        ...e,
-        unidadeId: u.id,
-        unidade: u.titulo,
-        numero: k + 1,
-        totalNaUnidade: encs.length,
-        conteudo: u.conteudos[k] ?? "",
-        avaliacao: ultimo && u.somativa ? `Summative: ${u.somativa}` : "",
-        recursos: u.recursos,
-        interdisciplinar: k === 0 ? u.interdisciplinar : "",
-        bncc: u.bncc,
-        ajustado: false,
-      });
-    });
-    resumo.push({
-      id: u.id,
-      titulo: u.titulo,
-      planejadas: u.aulas > 0 ? u.aulas : 0,
-      alocadas: encs.reduce((s, e) => s + e.aulas, 0),
-      encontros: encs.length,
-      inicio: encs[0]?.data ?? null,
-      fim: encs.at(-1)?.data ?? null,
-      conteudosSemData: Math.max(0, u.conteudos.length - encs.length),
-      encontrosSemConteudo: Math.max(0, encs.length - u.conteudos.length),
-    });
-  }
-  for (const e of semUnidade) {
-    linhas.push({ ...e, unidadeId: null, unidade: "", numero: 0, totalNaUnidade: 0, conteudo: "", avaliacao: "", recursos: "", interdisciplinar: "", bncc: [], ajustado: false });
-  }
-  linhas.sort((a, b) => a.data.localeCompare(b.data));
-  for (const l of linhas) {
-    const a = ajustePorData.get(l.data);
-    if (!a) continue;
-    if (a.conteudo !== undefined) l.conteudo = a.conteudo;
-    if (a.avaliacao !== undefined) l.avaliacao = a.avaliacao;
-    if (a.recursos !== undefined) l.recursos = a.recursos;
-    if (a.bncc !== undefined) l.bncc = a.bncc;
-    l.ajustado = true;
-  }
-
-  return {
-    linhas,
-    unidades: resumo,
-    aulasDisponiveis: disponiveis,
-    aulasPlanejadas: ordem.reduce((s, u) => s + (meta.get(u.id) ?? 0), 0),
-    aulasSobrando: semUnidade.reduce((s, e) => s + e.aulas, 0),
-  };
+export function lancarConteudos(linhas: LinhaAula[], unidade: UnidadeScope, aPartirDe: string): AulaScope[] {
+  const vazias = linhas.filter((l) => !l.registro && l.data >= aPartirDe).slice(0, unidade.conteudos.length);
+  return vazias.map((l, i) => {
+    const ultima = i === vazias.length - 1 && vazias.length === unidade.conteudos.length;
+    return {
+      planoId: unidade.planoId,
+      data: l.data,
+      unidadeId: unidade.id,
+      aulas: null,
+      conteudo: unidade.conteudos[i],
+      tipoAvaliacao: ultima && unidade.somativa ? "Summative" : "",
+      avaliacao: ultima && unidade.somativa ? unidade.somativa : "",
+      recursos: unidade.recursos,
+      interdisciplinar: i === 0 ? unidade.interdisciplinar : "",
+      bncc: unidade.bncc,
+      criterios: ultima && unidade.somativa ? unidade.criterios : [],
+      atl: [],
+    };
+  });
 }

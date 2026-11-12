@@ -106,15 +106,15 @@ Os atalhos da tela Plataformas. A ordem das linhas é a ordem em que aparecem.
 | Destaque | ☑ | Aparece nos atalhos da tela inicial (até 8) |
 | Ativo | ☑ | Desmarque para esconder sem apagar a linha |
 
-## SCOPE (ScopePlanos, ScopeUnidades, ScopeAjustes)
+## SCOPE (ScopePlanos, ScopeUnidades, ScopeAulas)
 
-Estas três abas são preenchidas pelo próprio app quando o professor monta o SCOPE. A coordenação pode consultar, mas o caminho normal é editar pela tela SCOPE.
+Estas três abas são preenchidas pelo próprio app quando o professor monta o SCOPE. O caminho normal é a tela SCOPE.
 
-- **ScopePlanos:** um SCOPE por professor, disciplina e série (turma de referência para as datas, ano, eixos temáticos, grupo MYP, componentes BNCC, período e status).
-- **ScopeUnidades:** as unidades MYP de cada SCOPE (aulas, key concept, related concepts, global context, statement of inquiry, critérios, ATL, BNCC, conteúdos um por linha, somativa, recursos e proposta interdisciplinar).
-- **ScopeAjustes:** dias editados à mão no cronograma.
+- **ScopePlanos:** um SCOPE por professor, disciplina e série (turma de referência para as datas, ano, eixos, grupo MYP, componentes BNCC, período e status).
+- **ScopeAulas:** uma linha por aula preenchida, com os mesmos campos da planilha do colégio: unidade, aulas, conteúdo, tipo de avaliação (Formative ou Summative), avaliação, recursos, proposta interdisciplinar, BNCC, critérios e ATL.
+- **ScopeUnidades:** unidades opcionais com os elementos do IB (MYP: key concept, related concepts, global context, statement of inquiry, critérios; PYP: transdisciplinary theme, central idea, key concepts, lines of inquiry, learner profile; DP: TOK e CAS), ATL e BNCC.
 
-As datas das aulas saem da aba **Horarios** (a disciplina e a turma precisam estar escritas igual) e da aba **Calendario**. Feriado, recesso e férias tiram a aula do cronograma.
+O SCOPE começa vazio. As datas das aulas saem da aba **Horarios** (a disciplina e a turma precisam estar escritas igual) e da aba **Calendario**: feriado, recesso e férias tiram a aula.
 
 ## Config
 

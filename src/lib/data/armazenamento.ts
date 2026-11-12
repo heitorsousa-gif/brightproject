@@ -35,7 +35,7 @@ export const ABAS = {
   plataformas: "Plataformas",
   scopePlanos: "ScopePlanos",
   scopeUnidades: "ScopeUnidades",
-  scopeAjustes: "ScopeAjustes",
+  scopeAulas: "ScopeAulas",
   config: "Config",
   inscricoes: "_Inscricoes",
   envios: "_Envios",

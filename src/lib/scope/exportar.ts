@@ -1,8 +1,7 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import { CRITERIOS_MYP, type GrupoMYP } from "./disciplinas";
-import type { Cronograma } from "./cronograma";
-import type { DiaDoAno } from "./cronograma";
+import type { Cronograma, DiaDoAno } from "./cronograma";
 import type { PlanoScope, UnidadeScope } from "../types";
 import type { ItemBNCC } from "../curriculo/bncc";
 
@@ -37,8 +36,9 @@ export async function gerarPlanilhaScope(opcoes: {
   professor: string;
   bncc: Map<string, ItemBNCC>;
   incluirBNCC: boolean;
+  programa: "PYP" | "MYP" | "DP";
 }): Promise<Buffer> {
-  const { plano, unidades, dias, cronograma, professor, bncc, incluirBNCC } = opcoes;
+  const { plano, unidades, dias, cronograma, professor, bncc, incluirBNCC, programa } = opcoes;
   const wb = new ExcelJS.Workbook();
   wb.creator = "Bright Bee Escola";
   const ws = wb.addWorksheet(`SCOPE ${plano.ano}`, { views: [{ state: "frozen", ySplit: 5 }] });
@@ -76,10 +76,10 @@ export async function gerarPlanilhaScope(opcoes: {
     cel.border = bordas;
   });
 
-  // Uma linha por dia
+  // Uma linha por dia (aulas sem preenchimento ficam em branco, como no modelo)
   const porData = new Map(cronograma.linhas.map((l) => [l.data, l]));
-  const ordemUnidade = new Map(unidades.map((u, i) => [u.id, i + 1]));
   const unidadePorId = new Map(unidades.map((u) => [u.id, u]));
+  const ordemUnidade = new Map(unidades.map((u, i) => [u.id, i + 1]));
   let r = 6;
   for (const d of dias) {
     const l = porData.get(d.data);
@@ -87,26 +87,27 @@ export async function gerarPlanilhaScope(opcoes: {
     const row = ws.getRow(r);
     row.getCell(1).value = dataPorExtenso(d.data);
     row.getCell(3).value = d.evento;
-    if (l) {
-      const u = l.unidadeId ? unidadePorId.get(l.unidadeId) : undefined;
-      const n = l.unidadeId ? ordemUnidade.get(l.unidadeId) : undefined;
-      if (u && n) {
+    if (l) row.getCell(5).value = l.aulas;
+    const a = l?.registro;
+    if (l && a) {
+      const u = unidadePorId.get(a.unidadeId);
+      if (u) {
         const detalhe =
-          l.numero === 1
-            ? [
-                u.conceitoChave && `Key concept: ${u.conceitoChave}`,
-                u.contextoGlobal && `Global context: ${u.contextoGlobal}`,
-                u.criterios.length && `Criteria: ${u.criterios.join(", ")}`,
-              ].filter(Boolean)
+          l.numeroNaUnidade === 1
+            ? programa === "PYP"
+              ? [u.contextoGlobal && `Theme: ${u.contextoGlobal}`, u.enunciado && `Central idea: ${u.enunciado}`]
+              : programa === "MYP"
+                ? [u.conceitoChave && `Key concept: ${u.conceitoChave}`, u.contextoGlobal && `Global context: ${u.contextoGlobal}`]
+                : [u.tok && `TOK: ${u.tok}`]
             : [];
-        row.getCell(4).value = [`Unidade ${n}: ${u.titulo} (${l.numero}/${l.totalNaUnidade})`, ...detalhe].join("\n");
+        row.getCell(4).value = [`Unidade ${ordemUnidade.get(u.id)}: ${u.titulo} (${l.numeroNaUnidade}/${l.totalNaUnidade})`, ...detalhe.filter(Boolean)].join("\n");
       }
-      row.getCell(5).value = l.aulas;
-      const codigos = incluirBNCC && l.bncc.length ? `\nBNCC: ${l.bncc.join(", ")}` : "";
-      row.getCell(6).value = `${l.conteudo}${codigos}`.trim();
-      row.getCell(7).value = l.avaliacao;
-      row.getCell(8).value = l.recursos;
-      row.getCell(9).value = l.interdisciplinar;
+      const codigos = incluirBNCC && a.bncc.length ? `\nBNCC: ${a.bncc.join(", ")}` : "";
+      row.getCell(6).value = `${a.conteudo}${codigos}`.trim();
+      const crit = a.criterios.length ? ` (Criteria ${a.criterios.join(", ")})` : "";
+      row.getCell(7).value = a.tipoAvaliacao ? `${a.tipoAvaliacao}: ${a.avaliacao}${crit}`.trim() : a.avaliacao;
+      row.getCell(8).value = a.recursos;
+      row.getCell(9).value = a.interdisciplinar;
     }
     row.eachCell({ includeEmpty: true }, (cel, col) => {
       if (col > 9) return;
@@ -117,39 +118,42 @@ export async function gerarPlanilhaScope(opcoes: {
     r++;
   }
 
-  // Aba extra com o detalhe das unidades (MYP + BNCC por extenso)
-  const wu = wb.addWorksheet("UNIDADES MYP");
+  // Aba extra com o detalhe das unidades (IB do programa da série + BNCC por extenso)
+  const wu = wb.addWorksheet(programa === "PYP" ? "UNIDADES PYP" : programa === "DP" ? "UNIDADES DP" : "UNIDADES MYP");
+  const colunasIB: [string, (u: UnidadeScope) => string][] =
+    programa === "PYP"
+      ? [["Transdisciplinary theme", (u) => u.contextoGlobal], ["Central idea", (u) => u.enunciado], ["Key concepts", (u) => u.conceitoChave], ["Related concepts", (u) => u.conceitosRelacionados], ["Lines of inquiry", (u) => u.linhasInvestigacao], ["Learner profile", (u) => u.perfilAprendiz.join(", ")]]
+      : programa === "DP"
+        ? [["TOK", (u) => u.tok], ["CAS", (u) => u.cas]]
+        : [
+            ["Key concept", (u) => u.conceitoChave],
+            ["Related concepts", (u) => u.conceitosRelacionados],
+            ["Global context", (u) => u.contextoGlobal],
+            ["Statement of inquiry", (u) => u.enunciado],
+            ["Assessment criteria", (u) => u.criterios.map((c) => `${c}: ${CRITERIOS_MYP[plano.grupoMYP as GrupoMYP]?.["ABCD".indexOf(c)] ?? ""}`).join("\n")],
+          ];
   wu.columns = [
     { header: "Unidade", width: 30 },
-    { header: "Eixo", width: 32 },
-    { header: "Período", width: 20 },
+    { header: "Eixo", width: 30 },
+    { header: "Período", width: 22 },
     { header: "Aulas", width: 8 },
-    { header: "Key concept", width: 16 },
-    { header: "Related concepts", width: 22 },
-    { header: "Global context", width: 24 },
-    { header: "Statement of inquiry", width: 45 },
-    { header: "Assessment criteria", width: 34 },
+    ...colunasIB.map(([h]) => ({ header: h, width: 28 })),
     { header: "ATL", width: 22 },
     { header: "BNCC", width: 70 },
-    { header: "Summative assessment", width: 34 },
   ];
-  const criterios = CRITERIOS_MYP[plano.grupoMYP as GrupoMYP];
   for (const u of unidades) {
-    const resumo = cronograma.unidades.find((x) => x.id === u.id);
-    const periodo = resumo?.inicio ? `${resumo.inicio.split("-").reverse().join("/")} a ${resumo.fim!.split("-").reverse().join("/")}` : "";
+    const resumo = cronograma.porUnidade.find((x) => x.id === u.id);
+    const fmt = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
+    const codigosAulas = cronograma.linhas.filter((l) => l.registro?.unidadeId === u.id).flatMap((l) => l.registro!.bncc);
+    const codigos = [...new Set([...u.bncc, ...codigosAulas])];
     wu.addRow([
       u.titulo,
       u.eixo ? `${u.eixo} - ${plano.eixos[u.eixo - 1] ?? ""}` : "",
-      periodo,
-      resumo?.alocadas ?? 0,
-      u.conceitoChave,
-      u.conceitosRelacionados,
-      u.contextoGlobal,
-      u.enunciado,
-      u.criterios.map((c) => `${c}: ${criterios?.["ABCD".indexOf(c)] ?? ""}`).join("\n"),
+      resumo?.inicio ? `${fmt(resumo.inicio)} a ${fmt(resumo.fim)}` : "",
+      resumo?.aulas ?? 0,
+      ...colunasIB.map(([, f]) => f(u)),
       u.atl.join(", "),
-      u.bncc.map((c) => `${c} - ${bncc.get(c)?.t ?? ""}`).join("\n"),
-      u.somativa,
+      codigos.map((c) => `${c} - ${bncc.get(c)?.t ?? ""}`).join("\n"),
     ]);
   }
   wu.getRow(1).font = { bold: true };

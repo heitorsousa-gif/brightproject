@@ -84,6 +84,11 @@ for (const r of csv("computacao.csv")) {
   else itens.push({ ...base, e: "EM", ...(oc && { oc }) });
 }
 
+// Competências gerais (valem para todas as etapas): úteis para disciplinas como Socioemocional e Mentoria
+for (const r of csv("competencias-gerais.csv")) {
+  itens.push({ c: `CG${String(r.numero).padStart(2, "0")}`, e: "GERAL", comp: "Competências gerais", area: "Competências gerais", t: r.texto });
+}
+
 const saida = {
   fonte: "bncc.dev (mantido pela Profy), https://github.com/bncc-dev/bncc-dados",
   licenca: "CC BY 4.0",

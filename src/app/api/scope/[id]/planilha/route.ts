@@ -12,7 +12,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!s) return NextResponse.json({ erro: "SCOPE não encontrado" }, { status: 404 });
 
   const bncc = new Map<string, ItemBNCC>();
-  for (const c of new Set(s.unidades.flatMap((x) => x.bncc))) {
+  const usados = [...s.unidades.flatMap((x) => x.bncc), ...s.registros.flatMap((x) => x.bncc)];
+  for (const c of new Set(usados)) {
     const item = itemBNCC(c);
     if (item) bncc.set(c, item);
   }
