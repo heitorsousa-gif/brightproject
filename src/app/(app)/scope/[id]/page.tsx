@@ -86,8 +86,8 @@ export default async function ScopeDetalhe({
           <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.round((seq.length / Math.max(1, menorAno)) * 100))}%` }} />
         </div>
         <p className="mt-2 text-xs text-muted">
-          As datas de cada turma saem da grade e do calendário (já sem feriados, recesso e férias). Planeje uma vez: cada turma dá a Aula 1, a
-          Aula 2... no seu próprio dia.
+          O planejamento é o que vale. As datas são uma previsão tirada da grade e do calendário (já sem feriados, recesso e férias); na prática
+          podem mudar por faltas ou eventos, e tudo bem.
         </p>
       </Cartao>
 
@@ -95,7 +95,7 @@ export default async function ScopeDetalhe({
         ativo={aba}
         itens={[
           { id: "unidades", rotulo: "Unidades e aulas", href: `/scope/${plano.id}` },
-          { id: "turmas", rotulo: "Datas por turma", href: `/scope/${plano.id}?aba=turmas` },
+          { id: "turmas", rotulo: "Datas previstas por turma", href: `/scope/${plano.id}?aba=turmas` },
           ...(podeEditar ? [{ id: "cabecalho", rotulo: "Cabeçalho", href: `/scope/${plano.id}?aba=cabecalho` }] : []),
         ]}
       />
@@ -167,7 +167,7 @@ export default async function ScopeDetalhe({
                               )}
                             </>
                           ) : (
-                            <p className="text-muted">Sem aula planejada para este dia</p>
+                            <p className="text-muted">Nenhuma aula prevista para este dia</p>
                           )}
                         </div>
                       </li>

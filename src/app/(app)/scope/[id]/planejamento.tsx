@@ -210,7 +210,7 @@ function BlocoUnidade(props: Props & { unidade: UnidadeScope; numero: number; to
                 )}
                 {a.bncc.length > 0 && <p className="font-mono text-xs text-muted">{a.bncc.join(" · ")}</p>}
                 <p className="mt-0.5 text-xs text-muted">
-                  {a.datas.length ? a.datas.map((d) => `${d.turma.replace(/^\S+\s*/, "") || d.turma} ${curta(d.data)}`).join(" · ") : "Fora do calendário de todas as turmas"}
+                  {a.datas.length ? `Previsão: ${a.datas.map((d) => `${d.turma.replace(/^\S+\s*/, "") || d.turma} ${curta(d.data)}`).join(" · ")}` : "Além do calendário das turmas"}
                 </p>
               </div>
               {podeEditar && (
