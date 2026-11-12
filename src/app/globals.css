@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #f1efe8;
+  --border: #e4e1d8;
+  --text: #1c2130;
+  --muted: #646a78;
+  --accent: #f2b705;
+  --accent-strong: #c98f00;
+  --accent-soft: #fdf3d3;
+  --on-accent: #1c2130;
+  --ink: #1c2130;
+  --danger: #c2410c;
+  --danger-soft: #fdeee6;
+  --warning: #a16207;
+  --warning-soft: #fef6dc;
+  --success: #15803d;
+  --success-soft: #e7f6ec;
+  --info: #1d4ed8;
+  --info-soft: #e8eefc;
+  --violet: #6d28d9;
+  --violet-soft: #f0eafd;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12141b;
+    --surface: #1a1d26;
+    --surface-2: #222632;
+    --border: #2e3342;
+    --text: #eceef3;
+    --muted: #9aa1b2;
+    --accent: #f5c32c;
+    --accent-strong: #f5c32c;
+    --accent-soft: #3a3115;
+    --on-accent: #1c2130;
+    --ink: #0d0f14;
+    --danger: #fb8a5c;
+    --danger-soft: #3b2219;
+    --warning: #f2c14e;
+    --warning-soft: #362d14;
+    --success: #5fd38a;
+    --success-soft: #17301f;
+    --info: #8eb0ff;
+    --info-soft: #1b2540;
+    --violet: #b9a0ff;
+    --violet-soft: #2a2240;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-ink: var(--ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pb-safe {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
+}

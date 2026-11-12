@@ -1,0 +1,103 @@
+# Guia da planilha
+
+Tudo o que aparece no app vem desta planilha. Cada aba tem uma linha de cabeçalho (não mude os nomes das colunas). Linhas em branco são ignoradas. As mudanças aparecem no app em até 30 segundos.
+
+Datas no formato **dd/mm/aaaa**. Horários no formato **07:30**. Dias da semana por extenso ou abreviados (Segunda, Seg, terça-feira...).
+
+## Pessoas
+
+Quem pode usar o app e com qual perfil.
+
+| Coluna | Exemplo | Observação |
+|---|---|---|
+| Email | ana.ribeiro@brightbee.com.br | Conta institucional |
+| Nome | Ana Ribeiro | |
+| Perfil | professor | `professor`, `funcionario`, `coordenacao`, `secretaria` ou `admin`. Coordenação, secretaria e admin veem o painel de pendências |
+| Segmento | MYP | PYP, MYP, DP ou Administrativo |
+| Grupos | Matemática; MYP; G6 | Separados por ponto e vírgula. Servem para lançar pendências para um grupo |
+| Ativo | ☑ | Desmarque para tirar o acesso sem apagar a linha |
+
+## Pendencias
+
+Uma linha por pessoa. Pelo painel de Coordenação dá para lançar a mesma pendência para várias pessoas de uma vez, e o app cria as linhas sozinho.
+
+| Coluna | Observação |
+|---|---|
+| ID | Preenchido pelo app. Se for lançar direto na planilha, invente um código único (ex.: P100) |
+| Email | De quem é a pendência |
+| Título, Descrição | |
+| Prazo | dd/mm/aaaa |
+| Criada por, Criada em | Preenchidos pelo app |
+| Sinalizada | O professor marcou "Já entreguei" |
+| Concluída | A coordenação confirmou. Pendências concluídas ou sinalizadas param de gerar avisos |
+| Concluída em | Preenchido pelo app |
+
+## Horarios
+
+Uma linha por aula ou compromisso fixo da semana.
+
+| Coluna | Exemplo |
+|---|---|
+| Email | ana.ribeiro@brightbee.com.br |
+| Dia | Segunda |
+| Início, Fim | 07:30, 08:20 |
+| Tipo | Aula, Planejamento, Reunião, Plantão, Intervalo ou Outro |
+| Atividade | Matemática |
+| Turma | G6A |
+| Sala | Sala 21 |
+
+Se a planilha de horários de 2027 tiver outro formato (por exemplo uma grade por turma), dá para adaptar a importação: basta enviar um modelo.
+
+## Ponto
+
+Uma linha por pessoa e dia da semana. Deixe em branco as marcações que a pessoa não faz.
+
+| Coluna | Exemplo |
+|---|---|
+| Email | gustavo.rocha@brightbee.com.br |
+| Dia | Segunda |
+| Entrada | 06:45 |
+| Saída intervalo | 11:00 |
+| Volta intervalo | 12:00 |
+| Saída | 15:45 |
+
+## Calendario
+
+| Coluna | Exemplo | Observação |
+|---|---|---|
+| Data | 08/02/2027 | |
+| Data fim | 09/02/2027 | Só para eventos de mais de um dia |
+| Evento | Carnaval | |
+| Tipo | Recesso | **Feriado** silencia avisos de todos. **Recesso** e **Férias** silenciam os professores. Os demais tipos (Reunião, Avaliação, Conselho, Evento, Início/Fim de período, Outro) só aparecem no calendário |
+| Segmento | Todos | Todos, PYP, MYP ou DP. Um recesso só do PYP não afeta o MYP |
+| Observação | Ponto facultativo | |
+
+## Curriculo
+
+Materiais do colégio que aparecem na tela Currículo.
+
+| Coluna | Exemplo |
+|---|---|
+| Programa | PYP, MYP, DP ou BNCC |
+| Série | G2 (vazio = vale para todas) |
+| Área | How the world works / Mathematics |
+| Título | Forces around us |
+| Descrição | |
+| Link | Link do Drive para o planner |
+
+## Config
+
+| Chave | Padrão | O que faz |
+|---|---|---|
+| janela_inicio | 07:00 | Nenhum aviso de pendência antes deste horário |
+| janela_fim | 18:00 | Nenhum aviso de pendência depois deste horário |
+| dias_envio | seg; ter; qua; qui; sex | Dias em que o resumo e os alertas podem sair |
+| hora_resumo | 07:30 | Resumo diário das pendências abertas |
+| hora_alerta_prazo | 13:00 | Alerta de prazo próximo |
+| dias_alerta_prazo | 3; 1; 0 | Quantos dias antes do prazo o alerta sai (0 = no dia) |
+| ponto_antecedencia_min | 10 | Minutos de antecedência do lembrete de ponto |
+| ponto_marcacoes | entrada | Quais marcações geram lembrete: entrada; saída intervalo; volta intervalo; saída. Vazio desliga |
+
+## Abas ocultas
+
+`_Inscricoes` (aparelhos com notificação ligada) e `_Envios` (histórico dos avisos, guardado por 60 dias) são usadas pelo app. Não precisa mexer.

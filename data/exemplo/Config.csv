@@ -1,0 +1,9 @@
+Chave,Valor,Explicação
+janela_inicio,07:00,Nenhum aviso é enviado antes deste horário.
+janela_fim,18:00,Nenhum aviso é enviado depois deste horário.
+dias_envio,seg; ter; qua; qui; sex,Dias da semana em que o resumo e os alertas de prazo podem ser enviados.
+hora_resumo,07:30,Horário do resumo diário de pendências.
+hora_alerta_prazo,13:00,Horário do alerta de prazo próximo.
+dias_alerta_prazo,3; 1; 0,Quantos dias antes do prazo o alerta é enviado (0 = no dia).
+ponto_antecedencia_min,10,Quantos minutos antes do horário de ponto o lembrete chega.
+ponto_marcacoes,entrada,Quais marcações geram lembrete: entrada; saída intervalo; volta intervalo; saída.
