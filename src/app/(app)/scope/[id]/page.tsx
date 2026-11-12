@@ -61,6 +61,9 @@ export default async function ScopeDetalhe({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {plano.status === "entregue" ? <Selo tom="sucesso">Entregue</Selo> : <Selo tom="info">Em preenchimento</Selo>}
+          <a href="#exportar" className={classeBotao("primario")}>
+            <Download className="size-4" aria-hidden /> Exportar planilha
+          </a>
           {podeEditar && (
             <BotaoAcao acao={alternarEntregaScope.bind(null, plano.id)} className={classeBotao("secundario")}>
               <CircleCheck className="size-4" aria-hidden /> {plano.status === "entregue" ? "Voltar a editar" : "Marcar como entregue"}
@@ -192,7 +195,7 @@ export default async function ScopeDetalhe({
         />
       )}
 
-      <Cartao className="mt-8">
+      <Cartao id="exportar" className="mt-8 scroll-mt-20">
         <TituloCartao icone={<FileSpreadsheet className="size-4" aria-hidden />}>Planilha no padrão do colégio</TituloCartao>
         <p className="text-sm text-muted">
           A tabela do colégio (Data, Evento, Unidade {programa}, Aulas, Conteúdo, Assessment, Recursos, Proposta interdisciplinar) preenchida com este
