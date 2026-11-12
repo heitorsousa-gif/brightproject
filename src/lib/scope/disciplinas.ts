@@ -180,3 +180,6 @@ export const sugerirContextoGlobal = (texto: string) => sugerirDe(SUG_CONTEXTO, 
 export const sugerirConceitoMYP = (texto: string) => sugerirDe(SUG_CONCEITO_MYP, texto, 3);
 export const sugerirTemaPYP = (texto: string) => sugerirDe(SUG_TEMA_PYP, texto, 2);
 export const sugerirATL = (texto: string) => sugerirDe(SUG_ATL, texto, 3);
+
+/** Dicionários das sugestões (usados também pela página de demonstração). */
+export const DICIONARIOS_SUGESTAO = { contexto: SUG_CONTEXTO, conceito: SUG_CONCEITO_MYP, temaPYP: SUG_TEMA_PYP, atl: SUG_ATL };
