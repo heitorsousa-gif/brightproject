@@ -103,6 +103,12 @@ export function distribuir(lista: Encontro[], unidades: UnidadeScope[], ajustes:
   const automaticas = ordem.filter((u) => !(u.aulas > 0));
   const cotaAuto = automaticas.length ? Math.max(1, Math.floor(Math.max(0, disponiveis - fixas) / automaticas.length)) : 0;
   const meta = new Map(ordem.map((u) => [u.id, u.aulas > 0 ? u.aulas : cotaAuto]));
+  // o resto da divisão vai para a última unidade automática, para não sobrar aula sem unidade
+  const sobra = disponiveis - fixas - cotaAuto * automaticas.length;
+  if (automaticas.length && sobra > 0) {
+    const ultima = automaticas[automaticas.length - 1];
+    meta.set(ultima.id, cotaAuto + sobra);
+  }
 
   const porUnidade = new Map<string, Encontro[]>();
   const semUnidade: Encontro[] = [];

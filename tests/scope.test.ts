@@ -62,8 +62,9 @@ describe("distribuição", () => {
   it("unidade sem quantidade divide o restante do ano", () => {
     const c = distribuir(lista, [unidade("a", 1, 4), unidade("b", 2, 0), unidade("c", 3, 0)]);
     const [, b, cc] = c.unidades;
-    expect(b.alocadas).toBe(cc.alocadas);
-    expect(b.alocadas + cc.alocadas + 4).toBeLessThanOrEqual(c.aulasDisponiveis);
+    expect(Math.abs(b.alocadas - cc.alocadas)).toBeLessThanOrEqual(2);
+    expect(c.aulasSobrando).toBe(0); // o resto vai para a última unidade automática
+    expect(c.aulasPlanejadas).toBe(c.aulasDisponiveis);
   });
 
   it("avisa quando o calendário não comporta o planejado", () => {
