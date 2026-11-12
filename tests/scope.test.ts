@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aulasPorDia, diasDoAno, encontros, lancarConteudos, montarCronograma } from "../src/lib/scope/cronograma";
+import { agendaTurma, aulasPorDia, diasDoAno, encontros, sequencia } from "../src/lib/scope/cronograma";
 import { classificarDisciplina, serieDaTurma, sugerirATL, sugerirConceitoMYP, sugerirContextoGlobal, sugerirTemaPYP } from "../src/lib/scope/disciplinas";
 import type { AulaScope, EventoCalendario, Horario, UnidadeScope } from "../src/lib/types";
 
@@ -20,9 +20,10 @@ const unidade = (id: string, conteudos: string[] = [], somativa = ""): UnidadeSc
   tok: "", cas: "", conteudos, somativa, recursos: "Chromebooks", interdisciplinar: "Português",
 });
 
-const aula = (data: string, extra: Partial<AulaScope> = {}): AulaScope => ({
-  planoId: "x", data, unidadeId: "", aulas: null, conteudo: "", tipoAvaliacao: "", avaliacao: "", recursos: "",
-  interdisciplinar: "", bncc: [], criterios: [], atl: [], ...extra,
+let seqId = 0;
+const aula = (unidadeId: string, ordem: number, extra: Partial<AulaScope> = {}): AulaScope => ({
+  id: `a${++seqId}`, planoId: "x", unidadeId, ordem, aulas: null, conteudo: `Conteúdo ${unidadeId}${ordem}`, tipoAvaliacao: "", avaliacao: "",
+  recursos: "", interdisciplinar: "", bncc: [], criterios: [], atl: [], ...extra,
 });
 
 describe("dias do ano", () => {
@@ -46,52 +47,39 @@ describe("aulas da turma", () => {
   });
 });
 
-describe("cronograma aula a aula", () => {
+describe("planejamento da série e datas de cada turma", () => {
   const dias = diasDoAno(2027, cal, "MYP");
-  const lista = encontros(dias, new Map([[1, 2], [3, 1]]), "2027-02-01", "2027-04-30"); // seg (2 aulas) e qua (1)
+  const m1 = encontros(dias, new Map([[1, 2]]), "2027-02-01", "2027-03-31"); // M1: segundas
+  const m2 = encontros(dias, new Map([[2, 2]]), "2027-02-01", "2027-03-31"); // M2: terças
 
-  it("tira feriados e recesso das datas", () => {
-    expect(lista.map((e) => e.data)).not.toContain("2027-02-08");
-    expect(lista.map((e) => e.data)).not.toContain("2027-04-21");
-    expect(lista[0]).toEqual({ data: "2027-02-01", aulas: 2 });
+  it("tira feriados e recesso das datas de cada turma", () => {
+    expect(m1.map((e) => e.data)).not.toContain("2027-02-08"); // carnaval (segunda)
+    expect(m2.map((e) => e.data)).not.toContain("2027-02-09"); // carnaval (terça)
   });
 
-  it("começa vazio: nenhuma aula vem preenchida", () => {
-    const c = montarCronograma(lista, dias, [], [unidade("a")]);
-    expect(c.preenchidas).toBe(0);
-    expect(c.linhas.every((l) => l.registro === null)).toBe(true);
-    expect(c.total).toBe(lista.length);
+  it("a sequência segue a ordem das unidades e das aulas dentro delas", () => {
+    const b = { ...unidade("b"), ordem: 2 };
+    const seq = sequencia([b, unidade("a")], [aula("b", 1), aula("a", 2), aula("a", 1)]);
+    expect(seq.map((x) => x.conteudo)).toEqual(["Conteúdo a1", "Conteúdo a2", "Conteúdo b1"]);
+    expect(seq.map((x) => x.numero)).toEqual([1, 2, 3]);
+    expect(seq[1]).toMatchObject({ numeroNaUnidade: 2, totalNaUnidade: 2 });
   });
 
-  it("mostra o que o professor preencheu, com a numeração dentro da unidade", () => {
-    const c = montarCronograma(
-      lista,
-      dias,
-      [aula("2027-02-01", { unidadeId: "a", conteudo: "Intro" }), aula("2027-02-03", { unidadeId: "a", conteudo: "Debate", aulas: 2 })],
-      [unidade("a")],
-    );
-    expect(c.preenchidas).toBe(2);
-    expect(c.linhas[1]).toMatchObject({ numeroNaUnidade: 2, totalNaUnidade: 2, aulas: 2 });
-    expect(c.porUnidade[0]).toMatchObject({ encontros: 2, aulas: 4, inicio: "2027-02-01" });
+  it("o mesmo planejamento cai em datas diferentes para cada turma", () => {
+    const seq = sequencia([unidade("a")], [aula("a", 1), aula("a", 2)]);
+    const a1 = agendaTurma("G6 M1", m1, dias, seq);
+    const a2 = agendaTurma("G6 M2", m2, dias, seq);
+    expect(a1.dias[0]).toMatchObject({ data: "2027-02-01", aula: { numero: 1 } });
+    expect(a2.dias[0]).toMatchObject({ data: "2027-02-02", aula: { numero: 1 } });
+    expect(a1.dias[1].data).toBe("2027-02-15"); // pula o carnaval
+    expect(a2.dias[1].data).toBe("2027-02-16");
+    expect(a1.dias[2].aula).toBeNull(); // ainda sem aula planejada
+    expect(a1.semAula).toBe(m1.length - 2);
   });
 
-  it("registro vazio não conta como preenchido", () => {
-    const c = montarCronograma(lista, dias, [aula("2027-02-01")], []);
-    expect(c.preenchidas).toBe(0);
-  });
-
-  it("avisa aula preenchida num dia que deixou de ter aula", () => {
-    const c = montarCronograma(lista, dias, [aula("2027-04-21", { conteudo: "Era aula" })], []);
-    expect(c.foraDoCalendario.map((a) => a.data)).toEqual(["2027-04-21"]);
-  });
-
-  it("lançar conteúdos é opcional e só usa aulas vazias", () => {
-    const base = montarCronograma(lista, dias, [aula("2027-02-03", { conteudo: "Já preenchida" })], []);
-    const novos = lancarConteudos(base.linhas, unidade("a", ["Intro", "Debate", "Projeto"], "Podcast"), "2027-02-01");
-    expect(novos.map((n) => n.data)).toEqual(["2027-02-01", "2027-02-10", "2027-02-15"]);
-    expect(novos.map((n) => n.conteudo)).toEqual(["Intro", "Debate", "Projeto"]);
-    expect(novos[2]).toMatchObject({ tipoAvaliacao: "Summative", avaliacao: "Podcast", criterios: ["A"] });
-    expect(novos[0].interdisciplinar).toBe("Português");
+  it("avisa quando o planejamento tem mais aulas do que o calendário da turma", () => {
+    const seq = sequencia([unidade("a")], Array.from({ length: m1.length + 3 }, (_, i) => aula("a", i + 1)));
+    expect(agendaTurma("G6 M1", m1, dias, seq).semData).toBe(3);
   });
 });
 

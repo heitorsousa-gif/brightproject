@@ -140,17 +140,18 @@ export async function removerUnidade(planoId: string, id: string) {
   await tocarPlano(planoId);
 }
 
-// ---------- aulas (um registro por dia preenchido) ----------
+// ---------- aulas (sequência dentro de cada unidade) ----------
 
 const TIPOS: TipoAvaliacao[] = ["", "Formative", "Summative"];
 
 export async function listarAulasScope(planoId: string): Promise<AulaScope[]> {
   return (await db().ler(ABAS.scopeAulas))
-    .filter((l) => l.plano === planoId)
+    .filter((l) => l.plano === planoId && l.id)
     .map((l) => ({
+      id: l.id,
       planoId,
-      data: lerData(l.data) ?? "",
       unidadeId: l.unidade ?? "",
+      ordem: Number(l.ordem) || 0,
       aulas: l.aulas ? Number(l.aulas) || null : null,
       conteudo: l.conteudo ?? "",
       tipoAvaliacao: TIPOS.find((t) => t && t.toLowerCase() === (l.tipodeavaliacao ?? "").toLowerCase()) ?? "",
@@ -160,16 +161,15 @@ export async function listarAulasScope(planoId: string): Promise<AulaScope[]> {
       bncc: lista(l.bncc),
       criterios: lista(l.criterios),
       atl: lista(l.atl),
-    }))
-    .filter((a) => a.data)
-    .sort((a, b) => a.data.localeCompare(b.data));
+    }));
 }
 
 export async function salvarAulaScope(a: AulaScope) {
   const linha = {
+    id: a.id,
     plano: a.planoId,
-    data: paraPlanilha(a.data),
     unidade: a.unidadeId,
+    ordem: String(a.ordem),
     aulas: a.aulas ? String(a.aulas) : "",
     conteudo: a.conteudo,
     tipodeavaliacao: a.tipoAvaliacao,
@@ -180,13 +180,16 @@ export async function salvarAulaScope(a: AulaScope) {
     criterios: a.criterios.join("; "),
     atl: a.atl.join("; "),
   };
-  const mesmo = (l: Linha) => l.plano === a.planoId && lerData(l.data) === a.data;
-  const n = await db().atualizar(ABAS.scopeAulas, mesmo, linha);
+  const n = await db().atualizar(ABAS.scopeAulas, (l) => l.plano === a.planoId && l.id === a.id, linha);
   if (!n) await db().adicionar(ABAS.scopeAulas, [linha]);
   await tocarPlano(a.planoId);
 }
 
-export async function removerAulaScope(planoId: string, data: string) {
-  await db().remover(ABAS.scopeAulas, (l) => l.plano === planoId && lerData(l.data) === data);
+export async function removerAulaScope(planoId: string, id: string) {
+  await db().remover(ABAS.scopeAulas, (l) => l.plano === planoId && l.id === id);
   await tocarPlano(planoId);
+}
+
+export async function removerAulasDaUnidade(planoId: string, unidadeId: string) {
+  await db().remover(ABAS.scopeAulas, (l) => l.plano === planoId && l.unidade === unidadeId);
 }

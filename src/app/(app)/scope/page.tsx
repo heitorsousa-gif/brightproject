@@ -39,6 +39,7 @@ export default async function Scopes() {
   const grupos = [...porSerie.values()]
     .map((g) => ({ ...g, turmas: g.turmas.sort(), existe: meus.some((p) => p.ano === anoPadrao && p.componente === g.componente && p.serie === g.serie) }))
     .sort((a, b) => a.componente.localeCompare(b.componente) || numeroSerie(a.serie) - numeroSerie(b.serie));
+  const turmasPorSerie = new Map(grupos.map((g) => [`${g.componente}|${g.serie}`, g.turmas]));
   const variasDisciplinas = new Set(grupos.map((g) => g.componente)).size > 1;
   // "G6 - M1 - M2 - M3" (com a disciplina na frente só quando o professor tem mais de uma)
   const opcoes: OpcaoScope[] = grupos.map((g) => {
@@ -60,12 +61,11 @@ export default async function Scopes() {
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-sm font-semibold text-accent-strong">{p.serie}</span>
         <span className="min-w-0 flex-1">
           <span className="block font-medium">
-            {p.componente} · {p.ano}
+            Planejamento {p.serie} · {p.componente} · {p.ano}
           </span>
           <span className="block truncate text-sm text-muted">
-            {dono ? `${dono} · ` : ""}Turma de referência {p.turma}
-            {p.eixos.filter(Boolean).length ? ` · ${p.eixos.filter(Boolean).length} eixos` : ""}
-          </span>
+            {dono ? `${dono} · ` : ""}
+            {turmasPorSerie.get(`${p.componente}|${p.serie}`)?.join(", ") || p.turma}</span>
         </span>
         {p.status === "entregue" ? <Selo tom="sucesso">Entregue</Selo> : <Selo tom="info">Em preenchimento</Selo>}
         <ChevronRight className="size-4 text-muted" aria-hidden />

@@ -58,84 +58,46 @@ export function encontros(dias: DiaDoAno[], porDia: Map<DiaSemana, number>, inic
     .filter((e) => e.aulas > 0);
 }
 
-export interface LinhaAula {
-  data: string;
-  aulasGrade: number; // quantidade de aulas pela grade da turma
-  aulas: number; // quantidade usada (o professor pode mudar)
-  evento: string; // evento do calendário no dia (reunião, avaliação...)
-  registro: AulaScope | null; // null = aula ainda não preenchida
-  numeroNaUnidade: number; // 1, 2, 3... entre as aulas preenchidas da mesma unidade
+export interface AulaSequencia extends AulaScope {
+  numero: number; // posição no ano (Aula 1, 2, 3...)
+  numeroNaUnidade: number;
   totalNaUnidade: number;
 }
 
-export interface Cronograma {
-  linhas: LinhaAula[];
-  foraDoCalendario: AulaScope[]; // aulas preenchidas em datas que deixaram de ter aula
-  total: number; // encontros no ano
-  preenchidas: number;
-  aulasNoAno: number;
-  porMes: { mes: string; total: number; preenchidas: number }[];
-  porUnidade: { id: string; encontros: number; aulas: number; inicio: string | null; fim: string | null }[];
+/** Ordena as aulas do planejamento: unidade por unidade, na ordem de cada uma. */
+export function sequencia(unidades: UnidadeScope[], aulas: AulaScope[]): AulaSequencia[] {
+  const out: AulaSequencia[] = [];
+  for (const u of [...unidades].sort((a, b) => a.ordem - b.ordem)) {
+    const daUnidade = aulas.filter((a) => a.unidadeId === u.id).sort((a, b) => a.ordem - b.ordem);
+    daUnidade.forEach((a, i) => out.push({ ...a, numero: out.length + 1, numeroNaUnidade: i + 1, totalNaUnidade: daUnidade.length }));
+  }
+  return out;
 }
 
-const preenchida = (a: AulaScope) => !!(a.conteudo.trim() || a.unidadeId || a.avaliacao.trim() || a.recursos.trim() || a.bncc.length);
+export interface DiaTurma {
+  data: string;
+  aulasGrade: number;
+  evento: string;
+  aula: AulaSequencia | null; // a aula do planejamento que cai neste dia para esta turma
+}
 
-/** Junta as datas reais das aulas com o que o professor já preencheu. Nada é inventado: dia sem registro fica vazio. */
-export function montarCronograma(lista: Encontro[], dias: DiaDoAno[], registros: AulaScope[], unidades: UnidadeScope[]): Cronograma {
+export interface AgendaTurma {
+  turma: string;
+  dias: DiaTurma[];
+  encontros: number; // dias de aula no ano
+  semData: number; // aulas planejadas que não cabem no calendário desta turma
+  semAula: number; // dias de aula ainda sem aula planejada
+}
+
+/** Encaixa a sequência do planejamento nos dias de aula de uma turma: Aula 1 no primeiro dia, Aula 2 no segundo... */
+export function agendaTurma(turma: string, lista: Encontro[], dias: DiaDoAno[], seq: AulaSequencia[]): AgendaTurma {
   const evento = new Map(dias.map((d) => [d.data, d.evento]));
-  const porData = new Map(registros.filter(preenchida).map((r) => [r.data, r]));
-  const datas = new Set(lista.map((e) => e.data));
-  const linhas: LinhaAula[] = lista.map((e) => {
-    const r = porData.get(e.data) ?? null;
-    return { data: e.data, aulasGrade: e.aulas, aulas: r?.aulas ?? e.aulas, evento: evento.get(e.data) ?? "", registro: r, numeroNaUnidade: 0, totalNaUnidade: 0 };
-  });
-  const porUnidade = unidades.map((u) => {
-    const daUnidade = linhas.filter((l) => l.registro?.unidadeId === u.id);
-    daUnidade.forEach((l, i) => ((l.numeroNaUnidade = i + 1), (l.totalNaUnidade = daUnidade.length)));
-    return {
-      id: u.id,
-      encontros: daUnidade.length,
-      aulas: daUnidade.reduce((s, l) => s + l.aulas, 0),
-      inicio: daUnidade[0]?.data ?? null,
-      fim: daUnidade.at(-1)?.data ?? null,
-    };
-  });
-  const meses = [...new Set(linhas.map((l) => l.data.slice(0, 7)))];
+  const linhas = lista.map((e, i) => ({ data: e.data, aulasGrade: e.aulas, evento: evento.get(e.data) ?? "", aula: seq[i] ?? null }));
   return {
-    linhas,
-    foraDoCalendario: [...porData.values()].filter((r) => !datas.has(r.data)),
-    total: linhas.length,
-    preenchidas: linhas.filter((l) => l.registro).length,
-    aulasNoAno: linhas.reduce((s, l) => s + l.aulas, 0),
-    porMes: meses.map((m) => {
-      const doMes = linhas.filter((l) => l.data.startsWith(m));
-      return { mes: m, total: doMes.length, preenchidas: doMes.filter((l) => l.registro).length };
-    }),
-    porUnidade,
+    turma,
+    dias: linhas,
+    encontros: lista.length,
+    semData: Math.max(0, seq.length - lista.length),
+    semAula: Math.max(0, lista.length - seq.length),
   };
-}
-
-/**
- * Automação opcional: o professor tem uma lista de conteúdos da unidade e pede para lançar
- * nas próximas aulas vazias a partir de uma data. Não mexe em aula já preenchida.
- */
-export function lancarConteudos(linhas: LinhaAula[], unidade: UnidadeScope, aPartirDe: string): AulaScope[] {
-  const vazias = linhas.filter((l) => !l.registro && l.data >= aPartirDe).slice(0, unidade.conteudos.length);
-  return vazias.map((l, i) => {
-    const ultima = i === vazias.length - 1 && vazias.length === unidade.conteudos.length;
-    return {
-      planoId: unidade.planoId,
-      data: l.data,
-      unidadeId: unidade.id,
-      aulas: null,
-      conteudo: unidade.conteudos[i],
-      tipoAvaliacao: ultima && unidade.somativa ? "Summative" : "",
-      avaliacao: ultima && unidade.somativa ? unidade.somativa : "",
-      recursos: unidade.recursos,
-      interdisciplinar: i === 0 ? unidade.interdisciplinar : "",
-      bncc: unidade.bncc,
-      criterios: ultima && unidade.somativa ? unidade.criterios : [],
-      atl: [],
-    };
-  });
 }

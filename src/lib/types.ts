@@ -181,12 +181,16 @@ export interface UnidadeScope {
 
 export type TipoAvaliacao = "" | "Formative" | "Summative";
 
-/** Uma aula (um dia) do SCOPE, com os mesmos campos da planilha do colégio. */
+/**
+ * Uma aula do planejamento da série, na sequência da unidade (Aula 1, Aula 2...).
+ * Não tem data: cada turma (M1, M2, M3) dá essa aula no seu próprio dia, calculado pela grade e pelo calendário.
+ */
 export interface AulaScope {
+  id: string;
   planoId: string;
-  data: string; // AAAA-MM-DD
   unidadeId: string;
-  aulas: number | null; // null = usa a quantidade da grade
+  ordem: number; // posição dentro da unidade
+  aulas: number | null; // tempos de aula; null = conforme a grade de cada turma
   conteudo: string;
   tipoAvaliacao: TipoAvaliacao;
   avaliacao: string;

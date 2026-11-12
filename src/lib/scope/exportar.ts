@@ -1,7 +1,7 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import { CRITERIOS_MYP, type GrupoMYP } from "./disciplinas";
-import type { Cronograma, DiaDoAno } from "./cronograma";
+import type { AgendaTurma, AulaSequencia, DiaDoAno } from "./cronograma";
 import type { PlanoScope, UnidadeScope } from "../types";
 import type { ItemBNCC } from "../curriculo/bncc";
 
@@ -15,8 +15,8 @@ export function dataPorExtenso(iso: string) {
   return `${DIAS[dia]}, ${MESES[m - 1]} ${String(d).padStart(2, "0")}, ${a}`;
 }
 
-export function nomeDoArquivo(p: PlanoScope) {
-  return `SCOPE - ${p.ano} - ${p.componente.toUpperCase()} - ${p.serie}.xlsx`;
+export function nomeDoArquivo(p: PlanoScope, turma: string) {
+  return `SCOPE - ${p.ano} - ${p.componente.toUpperCase()} - ${turma.toUpperCase()}.xlsx`;
 }
 
 const AMARELO = "FFFDF3D3";
@@ -32,20 +32,22 @@ export async function gerarPlanilhaScope(opcoes: {
   plano: PlanoScope;
   unidades: UnidadeScope[];
   dias: DiaDoAno[];
-  cronograma: Cronograma;
+  seq: AulaSequencia[];
+  agenda: AgendaTurma; // turma desta planilha
+  turmas: AgendaTurma[]; // todas as turmas da série (aba de datas)
   professor: string;
   bncc: Map<string, ItemBNCC>;
   incluirBNCC: boolean;
   programa: "PYP" | "MYP" | "DP";
 }): Promise<Buffer> {
-  const { plano, unidades, dias, cronograma, professor, bncc, incluirBNCC, programa } = opcoes;
+  const { plano, unidades, dias, seq, agenda, turmas, professor, bncc, incluirBNCC, programa } = opcoes;
   const wb = new ExcelJS.Workbook();
   wb.creator = "Bright Bee Escola";
   const ws = wb.addWorksheet(`SCOPE ${plano.ano}`, { views: [{ state: "frozen", ySplit: 5 }] });
   ws.columns = [{ width: 16 }, { width: 16 }, { width: 22 }, { width: 30 }, { width: 8 }, { width: 55 }, { width: 38 }, { width: 28 }, { width: 30 }];
 
   // Cabeçalho (linhas 1 a 4)
-  const info = [`SÉRIE: ${plano.serie}`, `ANO: ${plano.ano}`, `AULAS: ${plano.componente}`, `PROFESSOR: ${professor}`];
+  const info = [`SÉRIE: ${agenda.turma}`, `ANO: ${plano.ano}`, `AULAS: ${plano.componente}`, `PROFESSOR: ${professor}`];
   ws.mergeCells("A1:B4");
   ws.mergeCells("D1:E4");
   ws.mergeCells("I1:I4");
@@ -76,10 +78,10 @@ export async function gerarPlanilhaScope(opcoes: {
     cel.border = bordas;
   });
 
-  // Uma linha por dia (aulas sem preenchimento ficam em branco, como no modelo)
-  const porData = new Map(cronograma.linhas.map((l) => [l.data, l]));
+  // Uma linha por dia; nos dias de aula desta turma entra a aula da vez do planejamento da série
+  const porData = new Map(agenda.dias.map((l) => [l.data, l]));
   const unidadePorId = new Map(unidades.map((u) => [u.id, u]));
-  const ordemUnidade = new Map(unidades.map((u, i) => [u.id, i + 1]));
+  const ordemUnidade = new Map([...unidades].sort((a, b) => a.ordem - b.ordem).map((u, i) => [u.id, i + 1]));
   let r = 6;
   for (const d of dias) {
     const l = porData.get(d.data);
@@ -87,20 +89,20 @@ export async function gerarPlanilhaScope(opcoes: {
     const row = ws.getRow(r);
     row.getCell(1).value = dataPorExtenso(d.data);
     row.getCell(3).value = d.evento;
-    if (l) row.getCell(5).value = l.aulas;
-    const a = l?.registro;
-    if (l && a) {
+    const a = l?.aula;
+    if (l) row.getCell(5).value = a?.aulas ?? l.aulasGrade;
+    if (a) {
       const u = unidadePorId.get(a.unidadeId);
       if (u) {
         const detalhe =
-          l.numeroNaUnidade === 1
+          a.numeroNaUnidade === 1
             ? programa === "PYP"
               ? [u.contextoGlobal && `Theme: ${u.contextoGlobal}`, u.enunciado && `Central idea: ${u.enunciado}`]
               : programa === "MYP"
                 ? [u.conceitoChave && `Key concept: ${u.conceitoChave}`, u.contextoGlobal && `Global context: ${u.contextoGlobal}`]
                 : [u.tok && `TOK: ${u.tok}`]
             : [];
-        row.getCell(4).value = [`Unidade ${ordemUnidade.get(u.id)}: ${u.titulo} (${l.numeroNaUnidade}/${l.totalNaUnidade})`, ...detalhe.filter(Boolean)].join("\n");
+        row.getCell(4).value = [`Unidade ${ordemUnidade.get(u.id)}: ${u.titulo} (${a.numeroNaUnidade}/${a.totalNaUnidade})`, ...detalhe.filter(Boolean)].join("\n");
       }
       const codigos = incluirBNCC && a.bncc.length ? `\nBNCC: ${a.bncc.join(", ")}` : "";
       row.getCell(6).value = `${a.conteudo}${codigos}`.trim();
@@ -142,15 +144,14 @@ export async function gerarPlanilhaScope(opcoes: {
     { header: "BNCC", width: 70 },
   ];
   for (const u of unidades) {
-    const resumo = cronograma.porUnidade.find((x) => x.id === u.id);
-    const fmt = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
-    const codigosAulas = cronograma.linhas.filter((l) => l.registro?.unidadeId === u.id).flatMap((l) => l.registro!.bncc);
-    const codigos = [...new Set([...u.bncc, ...codigosAulas])];
+    const fmt = (d?: string) => (d ? d.split("-").reverse().join("/") : "");
+    const diasDaUnidade = agenda.dias.filter((l) => l.aula?.unidadeId === u.id);
+    const codigos = [...new Set([...u.bncc, ...seq.filter((a) => a.unidadeId === u.id).flatMap((a) => a.bncc)])];
     wu.addRow([
       u.titulo,
       u.eixo ? `${u.eixo} - ${plano.eixos[u.eixo - 1] ?? ""}` : "",
-      resumo?.inicio ? `${fmt(resumo.inicio)} a ${fmt(resumo.fim)}` : "",
-      resumo?.aulas ?? 0,
+      diasDaUnidade.length ? `${fmt(diasDaUnidade[0].data)} a ${fmt(diasDaUnidade.at(-1)!.data)} (${agenda.turma})` : "",
+      seq.filter((a) => a.unidadeId === u.id).length,
       ...colunasIB.map(([, f]) => f(u)),
       u.atl.join(", "),
       codigos.map((c) => `${c} - ${bncc.get(c)?.t ?? ""}`).join("\n"),
@@ -159,6 +160,17 @@ export async function gerarPlanilhaScope(opcoes: {
   wu.getRow(1).font = { bold: true };
   wu.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AMARELO } };
   wu.eachRow((row) => row.eachCell((c) => ((c.alignment = { vertical: "top", wrapText: true }), (c.border = bordas))));
+
+  // Aba com a data de cada aula em cada turma da série
+  const wt = wb.addWorksheet("DATAS POR TURMA");
+  wt.columns = [{ header: "Aula", width: 8 }, { header: "Unidade", width: 28 }, { header: "Conteúdo", width: 50 }, ...turmas.map((t) => ({ header: t.turma, width: 14 }))];
+  for (const a of seq) {
+    const u = unidadePorId.get(a.unidadeId);
+    wt.addRow([a.numero, u?.titulo ?? "", a.conteudo, ...turmas.map((t) => t.dias.find((d) => d.aula?.id === a.id)?.data.split("-").reverse().join("/") ?? "sem data")]);
+  }
+  wt.getRow(1).font = { bold: true };
+  wt.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AMARELO } };
+  wt.eachRow((row) => row.eachCell((c) => ((c.alignment = { vertical: "top", wrapText: true }), (c.border = bordas))));
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

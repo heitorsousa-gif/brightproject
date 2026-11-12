@@ -49,7 +49,7 @@ const VALIDACOES = {
   Curriculo: { Programa: ["PYP", "MYP", "DP", "BNCC"] },
   Plataformas: { Destaque: true, Ativo: true },
   ScopePlanos: { Status: ["rascunho", "entregue"], "Início": "data", Fim: "data" },
-  ScopeAulas: { Data: "data", "Tipo de avaliação": ["Formative", "Summative"] },
+  ScopeAulas: { "Tipo de avaliação": ["Formative", "Summative"] },
 };
 
 const pasta = path.join(process.cwd(), "data", "exemplo");
