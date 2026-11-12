@@ -20,6 +20,10 @@ const ana: Pessoa = {
   segmento: "MYP",
   grupos: ["Matemática"],
   ativo: true,
+  setor: "Professores MYP",
+  cargo: "",
+  ramal: "",
+  telefone: "",
 };
 const gustavo: Pessoa = { ...ana, email: "gu@brightbee.com.br", nome: "Gustavo", perfil: "funcionario", segmento: "Administrativo", grupos: [] };
 

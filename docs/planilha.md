@@ -16,6 +16,13 @@ Quem pode usar o app e com qual perfil.
 | Segmento | MYP | PYP, MYP, DP ou Administrativo |
 | Grupos | Matemática; MYP; G6 | Separados por ponto e vírgula. Servem para lançar pendências para um grupo |
 | Ativo | ☑ | Desmarque para tirar o acesso sem apagar a linha |
+| Setor | Coordenação pedagógica | Agrupa a pessoa na tela Colaboradores. Vazio usa o segmento |
+| Cargo | Coordenadora do MYP | |
+| Ramal | 214 | |
+| Telefone | (11) 90000-0001 | Opcional |
+| Mostrar telefone | ☑ | Só marque com autorização da pessoa (LGPD). Desmarcado, o telefone não sai da planilha |
+
+A tela **Colaboradores** usa estas colunas para montar o diretório por setor, com busca, e-mail, ramal e, quando autorizado, telefone e WhatsApp. A ordem dos setores segue a ordem em que aparecem na aba.
 
 ## Pendencias
 

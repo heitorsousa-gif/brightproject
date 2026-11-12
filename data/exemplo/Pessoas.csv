@@ -1,9 +1,14 @@
-Email,Nome,Perfil,Segmento,Grupos,Ativo
-ana.ribeiro@brightbee.com.br,Ana Ribeiro,professor,MYP,Matemática; MYP; G6; G7,TRUE
-bruno.costa@brightbee.com.br,Bruno Costa,professor,DP,Física; DP; Ciências,TRUE
-carla.mendes@brightbee.com.br,Carla Mendes,professor,PYP,PYP; G2; Homeroom,TRUE
-diego.alves@brightbee.com.br,Diego Alves,professor,MYP,Língua Inglesa; MYP; DP,TRUE
-elisa.martins@brightbee.com.br,Elisa Martins,coordenacao,MYP,Coordenação; MYP,TRUE
-helena.prado@brightbee.com.br,Helena Prado,coordenacao,PYP,Coordenação; PYP,TRUE
-fernanda.lima@brightbee.com.br,Fernanda Lima,secretaria,Administrativo,Secretaria,TRUE
-gustavo.rocha@brightbee.com.br,Gustavo Rocha,funcionario,Administrativo,TI,TRUE
+Email,Nome,Perfil,Segmento,Grupos,Ativo,Setor,Cargo,Ramal,Telefone,Mostrar telefone
+marina.alencar@brightbee.com.br,Marina Alencar,admin,Administrativo,Direção,TRUE,Direção,Diretora geral,200,,FALSE
+ana.ribeiro@brightbee.com.br,Ana Ribeiro,professor,MYP,Matemática; MYP; G6; G7,TRUE,Professores MYP,Professora de Matemática,,,FALSE
+bruno.costa@brightbee.com.br,Bruno Costa,professor,DP,Física; DP; Ciências,TRUE,Professores DP,Professor de Física,,,FALSE
+carla.mendes@brightbee.com.br,Carla Mendes,professor,PYP,PYP; G2; Homeroom,TRUE,Professores PYP,Professora regente do G2,,,FALSE
+diego.alves@brightbee.com.br,Diego Alves,professor,MYP,Língua Inglesa; MYP; DP,TRUE,Professores MYP,Professor de Língua Inglesa,,,FALSE
+elisa.martins@brightbee.com.br,Elisa Martins,coordenacao,MYP,Coordenação; MYP,TRUE,Coordenação pedagógica,Coordenadora do MYP,214,,FALSE
+helena.prado@brightbee.com.br,Helena Prado,coordenacao,PYP,Coordenação; PYP,TRUE,Coordenação pedagógica,Coordenadora do PYP,212,,FALSE
+laura.campos@brightbee.com.br,Laura Campos,funcionario,Administrativo,Orientação,TRUE,Orientação educacional,Orientadora educacional,216,,FALSE
+fernanda.lima@brightbee.com.br,Fernanda Lima,secretaria,Administrativo,Secretaria,TRUE,Secretaria,Secretária escolar,201,,FALSE
+sonia.batista@brightbee.com.br,Sônia Batista,funcionario,Administrativo,Financeiro,TRUE,Financeiro,Analista financeira,205,,FALSE
+gustavo.rocha@brightbee.com.br,Gustavo Rocha,funcionario,Administrativo,TI,TRUE,TI,Suporte de TI,230,(11) 90000-0001,TRUE
+paula.nogueira@brightbee.com.br,Paula Nogueira,funcionario,Administrativo,Enfermaria,TRUE,Enfermaria,Enfermeira,240,(11) 90000-0002,TRUE
+rafael.torres@brightbee.com.br,Rafael Torres,funcionario,Administrativo,Biblioteca,TRUE,Biblioteca,Bibliotecário,250,,FALSE

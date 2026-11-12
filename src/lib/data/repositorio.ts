@@ -70,6 +70,11 @@ export async function listarPessoas(): Promise<Pessoa[]> {
       segmento: l.segmento?.trim() ?? "",
       grupos: lista(l.grupos),
       ativo: l.ativo === undefined || l.ativo === "" ? true : lerBooleano(l.ativo),
+      setor: l.setor?.trim() || l.segmento?.trim() || "Outros",
+      cargo: l.cargo?.trim() ?? "",
+      ramal: l.ramal?.trim() ?? "",
+      // LGPD: o telefone só sai da planilha se a pessoa autorizou ("Mostrar telefone" marcado)
+      telefone: lerBooleano(l.mostrartelefone) ? (l.telefone?.trim() ?? "") : "",
     }))
     .filter((p) => p.email && p.ativo);
 }

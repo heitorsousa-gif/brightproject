@@ -12,6 +12,7 @@ App web (instalável no celular) para os professores e a equipe do colégio, com
 | **Calendário** | Calendário escolar mantido pela secretaria, com filtro por segmento |
 | **Currículo** | Referência do PYP, MYP e DP, materiais do colégio e busca na BNCC completa (1.580 aprendizagens) |
 | **Plataformas** | Atalhos para todas as ferramentas do colégio (reserva de Chromebooks, Toddle, Teachy, Wayground, Google...), mantidos pela secretaria na planilha |
+| **Colaboradores** | Diretório da equipe por setor, com busca, e-mail, ramal e telefone (quando a pessoa autoriza) |
 | **Avisos** | Liga as notificações no aparelho e mostra o histórico de avisos |
 
 ## Como funciona

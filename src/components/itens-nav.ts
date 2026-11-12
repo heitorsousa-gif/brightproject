@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CalendarDays,
   ClipboardList,
+  Contact,
   Fingerprint,
   House,
   LayoutGrid,
@@ -27,6 +28,7 @@ export const ITENS_NAV: ItemNav[] = [
   { href: "/ponto", rotulo: "Ponto", icone: Fingerprint },
   { href: "/curriculo", rotulo: "Currículo", icone: BookOpen },
   { href: "/plataformas", rotulo: "Plataformas", icone: LayoutGrid },
+  { href: "/colaboradores", rotulo: "Colaboradores", icone: Contact },
   { href: "/avisos", rotulo: "Avisos", icone: Bell },
   { href: "/coordenacao", rotulo: "Coordenação", icone: ClipboardList, gestao: true },
 ];

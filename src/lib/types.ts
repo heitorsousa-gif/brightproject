@@ -11,6 +11,11 @@ export interface Pessoa {
   segmento: string; // PYP, MYP, DP, Administrativo...
   grupos: string[];
   ativo: boolean;
+  // diretório de colaboradores
+  setor: string;
+  cargo: string;
+  ramal: string;
+  telefone: string; // só preenchido quando a pessoa autorizou mostrar
 }
 
 export interface Pendencia {

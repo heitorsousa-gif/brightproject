@@ -31,7 +31,12 @@ const ORDEM = ["Pessoas", "Pendencias", "Horarios", "Ponto", "Calendario", "Curr
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 // Validações por aba: nome da coluna -> caixa de seleção ou lista de opções
 const VALIDACOES = {
-  Pessoas: { Perfil: ["professor", "funcionario", "coordenacao", "secretaria", "admin"], Segmento: ["PYP", "MYP", "DP", "Administrativo"], Ativo: true },
+  Pessoas: {
+    Perfil: ["professor", "funcionario", "coordenacao", "secretaria", "admin"],
+    Segmento: ["PYP", "MYP", "DP", "Administrativo"],
+    Ativo: true,
+    "Mostrar telefone": true,
+  },
   Pendencias: { Sinalizada: true, "Concluída": true, Prazo: "data" },
   Horarios: { Dia: DIAS, Tipo: ["Aula", "Planejamento", "Reunião", "Plantão", "Intervalo", "Outro"] },
   Ponto: { Dia: DIAS },
