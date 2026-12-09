@@ -7,6 +7,7 @@ import { lerConfig, listarEnvios } from "@/lib/data/repositorio";
 import { usuarioAtual } from "@/lib/sessao";
 import { NOMES_DIA, formatarData } from "@/lib/tempo";
 import { NOMES_MARCACAO } from "@/lib/types";
+import { chavePublicaVapid } from "@/lib/notificacoes/push";
 
 export const metadata: Metadata = { title: "Avisos" };
 
@@ -25,7 +26,7 @@ export default async function Avisos() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Cartao>
           <TituloCartao>Neste aparelho</TituloCartao>
-          <PainelNotificacoes chavePublica={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
+          <PainelNotificacoes chavePublica={chavePublicaVapid()} />
           <p className="mt-4 text-xs text-muted">Ligue em cada aparelho onde quiser receber (celular, notebook, Chromebook).</p>
         </Cartao>
         <Cartao>

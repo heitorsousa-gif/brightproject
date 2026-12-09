@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // .next/standalone: servidor enxuto usado pelo Dockerfile (Cloud Run ou servidor próprio).
+  // No Netlify o adaptador cuida disso sozinho.
+  ...(process.env.NETLIFY ? {} : { output: "standalone" as const }),
   turbopack: {
     rules: {
       "*.css": {

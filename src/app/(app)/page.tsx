@@ -18,6 +18,7 @@ import { formatarData, formatarDataLonga, horaParaMinutos, momentoLocal, somarDi
 import { NOMES_MARCACAO, type Marcacao } from "@/lib/types";
 import { CorEvento } from "./calendario/cores";
 import { InicioGestao } from "./inicio-gestao";
+import { chavePublicaVapid } from "@/lib/notificacoes/push";
 
 function saudacao(min: number) {
   if (min < 12 * 60) return "Bom dia";
@@ -68,7 +69,7 @@ export default async function Inicio() {
         )}
       </div>
 
-      <FaixaNotificacoes chavePublica={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
+      <FaixaNotificacoes chavePublica={chavePublicaVapid()} />
 
       {atalhos.length > 0 && (
         <section className="mb-5">

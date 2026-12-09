@@ -40,7 +40,7 @@ No `.env.local`, preencha `AUTH_SECRET` (gere com `npx auth secret`) e deixe `AU
 npm run vapid
 ```
 
-e copie para `NEXT_PUBLIC_VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`.
+e copie para `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`.
 
 ```bash
 npm run dev
@@ -79,13 +79,7 @@ O login confere no servidor que a conta é verificada e que o Google informou o 
 
 ## Publicar
 
-O site de Chromebooks do colégio já está no Netlify, então o caminho mais simples é o mesmo:
-
-1. Conecte este repositório no Netlify (ele reconhece o Next.js sozinho).
-2. Cadastre as variáveis do `.env.example` em Site settings, Environment variables.
-3. A função `netlify/functions/agendador.mts` roda a cada 5 minutos e chama `/api/cron/notificacoes` com o `CRON_SECRET`.
-
-Também funciona no Google Cloud Run (com o Cloud Scheduler chamando `/api/cron/notificacoes` a cada 5 minutos, com o cabeçalho `Authorization: Bearer <CRON_SECRET>`) ou em qualquer servidor Node.
+Passo a passo completo, sem custo, em [docs/publicar.md](docs/publicar.md): endereço `app.brightbee.com.br`, hospedagem gratuita no Netlify (onde já está o site de Chromebooks), agendador dos avisos, instalação no PC e no celular e geração do APK.
 
 ## Estrutura
 

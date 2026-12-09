@@ -9,6 +9,7 @@ import { situacaoPrazo } from "@/lib/pendencias";
 import type { Usuario } from "@/lib/sessao";
 import { formatarData, formatarDataLonga, momentoLocal } from "@/lib/tempo";
 import { alternarConcluida } from "./acoes";
+import { chavePublicaVapid } from "@/lib/notificacoes/push";
 
 /** Início da coordenação e da secretaria: o que precisa de atenção agora nas demandas da equipe. */
 export async function InicioGestao({ u }: { u: Usuario }) {
@@ -29,7 +30,7 @@ export async function InicioGestao({ u }: { u: Usuario }) {
         <p className="text-sm text-muted">{formatarDataLonga(hoje.data)}</p>
         <h1 className="text-2xl font-semibold tracking-tight">{titulo}</h1>
       </div>
-      <FaixaNotificacoes chavePublica={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} titulo="Receba no celular as entregas para confirmar" />
+      <FaixaNotificacoes chavePublica={chavePublicaVapid()} titulo="Receba no celular as entregas para confirmar" />
 
       <div className="mb-4 flex flex-wrap gap-2">
         <Link href="/coordenacao?nova=1" className={classeBotao("primario")}>

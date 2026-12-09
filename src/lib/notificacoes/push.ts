@@ -2,14 +2,22 @@ import "server-only";
 import { sendNotification, setVapidDetails } from "web-push";
 import { listarInscricoes, removerInscricao } from "../data/repositorio";
 
-export const pushConfigurado = !!(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+/**
+ * Chave pública lida em tempo de execução (não fica gravada no build),
+ * assim a mesma imagem serve para qualquer hospedagem.
+ */
+export function chavePublicaVapid(): string {
+  return process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
+}
+
+export const pushConfigurado = !!(chavePublicaVapid() && process.env.VAPID_PRIVATE_KEY);
 
 let configurado = false;
 function configurar() {
   if (configurado || !pushConfigurado) return;
   setVapidDetails(
     process.env.VAPID_SUBJECT ?? "mailto:ti@brightbee.com.br",
-    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
+    chavePublicaVapid(),
     process.env.VAPID_PRIVATE_KEY!,
   );
   configurado = true;
