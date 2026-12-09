@@ -11,15 +11,15 @@ interface Props {
   grupos: string[];
 }
 
-export function FormNovaPendencia({ pessoas, segmentos, grupos }: Props) {
+export function FormNovaPendencia({ pessoas, segmentos, grupos, abertoInicial = false }: Props & { abertoInicial?: boolean }) {
   const [estado, enviar, enviando] = useActionState<EstadoForm, FormData>(novaPendencia, {});
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(abertoInicial);
   const [chave, setChave] = useState(0);
 
   if (!aberto) {
     return (
       <button onClick={() => setAberto(true)} className={classeBotao("primario")}>
-        <Plus className="size-4" aria-hidden /> Nova pendência
+        <Plus className="size-4" aria-hidden /> Nova demanda
       </button>
     );
   }
@@ -85,7 +85,7 @@ export function FormNovaPendencia({ pessoas, segmentos, grupos }: Props) {
 
       <div className="mt-4 flex flex-wrap gap-2">
         <button disabled={enviando} className={classeBotao("primario")}>
-          {enviando ? "Salvando..." : "Criar pendência"}
+          {enviando ? "Salvando..." : "Criar demanda"}
         </button>
         {estado.ok && (
           <button type="button" onClick={() => setChave((k) => k + 1)} className={classeBotao("secundario")}>

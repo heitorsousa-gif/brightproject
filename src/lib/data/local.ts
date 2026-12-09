@@ -22,10 +22,15 @@ export class ArmazenamentoLocal implements Armazenamento {
   private dados: Record<string, Aba> | null = null;
   private fila: Promise<unknown> = Promise.resolve();
 
+  private versao = 0;
+
   private async carregar(): Promise<Record<string, Aba>> {
-    if (this.dados) return this.dados;
+    // relê o arquivo se alguém o editou por fora (como acontece com a planilha do Google)
+    const mtime = await fs.stat(ARQUIVO).then((s) => s.mtimeMs).catch(() => 0);
+    if (this.dados && mtime === this.versao) return this.dados;
     try {
       this.dados = JSON.parse(await fs.readFile(ARQUIVO, "utf8"));
+      this.versao = mtime;
     } catch {
       this.dados = {};
       const arquivos = (await fs.readdir(PASTA_EXEMPLO)).filter((f) => f.endsWith(".csv"));
@@ -43,6 +48,7 @@ export class ArmazenamentoLocal implements Armazenamento {
   private async salvar() {
     await fs.mkdir(path.dirname(ARQUIVO), { recursive: true });
     await fs.writeFile(ARQUIVO, JSON.stringify(this.dados, null, 1));
+    this.versao = (await fs.stat(ARQUIVO)).mtimeMs;
   }
 
   private emFila<T>(fn: () => Promise<T>): Promise<T> {

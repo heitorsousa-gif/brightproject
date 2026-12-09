@@ -36,6 +36,7 @@ const pend = (p: Partial<Pendencia>): Pendencia => ({
   criadaPor: "",
   criadaEm: "",
   sinalizada: false,
+  sinalizadaEm: "",
   concluida: false,
   concluidaEm: "",
   ...p,
@@ -141,5 +142,54 @@ describe("lembrete de ponto", () => {
     const c = { ...config, pontoMarcacoes: ["entrada", "saidaIntervalo"] as ConfigApp["pontoMarcacoes"] };
     const avisos = planejarAvisos(base({ agora: em("11:52"), pendencias: [], config: c }));
     expect(avisos.map((a) => a.titulo)).toEqual(["Ponto: saída para intervalo às 12:00"]);
+  });
+});
+
+describe("um lado avisa o outro", () => {
+  const elisa: Pessoa = { ...gustavo, email: "elisa@brightbee.com.br", nome: "Elisa Martins", perfil: "coordenacao" };
+  const fernanda: Pessoa = { ...gustavo, email: "fernanda@brightbee.com.br", nome: "Fernanda Lima", perfil: "secretaria" };
+  const pessoas = [ana, elisa, fernanda];
+  const so = (tipo: string, over: Partial<EntradaPlanejador>) => planejarAvisos(base({ pessoas, jornadas: [], ...over })).filter((a) => a.tipo === tipo);
+
+  it("demanda nova lançada pela secretaria chega ao professor", () => {
+    const pendencias = [pend({ id: "n1", titulo: "Enviar SCOPE", prazo: "2026-11-30", criadaPor: fernanda.email, criadaEm: "12/11/2026 09:40" })];
+    const [aviso] = so("nova", { pendencias, agora: em("10:05") });
+    expect(aviso).toMatchObject({ email: ana.email, titulo: "Nova demanda: Enviar SCOPE", url: "/pendencias" });
+    expect(aviso.corpo).toContain("até 30/11");
+    expect(aviso.marcar).toEqual([`nova:${ana.email}:n1`]);
+  });
+
+  it("várias demandas novas viram um aviso só, e nenhuma é avisada duas vezes", () => {
+    const pendencias = ["a", "b", "c"].map((id) => pend({ id, titulo: `Tarefa ${id}`, criadaEm: "11/11/2026 15:00" }));
+    expect(so("nova", { pendencias })[0].titulo).toBe("3 novas demandas");
+    const jaEnviadas = new Set([`nova:${ana.email}:a`, `nova:${ana.email}:b`]);
+    expect(so("nova", { pendencias, jaEnviadas })[0].titulo).toBe("Nova demanda: Tarefa c");
+  });
+
+  it("demanda antiga não gera aviso de novidade", () => {
+    expect(so("nova", { pendencias: [pend({ id: "v", criadaEm: "01/10/2026 10:00" })] })).toEqual([]);
+  });
+
+  it("o 'já entreguei' do professor chega para quem lançou", () => {
+    const pendencias = [pend({ id: "e1", titulo: "Planner", criadaPor: elisa.email, criadaEm: "05/11/2026", sinalizada: true, sinalizadaEm: "12/11/2026 09:00" })];
+    const avisos = so("entregue", { pendencias, agora: em("10:00") });
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ email: elisa.email, titulo: "Ana Ribeiro marcou como entregue", url: "/coordenacao?status=aguardando" });
+  });
+
+  it("se não dá para saber quem lançou (linha digitada na planilha), avisa a secretaria", () => {
+    const pendencias = [pend({ id: "e2", criadaPor: "planilha", sinalizada: true, sinalizadaEm: "12/11/2026 09:00" })];
+    expect(so("entregue", { pendencias }).map((a) => a.email)).toEqual([fernanda.email]);
+  });
+
+  it("a confirmação da coordenação volta para o professor", () => {
+    const pendencias = [pend({ id: "c1", titulo: "Notas", concluida: true, concluidaEm: "12/11/2026 09:30" })];
+    expect(so("confirmada", { pendencias })[0]).toMatchObject({ email: ana.email, titulo: "Entrega confirmada: Notas" });
+  });
+
+  it("acontecimentos também respeitam a janela: fora do horário, ficam para o próximo horário permitido", () => {
+    const pendencias = [pend({ id: "n2", criadaEm: "12/11/2026 19:00" })];
+    expect(so("nova", { pendencias, agora: em("19:30") })).toEqual([]);
+    expect(so("nova", { pendencias, agora: em("07:05", "2026-11-13") })).toHaveLength(1);
   });
 });

@@ -27,6 +27,7 @@ export interface Pendencia {
   criadaPor: string;
   criadaEm: string;
   sinalizada: boolean; // professor marcou "já entreguei"
+  sinalizadaEm: string;
   concluida: boolean; // coordenação confirmou
   concluidaEm: string;
 }

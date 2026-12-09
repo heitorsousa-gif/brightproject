@@ -8,7 +8,7 @@ import { usuarioAtual } from "@/lib/sessao";
 import { formatarData, momentoLocal } from "@/lib/tempo";
 import { alternarEntregue } from "../acoes";
 
-export const metadata: Metadata = { title: "Pendências" };
+export const metadata: Metadata = { title: "Minhas pendências" };
 
 const ABAS = [
   { id: "aberta", rotulo: "Abertas" },
@@ -29,7 +29,7 @@ export default async function Pendencias({ searchParams }: { searchParams: Promi
   return (
     <>
       <Cabecalho
-        titulo="Pendências"
+        titulo="Minhas pendências"
         subtitulo="O que a coordenação e a secretaria precisam de você. Marque quando entregar, e a coordenação confirma."
       />
       <Abas

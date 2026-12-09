@@ -7,6 +7,8 @@ describe("leitura da planilha", () => {
     expect(lerData("1/2/27")).toBe("2027-02-01");
     expect(lerData("2026-11-12")).toBe("2026-11-12");
     expect(lerData("")).toBeNull();
+    expect(lerData("12/11/2026 09:12")).toBe("2026-11-12");
+    expect(lerData("12/11/2026 10:00:00")).toBe("2026-11-12");
   });
   it("horas", () => {
     expect(lerHora("7:30")).toBe("07:30");

@@ -1,12 +1,15 @@
-ID,Email,Título,Descrição,Prazo,Criada por,Criada em,Sinalizada,Concluída,Concluída em
-P001AR,ana.ribeiro@brightbee.com.br,Lançar notas do 3º trimestre,Lançar no sistema as notas de G6 e G7.,10/11/2026,elisa.martins@brightbee.com.br,03/11/2026 09:12,FALSE,FALSE,
-P002AR,ana.ribeiro@brightbee.com.br,Entregar unit planner MYP de dezembro,Unit planner completo no Drive da coordenação.,12/11/2026,elisa.martins@brightbee.com.br,05/11/2026 10:00,FALSE,FALSE,
-P003AR,ana.ribeiro@brightbee.com.br,Atualizar diário de classe,Frequência das últimas duas semanas.,15/11/2026,fernanda.lima@brightbee.com.br,06/11/2026 08:30,TRUE,FALSE,
-P004AR,ana.ribeiro@brightbee.com.br,Enviar proposta de avaliação final,Critérios A a D para G7.,19/11/2026,elisa.martins@brightbee.com.br,08/11/2026 14:20,FALSE,FALSE,
-P005AR,ana.ribeiro@brightbee.com.br,Assinar termo de uso de imagem,Na secretaria.,05/11/2026,fernanda.lima@brightbee.com.br,01/11/2026 11:00,TRUE,TRUE,06/11/2026 15:40
-P006BC,bruno.costa@brightbee.com.br,Corrigir IAs de Física,Internal assessments do DP1.,14/11/2026,elisa.martins@brightbee.com.br,02/11/2026 09:00,FALSE,FALSE,
-P007BC,bruno.costa@brightbee.com.br,Lançar notas do 3º trimestre,Lançar no sistema as notas do DP.,10/11/2026,elisa.martins@brightbee.com.br,03/11/2026 09:12,TRUE,FALSE,
-P008CM,carla.mendes@brightbee.com.br,Relatório descritivo do G2,Relatórios individuais dos alunos.,13/11/2026,helena.prado@brightbee.com.br,04/11/2026 13:00,FALSE,FALSE,
-P009CM,carla.mendes@brightbee.com.br,Planejamento da unidade How we organize ourselves,Planner colaborativo com a equipe do G2.,20/11/2026,helena.prado@brightbee.com.br,07/11/2026 08:00,FALSE,FALSE,
-P010DA,diego.alves@brightbee.com.br,Lançar notas do 3º trimestre,Lançar no sistema as notas de MYP e DP.,10/11/2026,elisa.martins@brightbee.com.br,03/11/2026 09:12,FALSE,FALSE,
-P011DA,diego.alves@brightbee.com.br,Atualizar diário de classe,Frequência das últimas duas semanas.,15/11/2026,fernanda.lima@brightbee.com.br,06/11/2026 08:30,FALSE,FALSE,
+ID,Email,Título,Descrição,Prazo,Criada por,Criada em,Sinalizada,Sinalizada em,Concluída,Concluída em
+P001AR,ana.ribeiro@brightbee.com.br,Lançar notas do 3º trimestre,Lançar no sistema as notas de G6 e G7.,10/11/2026,elisa.martins@brightbee.com.br,03/11/2026 09:12,FALSE,,FALSE,
+P002AR,ana.ribeiro@brightbee.com.br,Entregar unit planner MYP de dezembro,Unit planner completo no Drive da coordenação.,12/11/2026,elisa.martins@brightbee.com.br,05/11/2026 10:00,FALSE,,FALSE,
+P003AR,ana.ribeiro@brightbee.com.br,Atualizar diário de classe,Frequência das últimas duas semanas.,15/11/2026,fernanda.lima@brightbee.com.br,06/11/2026 08:30,TRUE,06/11/2026 16:20,FALSE,
+P004AR,ana.ribeiro@brightbee.com.br,Enviar proposta de avaliação final,Critérios A a D para G7.,19/11/2026,elisa.martins@brightbee.com.br,08/11/2026 14:20,FALSE,,FALSE,
+P005AR,ana.ribeiro@brightbee.com.br,Assinar termo de uso de imagem,Na secretaria.,05/11/2026,fernanda.lima@brightbee.com.br,01/11/2026 11:00,TRUE,06/11/2026 16:20,TRUE,06/11/2026 15:40
+P006BC,bruno.costa@brightbee.com.br,Corrigir IAs de Física,Internal assessments do DP1.,14/11/2026,elisa.martins@brightbee.com.br,02/11/2026 09:00,FALSE,,FALSE,
+P007BC,bruno.costa@brightbee.com.br,Lançar notas do 3º trimestre,Lançar no sistema as notas do DP.,10/11/2026,elisa.martins@brightbee.com.br,03/11/2026 09:12,TRUE,06/11/2026 16:20,FALSE,
+P008CM,carla.mendes@brightbee.com.br,Relatório descritivo do G2,Relatórios individuais dos alunos.,13/11/2026,helena.prado@brightbee.com.br,04/11/2026 13:00,FALSE,,FALSE,
+P009CM,carla.mendes@brightbee.com.br,Planejamento da unidade How we organize ourselves,Planner colaborativo com a equipe do G2.,20/11/2026,helena.prado@brightbee.com.br,07/11/2026 08:00,FALSE,,FALSE,
+P010DA,diego.alves@brightbee.com.br,Lançar notas do 3º trimestre,Lançar no sistema as notas de MYP e DP.,10/11/2026,elisa.martins@brightbee.com.br,03/11/2026 09:12,FALSE,,FALSE,
+P011DA,diego.alves@brightbee.com.br,Atualizar diário de classe,Frequência das últimas duas semanas.,15/11/2026,fernanda.lima@brightbee.com.br,06/11/2026 08:30,FALSE,,FALSE,
+P012LP,lucas.prado@brightbee.com.br,Enviar o SCOPE 2027 do G6 ao G9,"Planejamento anual pelo app, menu SCOPE.",30/11/2026,elisa.martins@brightbee.com.br,05/11/2026 08:00,FALSE,,FALSE,
+P013LP,lucas.prado@brightbee.com.br,Lançar notas do 3º trimestre,Notas de G6 a G9 no sistema.,13/11/2026,fernanda.lima@brightbee.com.br,03/11/2026 09:12,FALSE,,FALSE,
+P014LP,lucas.prado@brightbee.com.br,Reservar Chromebooks para a Mostra,Reserva para 27/11 pelo site de Chromebooks.,16/11/2026,fernanda.lima@brightbee.com.br,09/11/2026 14:30,FALSE,,FALSE,

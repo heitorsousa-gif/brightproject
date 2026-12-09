@@ -17,6 +17,7 @@ import { usuarioAtual } from "@/lib/sessao";
 import { formatarData, formatarDataLonga, horaParaMinutos, momentoLocal, somarDias } from "@/lib/tempo";
 import { NOMES_MARCACAO, type Marcacao } from "@/lib/types";
 import { CorEvento } from "./calendario/cores";
+import { InicioGestao } from "./inicio-gestao";
 
 function saudacao(min: number) {
   if (min < 12 * 60) return "Bom dia";
@@ -26,6 +27,7 @@ function saudacao(min: number) {
 
 export default async function Inicio() {
   const u = await usuarioAtual();
+  if (u.gestao) return <InicioGestao u={u} />;
   const agora = momentoLocal();
   const [pendencias, horarios, jornadas, calendario, plataformas] = await Promise.all([
     listarPendencias(u.email),

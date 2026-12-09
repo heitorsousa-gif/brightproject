@@ -15,7 +15,7 @@ const ICONE = { resumo: ListChecks, prazo: CalendarClock, ponto: Fingerprint } a
 export default async function Avisos() {
   const u = await usuarioAtual();
   const [envios, c] = await Promise.all([listarEnvios(u.email), lerConfig()]);
-  const recentes = envios.sort((a, b) => b.enviadoEm.localeCompare(a.enviadoEm)).slice(0, 40);
+  const recentes = envios.filter((e) => e.titulo).sort((a, b) => b.enviadoEm.localeCompare(a.enviadoEm)).slice(0, 40);
   const dias = c.diasEnvio.map((d) => NOMES_DIA[d].slice(0, 3).toLowerCase()).join(", ");
 
   return (

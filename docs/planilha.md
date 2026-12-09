@@ -24,9 +24,13 @@ Quem pode usar o app e com qual perfil.
 
 A tela **Colaboradores** usa estas colunas para montar o diretório por setor, com busca, e-mail, ramal e, quando autorizado, telefone e WhatsApp. A ordem dos setores segue a ordem em que aparecem na aba.
 
-## Pendencias
+## Pendencias (demandas)
 
-Uma linha por pessoa. Pelo painel de Coordenação dá para lançar a mesma pendência para várias pessoas de uma vez, e o app cria as linhas sozinho.
+Uma linha por pessoa. Três jeitos de lançar, todos caem nesta aba:
+
+1. **Pelo app**, em Demandas > Nova demanda (para uma pessoa, um grupo ou todos).
+2. **Importando** uma lista ou tabela de uma planilha ou documento (Demandas > Importar). Aceita colar ou enviar .xlsx, .csv ou .docx.
+3. **Direto aqui na planilha.** Basta escrever Email (ou um nome ou grupo, como "Ana Ribeiro" ou "Professores MYP"), Título e Prazo e deixar ID em branco. Em até 5 minutos o app completa ID, data e autor, cria uma linha para cada pessoa do grupo e avisa os professores.
 
 | Coluna | Observação |
 |---|---|
@@ -36,6 +40,7 @@ Uma linha por pessoa. Pelo painel de Coordenação dá para lançar a mesma pend
 | Prazo | dd/mm/aaaa |
 | Criada por, Criada em | Preenchidos pelo app |
 | Sinalizada | O professor marcou "Já entreguei" |
+| Sinalizada em | Preenchido pelo app (serve para avisar quem lançou) |
 | Concluída | A coordenação confirmou. Pendências concluídas ou sinalizadas param de gerar avisos |
 | Concluída em | Preenchido pelo app |
 

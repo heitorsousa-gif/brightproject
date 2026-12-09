@@ -2,13 +2,18 @@ import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { signOut } from "@/auth";
 import { Logo } from "@/components/logo";
+import { NOME_VISAO, type Visao } from "@/components/itens-nav";
 import { NavInferior, NavLateral } from "@/components/navegacao";
 import { listarPendencias } from "@/lib/data/repositorio";
 import { usuarioAtual } from "@/lib/sessao";
 
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
   const usuario = await usuarioAtual();
-  const abertas = (await listarPendencias(usuario.email)).filter((p) => !p.concluida && !p.sinalizada).length;
+  const visao: Visao = usuario.pessoa?.perfil ?? "professor";
+  // contador vermelho: para quem faz, o que está aberto; para quem gere, as entregas esperando confirmação
+  const contador = usuario.gestao
+    ? (await listarPendencias()).filter((p) => p.sinalizada && !p.concluida).length
+    : (await listarPendencias(usuario.email)).filter((p) => !p.concluida && !p.sinalizada).length;
 
   async function sair() {
     "use server";
@@ -22,10 +27,10 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
           <Logo />
           <span className="leading-tight">
             <span className="block text-sm font-semibold">Bright Bee</span>
-            <span className="block text-xs text-muted">Escola</span>
+            <span className="block text-xs text-muted">{NOME_VISAO[visao]}</span>
           </span>
         </Link>
-        <NavLateral gestao={usuario.gestao} />
+        <NavLateral visao={visao} contador={contador} />
         <div className="mt-auto border-t border-line px-2 pt-3">
           <p className="truncate text-sm font-medium">{usuario.nome}</p>
           <p className="truncate text-xs text-muted">{usuario.email}</p>
@@ -55,7 +60,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
           {children}
         </main>
       </div>
-      <NavInferior abertas={abertas} />
+      <NavInferior visao={visao} contador={contador} />
     </div>
   );
 }

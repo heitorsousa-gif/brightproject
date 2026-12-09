@@ -12,6 +12,12 @@ const ERROS: Record<string, string> = {
   CredentialsSignin: "Pessoa não encontrada na planilha.",
 };
 
+const VISOES = [
+  { perfil: "professor", titulo: "Professor", texto: "minhas pendências, semana, SCOPE" },
+  { perfil: "coordenacao", titulo: "Coordenação", texto: "acompanha e confirma as entregas, SCOPEs" },
+  { perfil: "secretaria", titulo: "Secretaria", texto: "lança e importa demandas" },
+];
+
 const PERFIL: Record<string, string> = {
   professor: "Professor(a)",
   funcionario: "Funcionário(a)",
@@ -69,26 +75,50 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
 
           {loginDemoAtivo && (
             <div className="mt-5 border-t border-line pt-4">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                Modo demonstração: entrar como
-              </p>
-              <ul className="max-h-80 space-y-1 overflow-y-auto">
-                {pessoas.map((p) => (
-                  <li key={p.email}>
-                    <form
-                      action={async () => {
-                        "use server";
-                        await signIn("demo", { email: p.email, redirectTo: "/" });
-                      }}
-                    >
-                      <button className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-surface-2">
-                        <span className="truncate font-medium">{p.nome}</span>
-                        <span className="shrink-0 text-xs text-muted">{PERFIL[p.perfil]}</span>
-                      </button>
-                    </form>
-                  </li>
-                ))}
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Modo demonstração: escolha uma visão</p>
+              <ul className="space-y-2">
+                {VISOES.map((v) => {
+                  const p = pessoas.find((x) => x.perfil === v.perfil);
+                  if (!p) return null;
+                  return (
+                    <li key={v.perfil}>
+                      <form
+                        action={async () => {
+                          "use server";
+                          await signIn("demo", { email: p.email, redirectTo: "/" });
+                        }}
+                      >
+                        <button className="w-full rounded-xl border border-line px-3 py-2.5 text-left hover:border-accent hover:bg-surface-2">
+                          <span className="block font-semibold">{v.titulo}</span>
+                          <span className="block text-xs text-muted">
+                            {p.nome} · {v.texto}
+                          </span>
+                        </button>
+                      </form>
+                    </li>
+                  );
+                })}
               </ul>
+              <details className="mt-3">
+                <summary className="cursor-pointer text-xs text-muted">Outras pessoas</summary>
+                <ul className="mt-2 max-h-72 space-y-1 overflow-y-auto">
+                  {pessoas.map((p) => (
+                    <li key={p.email}>
+                      <form
+                        action={async () => {
+                          "use server";
+                          await signIn("demo", { email: p.email, redirectTo: "/" });
+                        }}
+                      >
+                        <button className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-surface-2">
+                          <span className="truncate font-medium">{p.nome}</span>
+                          <span className="shrink-0 text-xs text-muted">{PERFIL[p.perfil]}</span>
+                        </button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </div>
           )}
         </div>

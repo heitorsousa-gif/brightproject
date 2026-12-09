@@ -108,7 +108,7 @@ function NovaUnidade({ planoId, programa, eixos }: { planoId: string; programa: 
 }
 
 function BlocoUnidade(props: Props & { unidade: UnidadeScope; numero: number; total: number }) {
-  const { unidade: u, numero, total, aulas, programa, planoId, podeEditar, eixos, criteriosNomes } = props;
+  const { unidade: u, numero, total, aulas, programa, planoId, podeEditar, eixos } = props;
   const [editandoIB, setEditandoIB] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null); // id da aula em edição ou "nova"
   const [colar, setColar] = useState(false);

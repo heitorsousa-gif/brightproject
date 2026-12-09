@@ -1,5 +1,6 @@
 import "server-only";
 import { armazenamento } from "./index";
+import { resolverDestinatarios } from "../demandas/importar";
 import { ABAS, type Linha } from "./armazenamento";
 import { lerBooleano, lerData, lerDiaSemana, lerHora } from "../tempo";
 import { PERFIS_GESTAO } from "../types";
@@ -95,6 +96,7 @@ function paraPendencia(l: Linha): Pendencia {
     criadaPor: l.criadapor ?? "",
     criadaEm: l.criadaem ?? "",
     sinalizada: lerBooleano(l.sinalizada ?? l.professorsinalizou),
+    sinalizadaEm: l.sinalizadaem ?? "",
     concluida: lerBooleano(l.concluida),
     concluidaEm: l.concluidaem ?? "",
   };
@@ -138,17 +140,54 @@ export async function criarPendencias(dados: {
       criadapor: dados.criadaPor,
       criadaem: criadaEm,
       sinalizada: "FALSE",
+      sinalizadaem: "",
       concluida: "FALSE",
       concluidaem: "",
     })),
   );
 }
 
+/**
+ * Linhas digitadas direto na planilha (sem ID): completa ID, data e autor, e troca nome ou grupo
+ * no campo de e-mail ("Professores MYP", "Ana Ribeiro") por uma linha para cada pessoa.
+ * Roda a cada rodada do agendador, então a secretaria pode trabalhar só pela planilha.
+ */
+export async function completarPendenciasDaPlanilha(): Promise<number> {
+  const linhas = await db().ler(ABAS.pendencias);
+  const novas = linhas.filter((l) => !l.id?.trim() && (l.titulo ?? l.pendencia ?? "").trim());
+  if (!novas.length) return 0;
+  const pessoas = await listarPessoas();
+  let total = 0;
+  for (const l of novas) {
+    const destino = (l.email ?? "").trim();
+    const direto = pessoas.find((p) => p.email === destino.toLowerCase());
+    const emails = direto ? [direto.email] : resolverDestinatarios(destino, pessoas).emails;
+    const criadaem = l.criadaem?.trim() || agoraPlanilha();
+    const criadapor = l.criadapor?.trim() || "planilha";
+    const mesmaLinha = (x: Linha) => !x.id?.trim() && x.titulo === l.titulo && x.email === l.email && x.prazo === l.prazo;
+    const [primeiro, ...resto] = emails;
+    await db().atualizar(ABAS.pendencias, mesmaLinha, {
+      id: novoId() + (primeiro ?? "XX").slice(0, 2).toUpperCase(),
+      ...(primeiro ? { email: primeiro } : {}),
+      criadaem,
+      criadapor,
+    });
+    if (resto.length) {
+      await db().adicionar(
+        ABAS.pendencias,
+        resto.map((e) => ({ ...l, id: novoId() + e.slice(0, 2).toUpperCase(), email: e, criadaem, criadapor, sinalizada: "FALSE", sinalizadaem: "", concluida: "FALSE", concluidaem: "" })),
+      );
+    }
+    total += Math.max(1, emails.length);
+  }
+  return total;
+}
+
 export async function marcarSinalizada(id: string, dono: string, valor: boolean) {
   return db().atualizar(
     ABAS.pendencias,
     (l) => l.id === id && email(l.email) === email(dono),
-    { sinalizada: valor ? "TRUE" : "FALSE" },
+    { sinalizada: valor ? "TRUE" : "FALSE", sinalizadaem: valor ? agoraPlanilha() : "" },
   );
 }
 

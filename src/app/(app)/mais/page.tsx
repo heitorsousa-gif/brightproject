@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, LogOut } from "lucide-react";
 import { signOut } from "@/auth";
-import { ITENS_NAV } from "@/components/itens-nav";
+import { itensDoMenu, NOME_VISAO } from "@/components/itens-nav";
 import { usuarioAtual } from "@/lib/sessao";
 
 export const metadata: Metadata = { title: "Mais" };
@@ -14,9 +14,10 @@ export default async function Mais() {
       <div className="mb-5 rounded-2xl border border-line bg-surface p-4">
         <p className="font-semibold">{u.nome}</p>
         <p className="text-sm text-muted">{u.email}</p>
+        <p className="mt-1 text-xs text-muted">Visão: {NOME_VISAO[u.pessoa?.perfil ?? "professor"]}</p>
       </div>
       <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
-        {ITENS_NAV.filter((i) => (!i.gestao || u.gestao) && i.href !== "/").map((i) => (
+        {itensDoMenu(u.pessoa?.perfil ?? "professor").filter((i) => i.href !== "/").map((i) => (
           <li key={i.href} className="border-b border-line last:border-0">
             <Link href={i.href} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2">
               <i.icone className="size-5 text-muted" aria-hidden />

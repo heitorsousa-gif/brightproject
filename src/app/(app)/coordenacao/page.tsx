@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check, ExternalLink, RotateCcw, Search } from "lucide-react";
+import { Check, ExternalLink, FileUp, RotateCcw, Search } from "lucide-react";
 import { BotaoAcao } from "@/components/botao-acao";
 import { Cabecalho, Cartao, Selo, TituloCartao, Vazio, campo, campoAuto, classeBotao, cx } from "@/components/ui";
 import { listarPendencias, listarPessoas } from "@/lib/data/repositorio";
@@ -12,7 +12,7 @@ import { FormNovaPendencia } from "./form-nova";
 
 export const metadata: Metadata = { title: "Coordenação" };
 
-type Filtro = { status?: string; pessoa?: string; q?: string };
+type Filtro = { status?: string; pessoa?: string; q?: string; nova?: string };
 
 export default async function Coordenacao({ searchParams }: { searchParams: Promise<Filtro> }) {
   await exigirGestao();
@@ -67,10 +67,14 @@ export default async function Coordenacao({ searchParams }: { searchParams: Prom
   return (
     <>
       <Cabecalho
-        titulo="Painel de pendências"
-        subtitulo="Lance pendências e confirme as entregas. Tudo fica salvo na planilha, que também pode ser editada direto."
+        titulo="Demandas"
+        subtitulo="Lance demandas e confirme as entregas. Tudo fica salvo na planilha, que também pode ser editada direto."
         acao={
-          planilha && (
+          <div className="flex flex-wrap gap-2">
+            <Link href="/coordenacao/importar" className={classeBotao("secundario")}>
+              <FileUp className="size-4" aria-hidden /> Importar
+            </Link>
+            {planilha && (
             <a
               href={`https://docs.google.com/spreadsheets/d/${planilha}/edit`}
               target="_blank"
@@ -79,7 +83,8 @@ export default async function Coordenacao({ searchParams }: { searchParams: Prom
             >
               Abrir planilha <ExternalLink className="size-4" aria-hidden />
             </a>
-          )
+            )}
+          </div>
         }
       />
 
@@ -101,6 +106,7 @@ export default async function Coordenacao({ searchParams }: { searchParams: Prom
 
       <div className="mb-6">
         <FormNovaPendencia
+          abertoInicial={f.nova === "1"}
           pessoas={pessoas.map((p) => ({ email: p.email, nome: p.nome, perfil: p.perfil, segmento: p.segmento }))}
           segmentos={segmentos}
           grupos={grupos}

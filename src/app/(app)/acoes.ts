@@ -1,15 +1,21 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { executarRodada } from "@/lib/notificacoes/executar";
 import { criarPendencias, listarPessoas, marcarConcluida, marcarSinalizada } from "@/lib/data/repositorio";
 import { lerData } from "@/lib/tempo";
 import { exigirGestao, usuarioAtual } from "@/lib/sessao";
+
+/** Depois de responder a tela, processa os avisos na hora (sem esperar a rodada de 5 minutos). */
+const avisarAgora = () => after(() => executarRodada().catch((e) => console.error("[avisos]", e)));
 
 /** Professor marca (ou desmarca) "já entreguei". Só mexe nas próprias pendências. */
 export async function alternarEntregue(id: string, valor: boolean) {
   const u = await usuarioAtual();
   await marcarSinalizada(id, u.email, valor);
   revalidatePath("/", "layout");
+  if (valor) avisarAgora();
 }
 
 /** Coordenação/secretaria confirma a conclusão. */
@@ -17,6 +23,7 @@ export async function alternarConcluida(id: string, valor: boolean) {
   await exigirGestao();
   await marcarConcluida(id, valor);
   revalidatePath("/", "layout");
+  if (valor) avisarAgora();
 }
 
 export interface EstadoForm {
@@ -36,7 +43,7 @@ export async function novaPendencia(_: EstadoForm, form: FormData): Promise<Esta
   const escolhidos = new Set(form.getAll("pessoas").map(String));
   const grupos = form.getAll("grupos").map(String);
 
-  if (!titulo) return { erro: "Escreva o título da pendência." };
+  if (!titulo) return { erro: "Escreva o título da demanda." };
 
   const pessoas = await listarPessoas();
   for (const g of grupos) {
@@ -56,5 +63,6 @@ export async function novaPendencia(_: EstadoForm, form: FormData): Promise<Esta
 
   await criarPendencias({ emails: validos, titulo, descricao, prazo, criadaPor: u.email });
   revalidatePath("/", "layout");
-  return { ok: `Pendência criada para ${validos.length} ${validos.length === 1 ? "pessoa" : "pessoas"}.` };
+  avisarAgora();
+  return { ok: `Demanda criada para ${validos.length} ${validos.length === 1 ? "pessoa" : "pessoas"}. O aviso sai agora, se estiver no horário permitido.` };
 }

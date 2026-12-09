@@ -105,7 +105,7 @@ function InstrucoesIOS() {
 }
 
 /** Faixa compacta para a tela inicial. Some quando as notificações já estão ligadas. */
-export function FaixaNotificacoes({ chavePublica }: { chavePublica: string }) {
+export function FaixaNotificacoes({ chavePublica, titulo = "Receba suas pendências e o lembrete do ponto no celular" }: { chavePublica: string; titulo?: string }) {
   const { estado, mensagem, ligar } = useNotificacoes(chavePublica);
   if (estado === "ligado" || estado === "carregando" || estado === "sem-suporte") return null;
   return (
@@ -113,7 +113,7 @@ export function FaixaNotificacoes({ chavePublica }: { chavePublica: string }) {
       <div className="flex items-start gap-3">
         <BellRing className="mt-0.5 size-5 shrink-0 text-accent-strong" aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className="font-medium">Receba suas pendências e o lembrete do ponto no celular</p>
+          <p className="font-medium">{titulo}</p>
           {estado === "ios-instalar" ? (
             <InstrucoesIOS />
           ) : estado === "negado" ? (
