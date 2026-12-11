@@ -311,6 +311,8 @@ window.addEventListener('hashchange', route);
 
 // Botão voltar do Android: primeiro fecha o que estiver aberto (janela,
 // menu, editor); só depois volta uma tela. Na tela inicial, minimiza.
+// Telas podem registrar algo para o voltar desfazer antes (ex.: seleção).
+const backStack = [];
 function onBackButton() {
   const open = $$('.modal');
   if (open.length) {
@@ -318,6 +320,7 @@ function onBackButton() {
     if (m._close) m._close(null); else m.remove();
     return;
   }
+  if (backStack.length) { backStack[backStack.length - 1](); return; }
   const h = location.hash.replace(/^#\/?/, '');
   const [path, qs] = h.split('?');
   const parts = path.split('/').filter(Boolean);
@@ -335,6 +338,7 @@ AppPlug?.addListener('backButton', onBackButton);
 async function route() {
   if (cleanup) { try { await cleanup(); } catch (e) { console.error(e); } cleanup = null; }
   $$('.modal').forEach((m) => m.remove()); // botão voltar do Android com janela aberta
+  backStack.length = 0;
   window.scrollTo(0, 0);
   const h = location.hash.replace(/^#\/?/, '');
   const [path, qs] = h.split('?');
@@ -635,8 +639,10 @@ async function camView(session, params) {
 
   view.innerHTML = `
   <div class="cam" id="stage">
-    ${camera.kind === 'web' ? '<video id="video" playsinline muted autoplay></video>' : ''}
-    <svg id="overlay" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><polygon id="quad" vector-effect="non-scaling-stroke"/></svg>
+    <div class="vf" id="vf">
+      ${camera.kind === 'web' ? '<video id="video" playsinline muted autoplay></video>' : ''}
+      <svg id="overlay" preserveAspectRatio="none" aria-hidden="true"><polygon id="quad" vector-effect="non-scaling-stroke"/></svg>
+    </div>
     <div id="focusRing"></div>
     <div id="flash"></div>
     <div class="cam-top">
@@ -659,7 +665,7 @@ async function camView(session, params) {
     <div class="cam-error" id="camError" hidden></div>
   </div>`;
 
-  const stage = $('#stage'), svg = $('#overlay'), poly = $('#quad'), status = $('#status');
+  const stage = $('#stage'), vf = $('#vf'), svg = $('#overlay'), poly = $('#quad'), status = $('#status');
   let alive = true, busy = false, autoRunning = false, camReady = false;
   let lastUrl = null, hint = '';
 
@@ -698,16 +704,31 @@ async function camView(session, params) {
     else if (!autoRunning) setStatus('Toque no botão para iniciar');
   };
 
+  // Visor: um retângulo com a proporção exata da câmera (3:4), no topo da
+  // tela. A imagem da câmera e o contorno verde usam esse mesmo retângulo,
+  // então o verde fica exatamente em cima da página.
+  let vfAspect = 3 / 4;
+  const layoutVF = () => {
+    const sw = stage.clientWidth, sh = stage.clientHeight;
+    let w = sw, h = w / vfAspect;
+    if (h > sh) { h = sh; w = h * vfAspect; }
+    Object.assign(vf.style, { left: Math.round((sw - w) / 2) + 'px', top: '0px', width: Math.round(w) + 'px', height: Math.round(h) + 'px' });
+  };
+  layoutVF();
   let vbW = 0, vbH = 0;
   const fitOverlay = () => {
     const w = camera.frameW, h = camera.frameH;
-    if (w && h && (w !== vbW || h !== vbH)) { vbW = w; vbH = h; svg.setAttribute('viewBox', `0 0 ${w} ${h}`); }
+    if (w && h && (w !== vbW || h !== vbH)) {
+      vbW = w; vbH = h;
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      if (Math.abs(w / h - vfAspect) > 0.01) { vfAspect = w / h; layoutVF(); camera.layout(); }
+    }
   };
 
   async function startCam() {
     $('#camError').hidden = true;
     try {
-      await camera.start(stage, st.hires);
+      await camera.start(vf, st.hires);
       if (!alive) { camera.stop(); return; }
       camReady = true;
       fitOverlay();
@@ -943,8 +964,8 @@ async function camView(session, params) {
   // ---- toque na imagem: foca naquele ponto
   stage.addEventListener('pointerdown', (e) => {
     hold();
-    if (e.target !== stage && e.target.id !== 'video' && e.target !== svg && e.target.id !== 'quad') return;
-    const r = stage.getBoundingClientRect();
+    if (e.target !== vf && e.target.id !== 'video' && e.target !== svg && e.target.id !== 'quad') return;
+    const r = vf.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
     if (!camera.focus(x, y)) return;
     const ring = $('#focusRing');
@@ -1000,7 +1021,7 @@ async function camView(session, params) {
     }
   };
   document.addEventListener('visibilitychange', onVis);
-  const onResize = () => camera.layout();
+  const onResize = () => { layoutVF(); camera.layout(); };
   window.addEventListener('resize', onResize);
   const onEnded = setInterval(() => {
     if (alive && camera.kind === 'web' && document.visibilityState === 'visible' && camera.stream && !camera.alive) startCam();
@@ -1103,16 +1124,28 @@ async function reviewView(session) {
   const urls = new Map();
   view.innerHTML = `
   <div class="page review">
-    <header class="top sticky">
+    <header class="top sticky" id="mainTop">
       <button class="btn icon" id="back" aria-label="Voltar">‹</button>
       <div class="grow"><div class="h-name">${esc(session.name)}</div><div class="muted" id="sum"></div></div>
       <button class="btn icon" id="gear" aria-label="Ajustes">⚙</button>
     </header>
+    <header class="top sticky seltop" id="selTop" hidden>
+      <button class="btn icon" id="selCancel" aria-label="Cancelar seleção">✕</button>
+      <div class="grow"><div class="h-name" id="selCount"></div><div class="muted small">Toque nas fotos para marcar ou desmarcar</div></div>
+      <button class="btn small" id="selAll">Todas</button>
+    </header>
     <div id="progress" class="note" hidden></div>
+    <p class="muted small hint-sel" id="selHint">Dica: segure o dedo numa foto para selecionar várias.</p>
     <div class="grid" id="grid"></div>
-    <div class="bottom-bar">
+    <div class="bottom-bar" id="mainBar">
       <button class="btn" id="toCam">Fotografar mais</button>
       <button class="btn primary" id="toPdf">Gerar PDF</button>
+    </div>
+    <div class="bottom-bar sel-actions" id="selBar" hidden>
+      <button class="btn" data-s="move">Mover</button>
+      <button class="btn" data-s="rotate">Girar</button>
+      <button class="btn" data-s="split">Pág. dupla</button>
+      <button class="btn danger" data-s="delete">Apagar</button>
     </div>
   </div>`;
   const grid = $('#grid');
@@ -1135,13 +1168,64 @@ async function reviewView(session) {
     const nums = numbering(pages);
     $('#sum').textContent = `${pages.length} fotos · ${pagesIn(pages)} páginas`;
     grid.innerHTML = pages.length ? pages.map((p, i) => `
-      <button class="tile ${p.procKey === keyFor(session, p) ? '' : 'pending'}" data-id="${p.id}">
-        <img alt="Página ${nums[i]}">
+      <button class="tile ${p.procKey === keyFor(session, p) ? '' : 'pending'} ${sel.has(p.id) ? 'sel' : ''}" data-id="${p.id}">
+        <img alt="Página ${nums[i]}" draggable="false">
         <span class="num">${nums[i]}</span>
         <span class="badge">tratando</span>
+        <span class="check">✓</span>
       </button>`).join('') : '<p class="muted center">Nenhuma foto ainda.</p>';
     $$('.tile', grid).forEach((t) => io.observe(t));
+    for (const [id, u] of urls) { const im = grid.querySelector(`[data-id="${id}"] img`); if (im) im.src = u; }
+    selUI();
   }
+
+  // ---- seleção de várias fotos (segurar o dedo numa foto)
+  const sel = new Set();
+  let selecting = false, popBack = null;
+  function selUI() {
+    $('.review')?.classList.toggle('selecting', selecting);
+    $('#mainTop').hidden = selecting; $('#selTop').hidden = !selecting;
+    $('#mainBar').hidden = selecting; $('#selBar').hidden = !selecting;
+    $('#selHint').hidden = selecting || pages.length < 2;
+    $('#selCount').textContent = sel.size === 1 ? '1 foto selecionada' : `${sel.size} fotos selecionadas`;
+    $$('#selBar .btn').forEach((b) => { b.disabled = !sel.size; });
+    $$('.tile', grid).forEach((t) => t.classList.toggle('sel', sel.has(t.dataset.id)));
+  }
+  function startSel(id) {
+    if (!selecting) {
+      selecting = true;
+      const fn = () => endSel();
+      backStack.push(fn);
+      popBack = () => { const i = backStack.indexOf(fn); if (i >= 0) backStack.splice(i, 1); };
+    }
+    if (id) sel.add(id);
+    navigator.vibrate?.(30);
+    selUI();
+  }
+  function endSel() { selecting = false; sel.clear(); popBack?.(); popBack = null; selUI(); }
+  function toggleSel(id) {
+    if (sel.has(id)) sel.delete(id); else sel.add(id);
+    if (!sel.size) endSel(); else selUI();
+  }
+
+  let pressTimer = null, pressXY = null, suppressClick = false;
+  grid.addEventListener('pointerdown', (e) => {
+    const tile = e.target.closest('.tile');
+    if (!tile) return;
+    pressXY = [e.clientX, e.clientY];
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      pressTimer = null;
+      suppressClick = true;
+      if (selecting) toggleSel(tile.dataset.id); else startSel(tile.dataset.id);
+    }, 450);
+  });
+  const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+  grid.addEventListener('pointermove', (e) => { if (pressXY && Math.hypot(e.clientX - pressXY[0], e.clientY - pressXY[1]) > 12) cancelPress(); });
+  grid.addEventListener('pointerup', cancelPress);
+  grid.addEventListener('pointercancel', cancelPress);
+  grid.addEventListener('contextmenu', (e) => e.preventDefault());
+
   render();
 
   const off = queue.on(async (e) => {
@@ -1168,6 +1252,8 @@ async function reviewView(session) {
   grid.onclick = async (ev) => {
     const tile = ev.target.closest('.tile');
     if (!tile) return;
+    if (suppressClick) { suppressClick = false; return; }
+    if (selecting) { toggleSel(tile.dataset.id); return; }
     const idx = pages.findIndex((p) => p.id === tile.dataset.id);
     const page = pages[idx];
     const nums = numbering(pages);
@@ -1229,6 +1315,58 @@ async function reviewView(session) {
       pages.splice(idx, 1);
       render();
       toast('Foto apagada');
+    }
+  };
+
+  $('#selCancel').onclick = endSel;
+  $('#selAll').onclick = () => {
+    if (sel.size === pages.length) sel.clear(); else pages.forEach((p) => sel.add(p.id));
+    if (!sel.size) endSel(); else selUI();
+  };
+  $('#selBar').onclick = async (ev) => {
+    const a = ev.target.closest('[data-s]')?.dataset.s;
+    if (!a || !sel.size) return;
+    const chosen = pages.filter((p) => sel.has(p.id));
+    const k = chosen.length;
+    if (a === 'delete') {
+      if (!(await confirmBox(k === 1 ? 'Apagar a foto selecionada?' : `Apagar as ${k} fotos selecionadas?`, 'Apagar', true))) return;
+      for (const p of chosen) await db.deletePage(p);
+      pages = pages.filter((p) => !sel.has(p.id));
+      endSel(); render();
+      toast(k === 1 ? 'Foto apagada' : `${k} fotos apagadas`);
+    } else if (a === 'move') {
+      const rest = pages.filter((p) => !sel.has(p.id));
+      const first = pages.findIndex((p) => sel.has(p.id));
+      const v = await modal(`
+        <h2>Mover ${k === 1 ? 'a foto' : `as ${k} fotos`}</h2>
+        <div class="actions">
+          <button class="btn" data-v="start">Para o início</button>
+          <button class="btn" data-v="end">Para o fim</button>
+          <button class="btn" data-v="pos">Para a posição…</button>
+        </div>`);
+      if (!v) return;
+      let t;
+      if (v === 'start') t = 0;
+      else if (v === 'end') t = rest.length;
+      else {
+        const n = parseInt(await ask(`Em qual posição a primeira foto deve ficar? (1 a ${rest.length + 1})`, String(first + 1), 'Mover'), 10);
+        if (!n) return;
+        t = Math.max(0, Math.min(rest.length, n - 1));
+      }
+      pages = [...rest.slice(0, t), ...chosen, ...rest.slice(t)];
+      pages.forEach((p, i) => { p.order = i + 1; });
+      await db.setOrders(pages);
+      endSel(); render();
+      toast(k === 1 ? 'Foto movida' : `${k} fotos movidas`);
+    } else if (a === 'rotate' || a === 'split') {
+      const allSplit = chosen.every((p) => p.split);
+      for (const p of chosen) {
+        if (a === 'rotate') p.rotate = ((p.rotate || 0) + 90) % 360; else p.split = !allSplit;
+        await db.updatePage(p);
+      }
+      render();
+      queue.kick();
+      toast(a === 'rotate' ? 'Giradas 90°' : (allSplit ? 'Uma página por foto' : 'Cada foto vira duas páginas'));
     }
   };
 
