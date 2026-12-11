@@ -1,9 +1,9 @@
 // Service worker: guarda o app no aparelho para funcionar sem internet.
 // Ao publicar mudanças, aumente VERSION para os celulares baixarem a nova versão.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'scanner-' + VERSION;
 const FILES = [
-  './', 'index.html', 'styles.css', 'app.js', 'db.js', 'pdf.js', 'worker.js',
+  './', 'index.html', 'styles.css', 'app.js', 'db.js', 'pdf.js', 'worker.js', 'pagenet.js', 'pagenet.bin',
   'vendor/opencv.js', 'vendor/capacitor.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];

@@ -1,8 +1,5 @@
 # Scanner de Livros
 
-> O app agora vive em https://github.com/heitorsousa-gif/SCANDETELA, que publica as versões e as
-> atualizações automáticas. Esta pasta é uma cópia de trabalho.
-
 App Android, gratuito, para digitalizar livros didáticos inteiros (200 a 300 páginas) com o
 celular, sem limite de capturas e sem perder fotos. Gera PDF leve e legível e envia direto
 para o Google Drive pelo menu de compartilhar do Android.
@@ -47,7 +44,9 @@ o app está aberto. Se o app fechar, abra de novo e continue de onde parou.
 
 Tudo roda no celular, sem internet (a internet só é usada para buscar atualizações):
 
-- detecção da página e correção de perspectiva (OpenCV 4.12, licença Apache 2.0);
+- detecção da página: uma rede neural pequena (`www/pagenet.bin`, 143 mil parâmetros) marca
+  a região da folha e o OpenCV encaixa os cantos nas bordas reais; depois, correção de
+  perspectiva (OpenCV 4.12, licença Apache 2.0);
 - remoção de sombras e luz desigual, papel branco e texto escuro, preservando
   ilustrações coloridas; nitidez leve e compressão JPEG;
 - PDF montado com os JPEG sem recompressão, em partes.
@@ -57,12 +56,21 @@ www/                 o app (telas, câmera, tratamento de imagem, PDF)
   app.js             telas, câmera, captura automática, revisão, exportação, atualização
   db.js              armazenamento (IndexedDB)
   worker.js          tratamento de imagem em segundo plano (OpenCV)
+  pagenet.js/.bin    rede neural que acha a página na foto
   pdf.js             gerador de PDF
 android/             projeto Android (Capacitor)
 native-level         nível da parte Android: aumente quando mudar algo em android/
                      ou adicionar um plugin nativo, para o app pedir o APK novo
 .github/workflows/   publica uma versão a cada push na main
 ```
+
+### Créditos dos dados de treino da rede
+
+A rede foi treinada com fotos sintéticas, fotos do livro e com o conjunto SmartDoc 2015
+(desafio 1), licença Creative Commons Atribuição 4.0: J.-C. Burie, J. Chazalon,
+M. Coustaty, S. Eskenazi, M. M. Luqman, M. Mehri, N. Nayef, J.-M. Ogier, S. Prum e
+M. Rusiñol, "ICDAR2015 Competition on Smartphone Document Capture and OCR (SmartDoc)",
+ICDAR 2015. https://github.com/jchazalon/smartdoc15-ch1-dataset
 
 ### Publicar uma versão
 

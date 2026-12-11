@@ -36,9 +36,24 @@ const cvReady = (async () => {
   }
 })();
 
+// Rede que marca a região da página (ver pagenet.js). Sem ela o detector
+// segue só com bordas e regras.
+let netState = 'loading';
+const netReady = (async () => {
+  try {
+    importScripts('pagenet.js');
+    await PageNet.load('pagenet.bin');
+    netState = 'ready';
+  } catch (e) {
+    console.warn('rede da página não carregou', e);
+    netState = 'failed';
+  }
+})();
+
 self.onmessage = async (ev) => {
   const msg = ev.data;
   try {
+    await netReady;
     if (msg.type === 'ping') {
       const ok = await cvReady;
       self.postMessage({ id: msg.id, ok: true, cv: ok });
@@ -48,6 +63,7 @@ self.onmessage = async (ev) => {
       const transfer = [];
       self.postMessage({ id: msg.id, ok: true, ...res }, transfer);
     } else if (msg.type === 'detect') {
+      self.__dbg = !!msg.debug; self.__ty = msg.ty;
       // Contorno automático de uma foto guardada (tela "Ajustar corte").
       await cvReady;
       let quad = null;
@@ -321,6 +337,8 @@ function ncc(a, b) {
 // (é para onde a pessoa aponta). Com "prior" (o contorno que estava na tela
 // na hora da foto): escolhe o candidato mais parecido com ele, ou nenhum.
 function detectQuad(rgba, { prior = null, center = true } = {}) {
+  sideMemo = new Map();
+  self.__t0 = performance.now();
   const longS = Math.max(rgba.cols, rgba.rows);
   const k = Math.min(1, 720 / longS);
   const small = new cv.Mat();
@@ -335,7 +353,19 @@ function detectQuad(rgba, { prior = null, center = true } = {}) {
   const ch = new cv.MatVector();
   cv.split(hsv, ch);
   const sat = ch.get(1);
-  small.delete(); rgb.delete(); hsv.delete();
+  // Cor (Lab a*, b*) ampliada: folha verde-clara ou branca contra parede
+  // creme tem quase o mesmo brilho, mas a cor muda bem na borda.
+  const lab = new cv.Mat();
+  cv.cvtColor(rgb, lab, cv.COLOR_RGB2Lab);
+  const lch = new cv.MatVector();
+  cv.split(lab, lch);
+  const colA = new cv.Mat(), colB = new cv.Mat();
+  lch.get(1).convertTo(colA, cv.CV_8U, 5, -512);
+  lch.get(2).convertTo(colB, cv.CV_8U, 5, -512);
+  cv.GaussianBlur(colA, colA, new cv.Size(5, 5), 0);
+  cv.GaussianBlur(colB, colB, new cv.Size(5, 5), 0);
+  lab.delete(); lch.delete();
+  rgb.delete(); hsv.delete();
 
   const W = gray.cols, H = gray.rows;
   const area = W * H;
@@ -343,7 +373,9 @@ function detectQuad(rgba, { prior = null, center = true } = {}) {
 
   const blur = new cv.Mat();
   cv.GaussianBlur(gray, blur, new cv.Size(5, 5), 0);
+  const chans = [blur.data, colA.data, colB.data];
 
+  if (self.__dbg) console.log('T', 'A', (performance.now() - self.__t0).toFixed(0));
   // Estratégia A: bordas (Canny) em dois níveis de sensibilidade.
   for (const [lo, hi] of [[12, 36], [30, 90], [60, 180]]) {
     const edges = new cv.Mat();
@@ -355,6 +387,32 @@ function detectQuad(rgba, { prior = null, center = true } = {}) {
     edges.delete();
   }
 
+  if (self.__dbg) console.log('T', 'C', (performance.now() - self.__t0).toFixed(0));
+  // Estratégia C: retas. Acha as linhas retas mais fortes (bordas da folha,
+  // beiradas da foto) e monta contornos com pares delas. Funciona quando a
+  // página sai da foto ou quando a borda dela continua numa linha da mesa.
+  {
+    // Em meia resolução e com filtro de mediana o texto some e ficam só
+    // as bordas grandes (folha, mesa, parede).
+    const half = new cv.Mat();
+    const edges = new cv.Mat();
+    const segs = [];
+    for (const c of [gray, colA, colB]) {
+      cv.resize(c, half, new cv.Size(Math.round(W / 2), Math.round(H / 2)), 0, 0, cv.INTER_AREA);
+      cv.medianBlur(half, half, 7);
+      cv.Canny(half, edges, 5, 15);
+      segs.push(...houghSegs(edges, 2));
+    }
+    // e na resolução normal, para bordas finas (a sombra da folha na parede)
+    for (const [c, lo] of [[blur, 30], [colA, 12], [colB, 12]]) {
+      cv.Canny(c, edges, lo, lo * 3);
+      segs.push(...houghSegs(edges, 1));
+    }
+    lineQuads(segs, W, H, cands, chans);
+    edges.delete(); half.delete();
+  }
+
+  if (self.__dbg) console.log('T', 'B', (performance.now() - self.__t0).toFixed(0));
   // Estratégia B: região clara contra o fundo (Otsu), com e sem peso da
   // saturação (papel branco em mesa colorida / página colorida em fundo escuro).
   for (const ws of [0.6, 0]) {
@@ -370,34 +428,494 @@ function detectQuad(rgba, { prior = null, center = true } = {}) {
     paper.delete(); thr.delete();
   }
 
+  // Rede neural: probabilidade de cada ponto ser a página. Dá mais um
+  // candidato (o contorno da própria máscara) e, principalmente, a nota de
+  // concordância de cada candidato com a região que ela marcou.
+  let netPts = null;
+  if (netState === 'ready' && self.__useNet !== false) {
+    const [NW, NH] = PageNet.size();
+    const f = Math.min(NW / W, NH / H);
+    const nw = Math.max(1, Math.round(W * f)), nh = Math.max(1, Math.round(H * f));
+    const ox = Math.floor((NW - nw) / 2), oy = Math.floor((NH - nh) / 2);
+    const tiny = new cv.Mat();
+    cv.resize(small, tiny, new cv.Size(nw, nh), 0, 0, cv.INTER_AREA);
+    const inp = new Uint8ClampedArray(NW * NH * 4).fill(128);
+    for (let y = 0; y < nh; y++) inp.set(tiny.data.subarray(y * nw * 4, (y + 1) * nw * 4), ((y + oy) * NW + ox) * 4);
+    tiny.delete();
+    const prob = PageNet.run(inp);
+    // pontos (em coordenadas da imagem de trabalho) com a probabilidade
+    netPts = { x: [], y: [], p: [], sum: 0 };
+    for (let y = oy; y < oy + nh; y++) {
+      for (let x = ox; x < ox + nw; x++) {
+        const pv = prob[y * NW + x];
+        netPts.x.push((x + 0.5 - ox) / f); netPts.y.push((y + 0.5 - oy) / f); netPts.p.push(pv);
+        netPts.sum += pv;
+      }
+    }
+    // contorno da máscara como candidato
+    const m = new cv.Mat(nh, nw, cv.CV_8UC1);
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) m.data[y * nw + x] = prob[(y + oy) * NW + x + ox] > 0.5 ? 255 : 0;
+    const big = new cv.Mat();
+    cv.resize(m, big, new cv.Size(W, H), 0, 0, cv.INTER_LINEAR);
+    cv.threshold(big, big, 127, 255, cv.THRESH_BINARY);
+    collectQuads(big, cv.RETR_EXTERNAL, area, cands);
+    m.delete(); big.delete();
+  }
+  const netIoU = (q) => {
+    let inP = 0, inN = 0;
+    const { x, y, p } = netPts;
+    for (let i = 0; i < p.length; i++) if (insideQuad(q, x[i], y[i])) { inP += p[i]; inN++; }
+    return inP / (netPts.sum + inN - inP + 1e-6);
+  };
+
   // Pontua cada candidato: área, interior com cara de papel, contraste com
   // a faixa de fora e, principalmente, se cada um dos 4 lados está em cima
   // de uma borda de verdade (degrau de brilho constante ao longo do lado).
   const g = blur.data;
   const pr = prior ? prior.map(([x, y]) => [x * k, y * k]) : null;
   const diag = Math.hypot(W, H);
-  let best = null;
-  cands.sort((a, b) => b.area - a.area);
-  for (const cd of dedupe(cands).slice(0, 14)) {
+  if (self.__dbg) console.log('T', 'P1', (performance.now() - self.__t0).toFixed(0));
+  // 1ª passada (rápida): lados em cima de bordas reais, centro, prior.
+  const pre = [];
+  for (const cd of dedupe(cands)) {
     if (!pr && center && !insideQuad(cd.pts, W / 2, H / 2)) continue;
     let near = 0;
     if (pr) {
       near = cd.pts.reduce((a, p, i) => a + dist(p, pr[i]), 0) / 4 / diag;
       if (near > 0.035) continue;
     }
-    const sides = sideScores(cd.pts, g, W, H);
+    // Lados na beirada da foto não têm borda para conferir: valem os outros,
+    // que precisam estar todos em cima de bordas reais.
+    const all = sideScores(cd.pts, chans, W, H);
+    if (self.__dbg && Math.abs(cd.pts[0][1] - (self.__ty || 259)) < 8) console.log('c259', JSON.stringify(cd.pts.map((p) => p.map(Math.round))), all.map((v) => v.toFixed(2)).join(','));
+    const sides = all.filter((v, i) => !onBorder(cd.pts[i], cd.pts[(i + 1) % 4], W, H));
+    const nb = 4 - sides.length;
+    if (nb > 2) continue;
     const minSide = Math.min(...sides);
-    if (minSide < 0.22) continue;
-    const meanSide = sides.reduce((a, v) => a + v, 0) / 4;
-    let sc = scoreQuad(cd.pts, blur, sat, area);
-    if (sc <= 0) continue;
-    sc *= (0.35 + meanSide) * (0.6 + minSide);
+    const meanSide = sides.reduce((a, v) => a + v, 0) / sides.length;
+    if (netPts) {
+      // Com a rede: a região tem que bater com a que ela marcou; as bordas
+      // decidem o encaixe fino entre contornos parecidos.
+      if (minSide < 0.1) continue;
+      const iou = netIoU(cd.pts);
+      if (iou < 0.5) continue;
+      let sc = (0.35 + meanSide) * (0.6 + minSide) * (nb ? 0.85 ** nb : 1) * tiltFactor(cd.pts) * iou ** 6;
+      if (pr) sc /= (0.01 + near);
+      pre.push({ cd, sc, nb, minSide, iou });
+      continue;
+    }
+    if (minSide < (nb ? 0.3 : 0.22)) continue;
+    let sc = Math.sqrt(cd.area / area) * (0.35 + meanSide) * (0.6 + minSide) * (nb ? 0.8 ** nb : 1) * tiltFactor(cd.pts);
     if (pr) sc /= (0.01 + near);
-    if (!best || sc > best.score) best = { ...cd, score: sc };
+    pre.push({ cd, sc, nb, minSide });
   }
-  blur.delete(); gray.delete(); sat.delete(); ch.delete();
+  if (self.__dbg) console.log('T', 'P2', (performance.now() - self.__t0).toFixed(0));
+  // 2ª passada: aparência (papel, contraste com a faixa de fora) nos melhores.
+  pre.sort((x, y) => y.sc - x.sc);
+  if (self.__dbg) console.log('npre', pre.length);
+  if (netPts) {
+    if (self.__dbg) for (const it of pre.slice(0, 8)) console.log('net', it.sc.toFixed(3), it.iou.toFixed(3), it.minSide.toFixed(2), JSON.stringify(it.cd.pts.map((p) => p.map(Math.round))));
+    let bestN = pre[0] ? pre[0].cd : null;
+    // Vinco do livro perto de um lado vertical: tira estreita da página
+    // vizinha (ou do bloco de folhas) fica de fora.
+    if (bestN) {
+      let pick = null;
+      for (const { cd: it } of pre.slice(0, 60)) {
+        if (it.area > bestN.area * 0.97 || it.area < bestN.area * 0.72) continue;
+        let same = 0, mi = -1;
+        for (let i = 0; i < 4; i++) {
+          const a = bestN.pts[i], b = bestN.pts[(i + 1) % 4];
+          if (distToLine(it.pts[i], a, b) < 0.012 * diag && distToLine(it.pts[(i + 1) % 4], a, b) < 0.012 * diag) same++;
+          else mi = i;
+        }
+        if (same !== 3 || (mi !== 1 && mi !== 3)) continue;
+        if (fracInside(it.pts, grow(bestN.pts, 0.01 * diag)) < 0.97) continue;
+        if (gutterScore(it.pts[mi], it.pts[(mi + 1) % 4], blur.data, W, H) < 0.7) continue;
+        if (!pick || it.area > pick.area) pick = it;
+      }
+      if (pick) bestN = pick;
+    }
+    blur.delete(); gray.delete(); sat.delete(); ch.delete(); colA.delete(); colB.delete(); small.delete();
+    if (!bestN) return null;
+    return bestN.pts.map(([x, y]) => [x / k, y / k]);
+  }
+  // aparência em meia resolução (as máscaras custam caro)
+  const blurH = new cv.Mat(), satH = new cv.Mat();
+  cv.resize(blur, blurH, new cv.Size(Math.round(W / 2), Math.round(H / 2)), 0, 0, cv.INTER_AREA);
+  cv.resize(sat, satH, new cv.Size(Math.round(W / 2), Math.round(H / 2)), 0, 0, cv.INTER_AREA);
+  let best = null;
+  const top = [];
+  for (const { cd, sc: s0, nb, minSide } of pre.slice(0, 40)) {
+    const look = scoreQuad(cd.pts.map(([x, y]) => [x / 2, y / 2]), blurH, satH, area / 4);
+    if (look <= 0) continue;
+    const sc = s0 * look / Math.sqrt(polyArea(cd.pts) / area);
+    const it = { ...cd, score: sc, nb, minSide };
+    if (self.__dbg) console.log('fin', sc.toFixed(3), s0.toFixed(3), look.toFixed(3), nb, JSON.stringify(cd.pts.map((p) => p.map(Math.round))));
+    top.push(it);
+    if (!best || sc > best.score) best = it;
+  }
+  if (self.__dbg) console.log('T', 'R', (performance.now() - self.__t0).toFixed(0));
+  // Capa com faixa colorida, quadro na página: a linha de dentro também é
+  // forte. Se existe um contorno maior que engloba o escolhido, com todos
+  // os lados em bordas reais (sem usar mais beiradas da foto), fica o maior.
+  // Lado na beirada da foto só vale se não houver a borda de verdade logo
+  // ali: folha clara contra parede clara tem pouco contraste, e o contorno
+  // que vai até a beirada (pegando a parede) acaba parecendo melhor. Se
+  // existe um contorno dentro do escolhido que troca a beirada por uma reta
+  // real separando coisas diferentes (folha de um lado, parede ou mesa do
+  // outro), fica ele. Uma linha impressa dentro da folha tem o mesmo papel
+  // dos dois lados e não passa.
+  if (best && best.nb) {
+    const tol = 0.03 * diag;
+    const big = grow(best.pts, tol);
+    let pick = null;
+    const pass = [];
+    for (const it of top) {
+      if (it.nb >= best.nb || it.minSide < 0.5 || it.area < 0.35 * best.area) continue;
+      if (fracInside(it.pts, big) < 0.93) continue;
+      let ok = true;
+      for (let i = 0; i < 4 && ok; i++) {
+        const j = (i + 1) % 4;
+        if (!onBorder(best.pts[i], best.pts[j], W, H) || onBorder(it.pts[i], it.pts[j], W, H)) continue;
+        const bd = bandDiff(it.pts, i, [blur, colA, colB], W, H);
+        if (self.__dbg) console.log('band', i, bd.toFixed(1), JSON.stringify(it.pts.map((p) => p.map(Math.round))));
+        if (bd < 6) ok = false;
+      }
+      if (ok) pass.push(it);
+    }
+    // entre os que passam, o maior dos bem pontuados (a borda da folha fica
+    // por fora das linhas impressas)
+    const topSc = Math.max(0, ...pass.map((it) => it.score));
+    for (const it of pass) if (it.score >= 0.6 * topSc && (!pick || it.area > pick.area)) pick = it;
+    if (pick) best = pick;
+  }
+  if (best) {
+    let outer = best;
+    for (const it of top) {
+      if (it.area < outer.area * 1.08 || it.nb > best.nb + 1 || it.minSide < (it.nb > best.nb ? 0.9 : 0.55)) continue;
+      if (it.score < best.score * 0.35) continue;
+      const tol = 0.015 * diag;
+      if (!best.pts.every(([x, y]) => insideQuad(grow(it.pts, tol), x, y))) continue;
+      {
+        // A parte nova dos lados vizinhos (do canto antigo ao novo) também
+        // tem que ser borda de verdade: a folha continua até lá. Se é
+        // teclado, mesa ou parede, o lado antigo era a borda da folha.
+        const ic = [it.pts.reduce((a, v) => a + v[0], 0) / 4, it.pts.reduce((a, v) => a + v[1], 0) / 4];
+        let ext = true;
+        for (let i = 0; i < 4 && ext; i++) {
+          const a = best.pts[i], c = it.pts[i];
+          if (dist(a, c) < 0.03 * diag) continue;
+          const j = (i + 3) % 4, k2 = (i + 1) % 4;
+          // o canto i se moveu: ao longo de qual lado de it? o que passa
+          // mais perto do canto antigo
+          const s1 = [it.pts[j], c], s2 = [c, it.pts[k2]];
+          const seg = distToLine(a, ...s1) < distToLine(a, ...s2) ? s1 : s2;
+          const near = seg[0] === c ? seg[1] : seg[0];
+          // projeção do canto antigo sobre esse lado
+          const L = dist(near, c) || 1, ux = (c[0] - near[0]) / L, uy = (c[1] - near[1]) / L;
+          const tt = (a[0] - near[0]) * ux + (a[1] - near[1]) * uy;
+          const pa = [near[0] + ux * tt, near[1] + uy * tt];
+          if (onBorder(pa, c, W, H)) continue;
+          if (dist(pa, c) < 0.03 * diag) continue;
+          const sc = segScore(pa, c, ic[0], ic[1], chans, W, H);
+          if (self.__dbg) console.log('ext', i, sc.toFixed(2), JSON.stringify([pa, c].map((p) => p.map(Math.round))));
+          if (sc < 0.6) ext = false;
+        }
+        if (!ext) continue;
+        // Vinco do livro (faixa escura entre as páginas) não se atravessa:
+        // do outro lado é a outra página.
+        const bc = best.pts.reduce((a, v) => [a[0] + v[0] / 4, a[1] + v[1] / 4], [0, 0]);
+        for (let i = 0; i < 4 && ext; i++) {
+          const a = best.pts[i], b = best.pts[(i + 1) % 4];
+          const moved = distToLine(it.pts[i], a, b) > tol || distToLine(it.pts[(i + 1) % 4], a, b) > tol;
+          if (!moved) continue;
+          const v = segScore1(a, b, bc[0], bc[1], blur.data, W, H, 1, true);
+          if (self.__dbg) console.log('valley', i, v.toFixed(2));
+          if (v >= 0.7) ext = false;
+        }
+        if (!ext) continue;
+      }
+      if (it.nb > best.nb) {
+        // Empurrar um lado até a beirada da foto só se esse lado era fraco
+        // (linha impressa ou quadro); vinco do livro e borda forte ficam.
+        const bs = sideScores(best.pts, chans, W, H);
+        let ok = true;
+        for (let i = 0; i < 4 && ok; i++) {
+          const a = best.pts[i], b = best.pts[(i + 1) % 4], c = it.pts[i], d = it.pts[(i + 1) % 4];
+          const moved = distToLine(c, a, b) > tol || distToLine(d, a, b) > tol;
+          if (moved && bs[i] >= 0.9) ok = false;
+        }
+        if (!ok) continue;
+      }
+      outer = it;
+    }
+    best = outer;
+  }
+  // Lado que tem o mesmo papel dos dois lados é linha impressa (cabeçalho,
+  // rodapé, faixa da capa), não a borda da folha. Troca pelo contorno maior
+  // que empurra esse lado para fora até uma borda de verdade (ou até a
+  // beirada da foto, quando a folha sai dela).
+  if (best) {
+    const mats = [blur, colA, colB];
+    const flat = (q) => [0, 1, 2, 3].map((i) => !onBorder(q[i], q[(i + 1) % 4], W, H) && bandDiff(q, i, mats, W, H) < 6);
+    const tol = 0.012 * diag;
+    for (let round = 0; round < 3; round++) {
+      const fb = flat(best.pts);
+      if (self.__dbg) console.log('flat', JSON.stringify(fb), [0, 1, 2, 3].map((i) => bandDiff(best.pts, i, mats, W, H).toFixed(1)).join(','), JSON.stringify(best.pts.map((p) => p.map(Math.round))));
+      if (!fb.some(Boolean)) break;
+      let pick = null;
+      for (const it of top) {
+        if (it.area < best.area * 1.05 || it.minSide < 0.5 || it.score < best.score * 0.3) continue;
+        // os lados bons ficam onde estão; os "lisos" só podem ir para fora
+        let ok = true;
+        for (let i = 0; i < 4 && ok; i++) {
+          const a = best.pts[i], b = best.pts[(i + 1) % 4], c = it.pts[i], d = it.pts[(i + 1) % 4];
+          if (fb[i]) {
+            ok = insideQuad(grow(it.pts, tol), a[0], a[1]) && insideQuad(grow(it.pts, tol), b[0], b[1]);
+          } else {
+            ok = distToLine(c, a, b) < tol && distToLine(d, a, b) < tol;
+          }
+        }
+        if (!ok) continue;
+        const fi = flat(it.pts);
+        if (fi.some((v, i) => v && fb[i] !== undefined && !fb[i])) continue;
+        if (fi.filter(Boolean).length >= fb.filter(Boolean).length) continue;
+        if (!pick || it.score > pick.score) pick = it;
+      }
+      if (!pick) break;
+      best = pick;
+    }
+  }
+  // Pedaço da página vizinha: se dentro do contorno há um vinco forte
+  // (faixa escura do meio do livro) perto de um lado, cortando uma tira
+  // estreita, fica só a página de dentro do vinco.
+  if (best) {
+    let pick = null;
+    for (const it of top) {
+      if (it.area > best.area * 0.97 || it.area < best.area * 0.72 || it.minSide < 0.5) continue;
+      let same = 0, mi = -1;
+      for (let i = 0; i < 4; i++) {
+        const a = best.pts[i], b = best.pts[(i + 1) % 4];
+        if (distToLine(it.pts[i], a, b) < 0.012 * diag && distToLine(it.pts[(i + 1) % 4], a, b) < 0.012 * diag) same++;
+        else mi = i;
+      }
+      // o vinco fica na vertical (foto em pé, lombada do lado)
+      if (same !== 3 || (mi !== 1 && mi !== 3)) continue;
+      if (fracInside(it.pts, grow(best.pts, 0.01 * diag)) < 0.97) continue;
+      const ic = it.pts.reduce((a, v) => [a[0] + v[0] / 4, a[1] + v[1] / 4], [0, 0]);
+      const v = gutterScore(it.pts[mi], it.pts[(mi + 1) % 4], blur.data, W, H);
+      if (self.__dbg) console.log('gutter', mi, v.toFixed(2), JSON.stringify(it.pts.map((p) => p.map(Math.round))));
+      if (v < 0.7) continue;
+      if (!pick || it.area > pick.area) pick = it;
+    }
+    if (pick) best = pick;
+  }
+  blur.delete(); gray.delete(); sat.delete(); ch.delete(); colA.delete(); colB.delete(); blurH.delete(); satH.delete(); small.delete();
   if (!best) return null;
   return best.pts.map(([x, y]) => [x / k, y / k]);
+}
+
+function yAt0(l, W) { return Math.abs(l.dx) < 1e-6 ? l.y0 : l.y0 + (W / 2 - l.x0) * l.dy / l.dx; }
+function houghSegs(edges, s) {
+  const lines = new cv.Mat();
+  const minLen = Math.round(0.12 * Math.min(edges.cols, edges.rows));
+  cv.HoughLinesP(edges, lines, 1, Math.PI / 180, 30, minLen, 8);
+  const segs = [];
+  const d = lines.data32S;
+  for (let i = 0; i < lines.rows; i++) {
+    const x1 = d[i * 4] * s, y1 = d[i * 4 + 1] * s, x2 = d[i * 4 + 2] * s, y2 = d[i * 4 + 3] * s;
+    segs.push({ x1, y1, x2, y2, len: Math.hypot(x2 - x1, y2 - y1) });
+  }
+  lines.delete();
+  return segs;
+}
+
+function lineQuads(segs, W, H, out, chans) {
+  // junta segmentos da mesma reta
+  const groups = [];
+  segs.sort((a, b) => b.len - a.len);
+  for (const sg of segs) {
+    let th = Math.atan2(sg.y2 - sg.y1, sg.x2 - sg.x1);
+    if (th < 0) th += Math.PI;
+    if (th >= Math.PI) th -= Math.PI;
+    const gr = groups.find((g) => {
+      const dth = Math.abs(g.th - th);
+      return Math.min(dth, Math.PI - dth) < 0.05 &&
+        Math.abs(g.nx * sg.x1 + g.ny * sg.y1 - g.rho) < 6 && Math.abs(g.nx * sg.x2 + g.ny * sg.y2 - g.rho) < 6;
+    });
+    if (gr) { gr.len += sg.len; continue; }
+    const nx = -Math.sin(th), ny = Math.cos(th);
+    groups.push({ th, nx, ny, rho: nx * sg.x1 + ny * sg.y1, len: sg.len, x0: sg.x1, y0: sg.y1, dx: Math.cos(th), dy: Math.sin(th) });
+  }
+  const hor = [], ver = [];
+  for (const g of groups) {
+    const fromH = Math.min(g.th, Math.PI - g.th);
+    if (fromH < 0.7) hor.push(g); else if (Math.abs(g.th - Math.PI / 2) < 0.7) ver.push(g);
+  }
+  // Força de cada reta: quantos pontos ao longo dela têm um degrau de
+  // brilho (ou de cor) sempre no mesmo sentido. Linha de texto tem degraus
+  // fracos e trocando de sentido; borda de folha tem degrau forte e igual.
+  // (só nas mais compridas de cada direção, para não pesar no celular)
+  for (const arr of [hor, ver]) {
+    arr.sort((a, b) => b.len - a.len);
+    arr.forEach((l) => { l.sup = lineSupport(l, W, H, chans); });
+  }
+  const top = (arr) => arr.sort((a, b) => b.sup - a.sup).slice(0, 8);
+  if (self.__dbg) { console.log('hor', JSON.stringify(top(hor).map((g) => [Math.round(yAt0(g, W)), Math.round(g.len), Math.round(g.sup), +g.th.toFixed(2)]))); console.log('ver', JSON.stringify(top(ver).map((g) => [Math.round(g.x0), Math.round(g.y0), Math.round(g.len), Math.round(g.sup), +g.th.toFixed(2)]))); }
+  const border = (x0, y0, dx, dy) => ({ x0, y0, dx, dy, border: true });
+  const H2 = [...top(hor), border(0, 0, 1, 0), border(0, H - 1, 1, 0)];
+  const V2 = [...top(ver), border(0, 0, 0, 1), border(W - 1, 0, 0, 1)];
+  // posição de cada reta no meio da foto, para ordenar
+  const yAt = (l) => (Math.abs(l.dx) < 1e-6 ? l.y0 : l.y0 + (W / 2 - l.x0) * l.dy / l.dx);
+  const xAt = (l) => (Math.abs(l.dy) < 1e-6 ? l.x0 : l.x0 + (H / 2 - l.y0) * l.dx / l.dy);
+  const cross = (a, b) => {
+    const den = a.dx * b.dy - a.dy * b.dx;
+    if (Math.abs(den) < 1e-6) return null;
+    const t = ((b.x0 - a.x0) * b.dy - (b.y0 - a.y0) * b.dx) / den;
+    return [a.x0 + a.dx * t, a.y0 + a.dy * t];
+  };
+  const mx = W * 0.02, my = H * 0.02;
+  const ok = (p) => p && p[0] > -mx && p[1] > -my && p[0] < W - 1 + mx && p[1] < H - 1 + my;
+  const clamp = (p) => [Math.min(W - 1, Math.max(0, p[0])), Math.min(H - 1, Math.max(0, p[1]))];
+  const area = W * H;
+  for (let i = 0; i < H2.length; i++) {
+    for (let j = 0; j < H2.length; j++) {
+      const a = H2[i], b = H2[j];
+      if (yAt(b) - yAt(a) < 0.2 * H) continue;
+      for (let u = 0; u < V2.length; u++) {
+        for (let v = 0; v < V2.length; v++) {
+          const l = V2[u], r = V2[v];
+          if (xAt(r) - xAt(l) < 0.2 * W) continue;
+          if (a.border && b.border && l.border && r.border) continue;
+          const c = [cross(a, l), cross(a, r), cross(b, r), cross(b, l)];
+          if (!c.every(ok)) continue;
+          const pts = c.map(clamp);
+          const qa = polyArea(pts);
+          if (qa < 0.18 * area || qa > 0.985 * area) continue;
+          if (!saneQuad(pts, W, H)) continue;
+          out.push({ pts, area: qa });
+        }
+      }
+    }
+  }
+}
+
+function lineSupport(l, W, H, chans) {
+  const nx = -l.dy, ny = l.dx;
+  const N = 120;
+  const L = Math.hypot(W, H);
+  const px = (g, x, y) => {
+    const xi = Math.round(x), yi = Math.round(y);
+    return xi < 0 || yi < 0 || xi >= W || yi >= H ? -1 : g[yi * W + xi];
+  };
+  let best = 0;
+  for (const g of chans) {
+    let pos = 0, neg = 0, val = 0;
+    for (let j = 0; j < N; j++) {
+      const t = -L + 2 * L * j / (N - 1);
+      const x = l.x0 + l.dx * t, y = l.y0 + l.dy * t;
+      if (x < 6 || y < 6 || x >= W - 6 || y >= H - 6) continue;
+      let bd = 0, bv = 0;
+      for (let o = -2; o <= 2; o++) {
+        const cx = x + nx * o, cy = y + ny * o;
+        // degrau curto e degrau largo (borda suave, com sombra)
+        for (const [r, k] of [[3, 1], [6, 0.75]]) {
+          const p1 = px(g, cx + nx * r, cy + ny * r), p0 = px(g, cx - nx * r, cy - ny * r);
+          const d = (p1 - p0) * k;
+          if (Math.abs(d) <= Math.abs(bd)) continue;
+          if (r > 3) {
+            const f1 = px(g, cx + nx * 2 * r, cy + ny * 2 * r), f0 = px(g, cx - nx * 2 * r, cy - ny * 2 * r);
+            const lim = 0.35 * Math.abs(p1 - p0);
+            if (f1 < 0 || f0 < 0 || Math.abs(f1 - p1) >= lim || Math.abs(p0 - f0) >= lim) continue;
+          }
+          bd = d;
+        }
+        const c = px(g, cx, cy);
+        const m = Math.min(px(g, cx + nx * 4, cy + ny * 4), px(g, cx - nx * 4, cy - ny * 4));
+        bv = Math.max(bv, m - c);
+      }
+      if (bd >= 12) pos++; else if (bd <= -12) neg++;
+      if (bv >= 10) val++;
+    }
+    best = Math.max(best, Math.max(pos, neg) - 0.5 * Math.min(pos, neg), 0.9 * val);
+  }
+  return best * (2 * L / (N - 1));
+}
+
+// Diferença de cor entre a faixa de dentro e a de fora de um lado do
+// contorno (L em 0-255, a* e b* desfazendo a ampliação de 3x).
+function bandDiff(q, i, mats, W, H) {
+  const a = q[i], b = q[(i + 1) % 4];
+  const cx = q.reduce((s, v) => s + v[0], 0) / 4, cy = q.reduce((s, v) => s + v[1], 0) / 4;
+  const len = dist(a, b) || 1;
+  let nx = (b[1] - a[1]) / len, ny = -(b[0] - a[0]) / len;
+  if (nx * ((a[0] + b[0]) / 2 - cx) + ny * ((a[1] + b[1]) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+  const d = 0.05 * Math.min(W, H), gap = 3;
+  // Amostra uma grade em cada faixa e usa percentis: o texto impresso
+  // (escuro) não puxa a média, vale a cor do papel/fundo.
+  const sample = (sgn) => {
+    const vals = mats.map(() => []);
+    for (let u = 0; u < 30; u++) {
+      const s = 0.1 + 0.8 * u / 29;
+      const px = a[0] + (b[0] - a[0]) * s, py = a[1] + (b[1] - a[1]) * s;
+      for (let v = 0; v < 6; v++) {
+        const o = sgn * (gap + d * v / 5);
+        const x = Math.round(px + nx * o), y = Math.round(py + ny * o);
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        mats.forEach((m, k) => vals[k].push(m.data[y * W + x]));
+      }
+    }
+    if (vals[0].length < 20) return null;
+    return vals.map((arr, k) => {
+      arr.sort((p, q2) => p - q2);
+      return arr[Math.floor(arr.length * (k ? 0.5 : 0.75))];
+    });
+  };
+  const o = sample(1), n = sample(-1);
+  if (!o || !n) return 0;
+  return Math.hypot(o[0] - n[0], (o[1] - n[1]) / 5, (o[2] - n[2]) / 5);
+}
+
+// Fração da área de q que cai dentro de r (amostrando uma grade).
+function fracInside(q, r) {
+  const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  let n = 0, k = 0;
+  for (let i = 0; i < 24; i++) {
+    for (let j = 0; j < 24; j++) {
+      const x = x0 + (x1 - x0) * (i + 0.5) / 24, y = y0 + (y1 - y0) * (j + 0.5) / 24;
+      if (!insideQuad(q, x, y)) continue;
+      n++;
+      if (insideQuad(r, x, y)) k++;
+    }
+  }
+  return n ? k / n : 0;
+}
+
+// Página fotografada em pé quase nunca fica muito torta: lado inclinado
+// demais (atravessando um degradê, por exemplo) perde pontos.
+function tiltFactor(q) {
+  let f = 1;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) % 4];
+    const dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
+    const deg = Math.atan2(i % 2 ? dx : dy, i % 2 ? dy : dx) * 180 / Math.PI;
+    if (deg > 12) f *= Math.max(0.4, 1 - (deg - 12) / 25);
+  }
+  return f;
+}
+
+function distToLine(p, a, b) {
+  const l = dist(a, b) || 1;
+  return Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / l;
+}
+
+function grow(q, d) {
+  const cx = q.reduce((a, v) => a + v[0], 0) / 4, cy = q.reduce((a, v) => a + v[1], 0) / 4;
+  return q.map(([x, y]) => {
+    const r = Math.hypot(x - cx, y - cy) || 1;
+    return [x + (x - cx) / r * d, y + (y - cy) / r * d];
+  });
 }
 
 function insideQuad(q, x, y) {
@@ -416,17 +934,39 @@ function insideQuad(q, x, y) {
 // (sempre no mesmo sentido, como a borda de uma folha) ou um vinco escuro
 // (como a dobra do livro). Um lado que atravessa teclado, mesa ou texto não
 // tem esse padrão e derruba o candidato.
-function sideScores(q, g, W, H) {
+// Os candidatos repetem muitos lados (as mesmas retas combinadas): guarda
+// a nota de cada lado já medido.
+let sideMemo = new Map();
+function sideScores(q, chans, W, H) {
   const cx = q.reduce((a, v) => a + v[0], 0) / 4, cy = q.reduce((a, v) => a + v[1], 0) / 4;
+  return [0, 1, 2, 3].map((i) => {
+    const a = q[i], b = q[(i + 1) % 4];
+    const left = (b[0] - a[0]) * (cy - a[1]) - (b[1] - a[1]) * (cx - a[0]) > 0;
+    const key = `${Math.round(a[0])},${Math.round(a[1])},${Math.round(b[0])},${Math.round(b[1])},${left}`;
+    let v = sideMemo.get(key);
+    if (v === undefined) {
+      v = segScore(a, b, cx, cy, chans, W, H);
+      sideMemo.set(key, v);
+    }
+    return v;
+  });
+}
+
+function sideScores1(q, g, W, H, kt = 1) {
+  const cx = q.reduce((a, v) => a + v[0], 0) / 4, cy = q.reduce((a, v) => a + v[1], 0) / 4;
+  return [0, 1, 2, 3].map((i) => segScore1(q[i], q[(i + 1) % 4], cx, cy, g, W, H, kt));
+}
+
+// Um segmento a-b: fração dos pontos com degrau no mesmo sentido (ou vinco).
+// (cx, cy) é um ponto do lado de dentro.
+function segScore1(a, b, cx, cy, g, W, H, kt = 1, onlyValley = false) {
   const t = Math.max(3, Math.round(Math.hypot(W, H) * 0.006));
   const at = (x, y) => {
     const xi = Math.round(x), yi = Math.round(y);
     return xi < 0 || yi < 0 || xi >= W || yi >= H ? -1 : g[yi * W + xi];
   };
-  const out = [];
   const N = 40;
-  for (let i = 0; i < 4; i++) {
-    const a = q[i], b = q[(i + 1) % 4];
+  {
     const len = dist(a, b) || 1;
     const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
     let nx = uy, ny = -ux;
@@ -443,16 +983,56 @@ function sideScores(q, g, W, H) {
         if (p1 < 0 || p0 < 0 || pc < 0) continue;
         const d = p1 - p0;
         if (Math.abs(d) > Math.abs(bd)) bd = d;
+        // degrau largo: borda suave (cor que muda devagar, sombra)
+        const w1 = at(qx + nx * 5, qy + ny * 5), w0 = at(qx - nx * 5, qy - ny * 5);
+        if (w1 >= 0 && w0 >= 0 && Math.abs(w1 - w0) * 0.7 > Math.abs(bd)) {
+          // só vale se dos dois lados fica plano (borda), não rampa (degradê)
+          const f1 = at(qx + nx * 10, qy + ny * 10), f0 = at(qx - nx * 10, qy - ny * 10);
+          const lim = 0.35 * Math.abs(w1 - w0);
+          if (f1 >= 0 && f0 >= 0 && Math.abs(f1 - w1) < lim && Math.abs(w0 - f0) < lim) bd = (w1 - w0) * 0.7;
+        }
         const v1 = at(qx + nx * 4, qy + ny * 4), v0 = at(qx - nx * 4, qy - ny * 4);
         if (v1 >= 0 && v0 >= 0) bv = Math.max(bv, Math.min(v1, v0) - pc);
       }
-      if (Math.abs(bd) >= 7) { hits++; sgn += Math.sign(bd); }
-      if (bv >= 8) valley++;
+      if (Math.abs(bd) >= 7 * kt) { hits++; sgn += Math.sign(bd); }
+      if (bv >= 8 * kt) valley++;
     }
     const step = hits ? (hits / N) * (Math.abs(sgn) / hits) : 0;
-    out.push(Math.max(step, 0.85 * valley / N));
+    return onlyValley ? valley / N : Math.max(step, 0.85 * valley / N);
   }
-  return out;
+}
+
+// Vinco do livro: faixa escura larga (não um fio impresso). Média de 5 px
+// no centro contra o papel 10 px para cada lado.
+function gutterScore(a, b, g, W, H) {
+  const len = dist(a, b) || 1;
+  const nx = (b[1] - a[1]) / len, ny = -(b[0] - a[0]) / len;
+  const at = (x, y) => {
+    const xi = Math.round(x), yi = Math.round(y);
+    return xi < 0 || yi < 0 || xi >= W || yi >= H ? -1 : g[yi * W + xi];
+  };
+  const t = Math.max(3, Math.round(Math.hypot(W, H) * 0.006));
+  const N = 40;
+  let hit = 0;
+  for (let j = 0; j < N; j++) {
+    const s = 0.08 + 0.84 * j / (N - 1);
+    const px = a[0] + (b[0] - a[0]) * s, py = a[1] + (b[1] - a[1]) * s;
+    let best = 0;
+    for (let o = -t; o <= t; o++) {
+      const qx = px + nx * o, qy = py + ny * o;
+      let c = 0, n = 0;
+      for (let k = -2; k <= 2; k++) { const v = at(qx + nx * k, qy + ny * k); if (v >= 0) { c += v; n++; } }
+      const v1 = at(qx + nx * 11, qy + ny * 11), v0 = at(qx - nx * 11, qy - ny * 11);
+      if (!n || v1 < 0 || v0 < 0) continue;
+      best = Math.max(best, Math.min(v1, v0) - c / n);
+    }
+    if (best >= 12) hit++;
+  }
+  return hit / N;
+}
+
+function segScore(a, b, cx, cy, chans, W, H) {
+  return Math.max(...chans.map((g, i) => segScore1(a, b, cx, cy, g, W, H, i ? 1.3 : 1)));
 }
 
 // Ajuste fino na foto grande: cada lado "gruda" na borda real mais próxima
@@ -573,9 +1153,11 @@ function scoreQuad(pts, gray, sat, imgArea) {
   const outG = ringPx > 50 ? cv.mean(gray, outer)[0] : inG - 25; // página encostada na borda da foto
   inner.delete(); outer.delete(); k.delete(); poly.delete(); pv.delete();
   const paper = (inG / 255) * (1 - 0.5 * inS / 255);
-  const contrast = (inG - outG) / 255;
+  // página mais clara que o fundo (papel na mesa escura) ou mais escura
+  // (capa colorida na parede clara): vale a diferença.
+  const contrast = Math.abs(inG - outG) / 255;
   if (contrast < 0.02 && paper < 0.55) return 0;
-  return Math.sqrt(polyArea(pts) / imgArea) * (0.3 + paper) * (0.25 + Math.max(0, contrast) * 3);
+  return Math.sqrt(polyArea(pts) / imgArea) * (0.3 + paper) * (0.25 + contrast * 3);
 }
 
 function collectQuads(bin, mode, imgArea, out) {
@@ -584,8 +1166,11 @@ function collectQuads(bin, mode, imgArea, out) {
   cv.findContours(bin, contours, hier, mode, cv.CHAIN_APPROX_SIMPLE);
   for (let i = 0; i < contours.size(); i++) {
     const c = contours.get(i);
-    const a = cv.contourArea(c);
-    if (a < 0.18 * imgArea) { c.delete(); continue; }
+    // Filtro rápido pelo retângulo que envolve o traço: uma borda aberta
+    // (página saindo da foto, falha na borda) tem área de traço quase zero,
+    // mas o contorno que ela forma é grande.
+    const br = cv.boundingRect(c);
+    if (br.width * br.height < 0.18 * imgArea) { c.delete(); continue; }
     const pts = toQuad(c);
     c.delete();
     if (!pts) continue;
@@ -648,15 +1233,19 @@ function polyArea(p) {
   return Math.abs(a) / 2;
 }
 
-function saneQuad(p, W, H, loose = false) {
-  // Um lado inteiro colado na borda da foto = contorno da própria imagem
-  // (mesa, fundo), não de uma página.
+// Lado inteiro colado na beirada da foto: a página continua para fora do
+// enquadramento (foto bem justa) ou é o contorno do próprio fundo.
+function onBorder(a, b, W, H) {
   const mx = W * 0.015, my = H * 0.015;
-  for (let i = 0; i < 4 && !loose; i++) {
-    const a = p[i], b = p[(i + 1) % 4];
-    if ((a[0] < mx && b[0] < mx) || (a[0] > W - mx && b[0] > W - mx) ||
-        (a[1] < my && b[1] < my) || (a[1] > H - my && b[1] > H - my)) return false;
-  }
+  return (a[0] < mx && b[0] < mx) || (a[0] > W - mx && b[0] > W - mx) ||
+    (a[1] < my && b[1] < my) || (a[1] > H - my && b[1] > H - my);
+}
+
+function saneQuad(p, W, H, loose = false) {
+  // Até 2 lados na beirada (página maior que a foto); 3 ou 4 é o fundo.
+  let nb = 0;
+  for (let i = 0; i < 4; i++) if (onBorder(p[i], p[(i + 1) % 4], W, H)) nb++;
+  if (!loose && nb > 2) return false;
   for (let i = 0; i < 4; i++) {
     const a = p[(i + 3) % 4], b = p[i], c = p[(i + 1) % 4];
     const v1 = [a[0] - b[0], a[1] - b[1]], v2 = [c[0] - b[0], c[1] - b[1]];

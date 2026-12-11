@@ -425,6 +425,7 @@ async function homeView() {
     <p class="muted small">Espaço usado pelas fotos: ${fmtMB(info.usage || 0)}.
     ${native || info.persisted ? '' : 'Dica: instale o app na tela inicial (menu do navegador &gt; Instalar app) para proteger as fotos contra limpeza automática.'}</p>
     <p class="muted small" id="verSlot">${updater.current ? `Versão ${esc(updater.current)}` : ''}</p>
+    <p class="muted small">A detecção de página usa uma rede treinada também com o conjunto SmartDoc 2015 (Burie, Chazalon et al., ICDAR 2015, licença CC BY 4.0).</p>
     ${native ? '<button class="btn small" id="checkUpd">Procurar nova versão</button> <span class="muted small" id="updMsg"></span>' : ''}
   </div>`;
   const wireUpdate = () => {
@@ -493,7 +494,7 @@ function helpView() {
       <li><b>Fotografe:</b> toque no botão grande. Cada foto é salva na hora; o número no topo mostra quantas já estão guardadas.</li>
       <li><b>Modo automático:</b> nos Ajustes, escolha "Automático" (tira a foto quando você vira a página e a imagem fica parada) ou "Por tempo" (a cada X segundos). Toque no botão grande para iniciar ou pausar.</li>
       <li><b>Livro aberto:</b> ligue "Página dupla" para fotografar as duas páginas de uma vez; o app separa esquerda e direita.</li>
-      <li><b>Contorno verde:</b> é exatamente o corte que a foto vai ter. Se ele pegar algo que não é o livro, mexa o celular até o verde ficar só na página antes de fotografar. Sem contorno, a foto sai inteira.</li>
+      <li><b>Contorno verde:</b> é o corte que a foto vai ter. Se ele pegar algo que não é o livro, mexa o celular até o verde ficar só na página antes de fotografar. Se o verde não aparecer, o app procura a página na própria foto.</li>
       <li><b>Foco:</b> toque na imagem em cima do texto para focar ali.</li>
       <li><b>Revise:</b> em "Revisar" você vê as miniaturas já tratadas. Toque numa página para apagar, refazer, girar, mudar de posição ou <b>Ajustar corte</b> (arraste os cantos até as pontas da página, com lupa).</li>
       <li><b>PDF:</b> em "PDF" o app monta o arquivo (dividido em partes se ficar grande). Toque em "Compartilhar" e escolha <b>Drive</b>.</li>
@@ -844,8 +845,10 @@ async function camView(session, params) {
         if (st.sound) beep(300, 300);
         return;
       }
-      // Foto do sensor com outro enquadramento (navegador): o app acha a página sozinho.
-      const quad = shot.sameView ? quadNow : undefined;
+      // Com contorno na tela: usa ele (refinado na foto grande). Sem contorno
+      // na hora (ou foto com outro enquadramento): o app procura a página na
+      // própria foto. Se achar nada, a foto sai inteira.
+      const quad = shot.sameView && quadNow ? quadNow : undefined;
       const kind = await savePage({ raw: shot.raw, ref: shot.ref, quad, src: shot.src });
       await camera.discard(shot.path);
       if (st.sound) beep();
@@ -941,8 +944,9 @@ async function camView(session, params) {
     poly.setAttribute('points', q ? q.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ') : '');
   };
   const qdist = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1])));
+  // Contorno visível na tela agora (o mesmo que a pessoa está vendo).
   function liveQuad() {
-    if (!target || misses > 0 || performance.now() - lastHit > 900 || !vbW) return null;
+    if (!target || !shown || !svg.classList.contains('on') || performance.now() - lastHit > 2500 || !vbW) return null;
     return target.map(([x, y]) => [Math.min(1, Math.max(0, x / vbW)), Math.min(1, Math.max(0, y / vbH))]);
   }
   function onQuad(qn) {
