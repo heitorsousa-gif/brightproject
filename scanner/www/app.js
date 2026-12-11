@@ -227,6 +227,7 @@ window.addEventListener('hashchange', route);
 
 async function route() {
   if (cleanup) { try { await cleanup(); } catch (e) { console.error(e); } cleanup = null; }
+  $$('.modal').forEach((m) => m.remove()); // botão voltar do Android com janela aberta
   window.scrollTo(0, 0);
   const h = location.hash.replace(/^#\/?/, '');
   const [path, qs] = h.split('?');
