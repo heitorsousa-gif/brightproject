@@ -107,18 +107,25 @@ const parseVer = (v) => { const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '
 const cmpVer = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
 
 const updater = {
-  state: null, current: '', checking: false, lastCheck: 0, listeners: new Set(),
+  state: null, current: '', checking: false, lastCheck: 0, listeners: new Set(), error: '',
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
   emit() { for (const f of this.listeners) f(this.state); },
   async init() {
     if (!native) return;
     try { await Updater.notifyAppReady(); } catch (e) { console.warn('notifyAppReady', e); }
-    this.check();
+    // Só procura versão nova quando a pessoa toca em "Procurar nova versão".
+    try {
+      const cur = await Updater.current();
+      const v = (cur.bundle && cur.bundle.id !== 'builtin' && parseVer(cur.bundle.version)) || parseVer(cur.native);
+      if (v) { this.current = v.join('.'); this.emit(); }
+    } catch (e) { /* */ }
   },
   async check(force = false) {
-    if (!native || this.checking || (!force && Date.now() - this.lastCheck < 20 * 60 * 1000)) return;
+    if (!native || this.checking || (!force && Date.now() - this.lastCheck < 2 * 60 * 1000)) return;
     this.checking = true;
     this.lastCheck = Date.now();
+    this.error = '';
+    let rel = null;
     try {
       const cur = await Updater.current();
       const nativeV = parseVer(cur.native);
@@ -126,8 +133,8 @@ const updater = {
       if (curV) this.current = curV.join('.');
       if (!nativeV) return;
       const res = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
-      if (!res.ok) return;
-      const rel = await res.json();
+      if (!res.ok) throw new Error('GitHub respondeu ' + res.status);
+      rel = await res.json();
       const latest = parseVer(rel.tag_name);
       if (!latest || cmpVer(latest, curV) <= 0) { this.state = null; this.emit(); return; }
       const ver = latest.join('.');
@@ -138,14 +145,25 @@ const updater = {
         if (apk) { this.state = { kind: 'native', version: ver, url: apk.browser_download_url }; this.emit(); }
         return;
       }
+      // O plugin só aplica o pacote se o código de verificação (SHA-256) bater.
+      const sum = /web-sha256:\s*([0-9a-f]{64})/i.exec(rel.body || '');
+      if (!sum) throw new Error('versão sem código de verificação');
       const list = (await Updater.list().catch(() => ({ bundles: [] }))).bundles || [];
       let b = list.find((x) => x.version === ver && x.status !== 'error');
-      if (!b) b = await Updater.download({ url: web.browser_download_url, version: ver });
+      if (!b) b = await Updater.download({ url: web.browser_download_url, version: ver, checksum: sum[1].toLowerCase() });
       await Updater.next({ id: b.id }); // aplica sozinho na próxima vez que o app abrir
       this.state = { kind: 'web', version: ver, id: b.id };
       this.emit();
     } catch (e) {
       console.warn('verificação de atualização', e);
+      this.error = String(e && e.message || e);
+      // Se a atualização automática falhar, oferece o APK completo da versão nova.
+      const latest = rel && parseVer(rel.tag_name);
+      const apk = rel && (rel.assets || []).find((a) => a.name.endsWith('.apk'));
+      if (latest && apk && this.current && cmpVer(latest, parseVer(this.current)) > 0) {
+        this.state = { kind: 'native', version: latest.join('.'), url: apk.browser_download_url, failed: true };
+      }
+      this.emit();
     } finally {
       this.checking = false;
     }
@@ -161,7 +179,7 @@ function updateBanner(st) {
   if (!st) return '';
   return st.kind === 'web'
     ? `<div class="update"><div><b>Nova versão ${esc(st.version)} pronta.</b><br><span class="small">Entra sozinha na próxima vez que você abrir o app. As fotos não são afetadas.</span></div><button class="btn primary" id="applyUpdate">Atualizar agora</button></div>`
-    : `<div class="update"><div><b>Nova versão ${esc(st.version)} do app.</b><br><span class="small">Esta precisa ser instalada: baixe e toque em Instalar. As fotos são mantidas.</span></div><button class="btn primary" id="applyUpdate">Baixar</button></div>`;
+    : `<div class="update"><div><b>Nova versão ${esc(st.version)} do app.</b><br><span class="small">${st.failed ? 'A atualização automática não deu certo desta vez. ' : ''}Baixe e toque em Instalar. As fotos são mantidas.</span></div><button class="btn primary" id="applyUpdate">Baixar</button></div>`;
 }
 
 /* --------------------------------------------- processador (Web Worker) */
@@ -387,6 +405,7 @@ async function homeView() {
           <button class="btn" data-go="#/s/${s.id}/review">Revisar</button>
           <button class="btn" data-go="#/s/${s.id}/export">PDF</button>
         </div>
+        <div class="row"><button class="btn small danger" data-del="${s.id}">Excluir livro</button></div>
       </div>`).join('')}
     </div>
     ${native ? `
@@ -406,6 +425,7 @@ async function homeView() {
     <p class="muted small">Espaço usado pelas fotos: ${fmtMB(info.usage || 0)}.
     ${native || info.persisted ? '' : 'Dica: instale o app na tela inicial (menu do navegador &gt; Instalar app) para proteger as fotos contra limpeza automática.'}</p>
     <p class="muted small" id="verSlot">${updater.current ? `Versão ${esc(updater.current)}` : ''}</p>
+    ${native ? '<button class="btn small" id="checkUpd">Procurar nova versão</button> <span class="muted small" id="updMsg"></span>' : ''}
   </div>`;
   const wireUpdate = () => {
     const b = $('#applyUpdate');
@@ -419,7 +439,17 @@ async function homeView() {
     if (v && updater.current) v.textContent = `Versão ${updater.current}`;
   });
   cleanup = () => offUpd();
-  updater.check();
+  const cb = $('#checkUpd');
+  if (cb) cb.onclick = async () => {
+    cb.disabled = true;
+    $('#updMsg').textContent = 'Procurando…';
+    await updater.check(true);
+    cb.disabled = false;
+    const m = $('#updMsg');
+    if (!m) return;
+    m.textContent = updater.state ? 'Versão nova encontrada: veja o aviso verde no topo.' : updater.error ? 'Não consegui verificar: ' + updater.error : 'O app já está na versão mais nova.';
+    if (updater.state) window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   $('#new').onclick = async () => {
     const name = await ask('Nome do livro', '', 'Criar');
     if (!name) return;
@@ -428,6 +458,28 @@ async function homeView() {
     go(`#/s/${s.id}/cam`);
   };
   $$('[data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });
+  $$('[data-del]').forEach((b) => {
+    b.onclick = async () => {
+      const s = sessions.find((x) => x.id === b.dataset.del);
+      if (s && (await deleteBook(s))) route();
+    };
+  });
+}
+
+// Excluir um livro pede duas confirmações, para não apagar sem querer.
+async function deleteBook(session) {
+  const pages = await db.listPages(session.id);
+  const n = pages.length;
+  const fotos = n === 1 ? '1 foto' : `${n} fotos`;
+  if (!(await confirmBox(`Excluir o livro "${session.name}" com ${fotos}?`, 'Excluir', true))) return false;
+  const ok = await modal(`<h2>Tem certeza?</h2>
+    <p class="lead">As ${esc(fotos)} de "${esc(session.name)}" serão apagadas do celular e <b>não dá para recuperar</b>. PDFs que você já salvou no Drive continuam lá.</p>
+    <div class="row"><button class="btn" data-v="0">Cancelar</button><button class="btn danger" data-v="1">Excluir de vez</button></div>`);
+  if (ok !== '1') return false;
+  await db.deleteSession(session.id);
+  if (localStorage.getItem('lastSession') === session.id) localStorage.removeItem('lastSession');
+  toast('Livro excluído');
+  return true;
 }
 
 function helpView() {
@@ -1086,7 +1138,7 @@ async function settingsSheet(session) {
       <input id="s-part" type="number" min="5" max="500" value="${st.partMB}" inputmode="numeric"></label>
     <div class="row"><button class="btn primary wide" id="s-save">Salvar ajustes</button></div>
     <h3>Livro</h3>
-    <div class="row"><button class="btn" id="s-rename">Renomear</button><button class="btn danger" id="s-delete">Apagar livro</button></div>`,
+    <div class="row"><button class="btn" id="s-rename">Renomear</button><button class="btn danger" id="s-delete">Excluir livro</button></div>`,
   {
     onOpen: (m, close) => {
       $('#s-save', m).onclick = () => { Object.assign(st, readSettings(m)); close('save'); };
@@ -1102,12 +1154,7 @@ async function settingsSheet(session) {
     const name = await ask('Novo nome do livro', session.name, 'Salvar');
     if (name) { session.name = name; await db.saveSession(session); route(); }
   } else if (action === 'delete') {
-    const pages = await db.listPages(session.id);
-    if (await confirmBox(`Apagar "${session.name}" e as ${pages.length} fotos? Isso não pode ser desfeito.`, 'Apagar', true)) {
-      await db.deleteSession(session.id);
-      toast('Livro apagado');
-      go('#/');
-    }
+    if (await deleteBook(session)) go('#/');
   }
   return action;
 }
