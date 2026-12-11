@@ -49,10 +49,14 @@ jobs:
           path: scanner/scanner-livros.apk
           retention-days: 30
 
-      - name: Publicar na página de Releases (só na branch main)
-        if: github.ref == 'refs/heads/main'
+      - name: Publicar na página de Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
           name: Scanner de Livros 1.0.${{ github.run_number }}
+          body: |
+            Baixe o arquivo scanner-livros.apk abaixo pelo celular e instale.
+            Para atualizar, instale por cima da versão anterior: as fotos são mantidas.
+          make_latest: true
           files: scanner/scanner-livros.apk

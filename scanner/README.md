@@ -14,11 +14,9 @@ Google Drive pelo menu de compartilhar do Android.
 
 ## Instalar no celular
 
-1. Baixe o arquivo `scanner-livros.apk`:
-   - na aba **Actions** do repositório, abra a execução mais recente de
-     "Gerar APK Android" e baixe `scanner-livros-apk` (vem dentro de um .zip), ou
-   - na página **Releases** do repositório (publicada automaticamente a cada
-     atualização da branch `main`).
+1. No celular, entre no GitHub com sua conta, abra a página **Releases** do
+   repositório e toque em `scanner-livros.apk` na versão mais recente. Cada
+   alteração em `scanner/` gera uma versão nova automaticamente.
 2. Abra o arquivo no celular. O Android vai pedir para permitir "instalar apps desta
    fonte" (Chrome, Arquivos ou Drive, conforme onde você abriu). Permita e instale.
 3. Na primeira foto, permita o uso da câmera.
