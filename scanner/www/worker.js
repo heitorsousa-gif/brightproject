@@ -47,20 +47,28 @@ self.onmessage = async (ev) => {
       const res = await processPage(msg);
       const transfer = [];
       self.postMessage({ id: msg.id, ok: true, ...res }, transfer);
-    } else if (msg.type === 'detect') {
-      const ok = await cvReady;
+    } else if (msg.type === 'analyze') {
+      // Quadro pequeno da pré-visualização: assinatura de movimento (64x48)
+      // e, se pedido e o OpenCV já carregou, o contorno da página.
+      const bm = msg.bitmap;
+      const sc = new OffscreenCanvas(64, 48);
+      const sg = sc.getContext('2d', { willReadFrequently: true });
+      sg.drawImage(bm, 0, 0, 64, 48);
+      const d = sg.getImageData(0, 0, 64, 48).data;
+      const sig = new Uint8Array(64 * 48);
+      for (let i = 0, j = 0; i < sig.length; i++, j += 4) sig[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
       let quad = null;
-      if (ok) {
-        const c = new OffscreenCanvas(msg.bitmap.width, msg.bitmap.height);
+      if (msg.quad && cvState === 'ready') {
+        const c = new OffscreenCanvas(bm.width, bm.height);
         const g = c.getContext('2d', { willReadFrequently: true });
-        g.drawImage(msg.bitmap, 0, 0);
+        g.drawImage(bm, 0, 0);
         const src = cv.matFromImageData(g.getImageData(0, 0, c.width, c.height));
         const q = detectQuad(src);
         src.delete();
         if (q) quad = q.map(([x, y]) => [x / c.width, y / c.height]);
       }
-      msg.bitmap.close();
-      self.postMessage({ id: msg.id, ok: true, quad });
+      bm.close();
+      self.postMessage({ id: msg.id, ok: true, quad, sig }, [sig.buffer]);
     }
   } catch (e) {
     console.error(e);
@@ -308,7 +316,7 @@ function detectQuad(rgba) {
     const edges = new cv.Mat();
     cv.Canny(blur, edges, lo, hi);
     const kern = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3));
-    cv.dilate(edges, edges, kern, new cv.Point(-1, -1), 2);
+    cv.dilate(edges, edges, kern, new cv.Point(-1, -1), 1);
     kern.delete();
     collectQuads(edges, cv.RETR_LIST, area, cands);
     edges.delete();
@@ -327,15 +335,51 @@ function detectQuad(rgba) {
   collectQuads(thr, cv.RETR_EXTERNAL, area, cands);
   paper.delete(); thr.delete();
 
-  blur.delete(); gray.delete(); sat.delete(); ch.delete();
-
-  if (!cands.length) return null;
-  // Maior quadrilátero válido = a página (ou o livro aberto).
+  // Pontua cada candidato: página = área grande, interior claro e pouco
+  // colorido (papel) e contraste com a faixa logo do lado de fora.
+  let best = null;
   cands.sort((a, b) => b.area - a.area);
+  for (const cd of dedupe(cands).slice(0, 8)) {
+    const sc = scoreQuad(cd.pts, blur, sat, area);
+    if (sc > 0 && (!best || sc > best.score)) best = { ...cd, score: sc };
+  }
+  blur.delete(); gray.delete(); sat.delete(); ch.delete();
+  if (!best) return null;
   // Recolhe 0,6% em direção ao centro para não pegar a borda do fundo.
-  const q = cands[0].pts;
+  const q = best.pts;
   const cx = q.reduce((a, v) => a + v[0], 0) / 4, cy = q.reduce((a, v) => a + v[1], 0) / 4;
   return q.map(([x, y]) => [(cx + (x - cx) * 0.988) / k, (cy + (y - cy) * 0.988) / k]);
+}
+
+function dedupe(cands) {
+  const out = [];
+  for (const c of cands) {
+    if (!out.some((o) => o.pts.every((p, i) => Math.hypot(p[0] - c.pts[i][0], p[1] - c.pts[i][1]) < 6))) out.push(c);
+  }
+  return out;
+}
+
+function scoreQuad(pts, gray, sat, imgArea) {
+  const W = gray.cols, H = gray.rows;
+  const inner = cv.Mat.zeros(H, W, cv.CV_8UC1);
+  const poly = cv.matFromArray(4, 1, cv.CV_32SC2, pts.flat().map(Math.round));
+  const pv = new cv.MatVector();
+  pv.push_back(poly);
+  cv.fillPoly(inner, pv, new cv.Scalar(255));
+  // faixa externa: polígono dilatado menos o interior
+  const outer = new cv.Mat();
+  const r = Math.max(3, Math.round(Math.hypot(W, H) * 0.03));
+  const k = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(2 * r + 1, 2 * r + 1));
+  cv.dilate(inner, outer, k);
+  cv.subtract(outer, inner, outer);
+  const inG = cv.mean(gray, inner)[0], inS = cv.mean(sat, inner)[0];
+  const ringPx = cv.countNonZero(outer);
+  const outG = ringPx > 50 ? cv.mean(gray, outer)[0] : inG - 25; // página encostada na borda da foto
+  inner.delete(); outer.delete(); k.delete(); poly.delete(); pv.delete();
+  const paper = (inG / 255) * (1 - inS / 255);
+  const contrast = (inG - outG) / 255;
+  if (contrast < 0.02 && paper < 0.55) return 0;
+  return Math.sqrt(polyArea(pts) / imgArea) * (0.3 + paper) * (0.25 + Math.max(0, contrast) * 3);
 }
 
 function collectQuads(bin, mode, imgArea, out) {
@@ -409,6 +453,14 @@ function polyArea(p) {
 }
 
 function saneQuad(p, W, H) {
+  // Um lado inteiro colado na borda da foto = contorno da própria imagem
+  // (mesa, fundo), não de uma página.
+  const mx = W * 0.015, my = H * 0.015;
+  for (let i = 0; i < 4; i++) {
+    const a = p[i], b = p[(i + 1) % 4];
+    if ((a[0] < mx && b[0] < mx) || (a[0] > W - mx && b[0] > W - mx) ||
+        (a[1] < my && b[1] < my) || (a[1] > H - my && b[1] > H - my)) return false;
+  }
   for (let i = 0; i < 4; i++) {
     const a = p[(i + 3) % 4], b = p[i], c = p[(i + 1) % 4];
     const v1 = [a[0] - b[0], a[1] - b[1]], v2 = [c[0] - b[0], c[1] - b[1]];

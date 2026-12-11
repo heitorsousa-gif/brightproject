@@ -1,82 +1,78 @@
-# Scanner de Livros (APK Android)
+# Scanner de Livros
 
-App para digitalizar livros didáticos inteiros (200 a 300 páginas) com o celular, de graça,
-sem limite de capturas e sem perder fotos. Gera PDF leve e legível e envia direto para o
-Google Drive pelo menu de compartilhar do Android.
+> O app agora vive em https://github.com/heitorsousa-gif/SCANDETELA, que publica as versões e as
+> atualizações automáticas. Esta pasta é uma cópia de trabalho.
 
-## Por que não perde fotos
+App Android, gratuito, para digitalizar livros didáticos inteiros (200 a 300 páginas) com o
+celular, sem limite de capturas e sem perder fotos. Gera PDF leve e legível e envia direto
+para o Google Drive pelo menu de compartilhar do Android.
 
-- Cada foto é gravada no armazenamento interno do app **no momento em que é tirada**,
-  antes de o contador subir. Se o app fechar, o celular travar ou a bateria acabar,
-  o que já foi contado está salvo.
-- Com o app aberto, a tela fica sempre ligada (não bloqueia no meio da digitalização).
-- Ao reabrir, o livro continua de onde parou.
+## Instalar (só na primeira vez)
 
-## Instalar no celular
+1. No celular, abra a página **Releases** deste repositório
+   (https://github.com/heitorsousa-gif/SCANDETELA/releases/latest).
+2. Toque em `scanner-de-livros.apk` para baixar e depois abra o arquivo.
+3. O Android pede para "permitir instalar apps desta fonte": permita e instale.
+4. Na primeira foto, permita o uso da câmera.
 
-1. No celular, entre no GitHub com sua conta, abra a página **Releases** do
-   repositório e toque em `scanner-livros.apk` na versão mais recente. Cada
-   alteração em `scanner/` gera uma versão nova automaticamente.
-2. Abra o arquivo no celular. O Android vai pedir para permitir "instalar apps desta
-   fonte" (Chrome, Arquivos ou Drive, conforme onde você abriu). Permita e instale.
-3. Na primeira foto, permita o uso da câmera.
+## Atualizações
 
-Para atualizar, instale o APK novo por cima do antigo: as fotos são mantidas.
-**Não desinstale** o app nem use "Limpar dados" antes de exportar o PDF, porque isso
-apaga as fotos guardadas.
+O app se atualiza sozinho. Ao abrir, ele consulta a versão mais recente publicada aqui,
+baixa em segundo plano e aplica na próxima vez que for aberto (ou na hora, pelo botão
+**Atualizar agora** da tela inicial). As fotos guardadas não são afetadas, e se uma
+versão nova não abrir direito o app volta sozinho para a anterior.
+
+Só quando muda a parte Android do app (raro) aparece o aviso para baixar e instalar o
+APK novo, por cima do atual, também sem perder fotos.
+
+Não desinstale o app nem use "Limpar dados" antes de exportar o PDF: isso apaga as fotos.
 
 ## Usar
 
 1. **Novo livro**: dê um nome (ex.: "DIA Lab 6º e 7º ano"). Dá para voltar a ele outro dia.
 2. **Fotografar**: celular no suporte, livro bem iluminado. O contorno verde mostra a
-   página detectada. Toque no botão grande.
-   - **Automático**: tira a foto sozinho quando você vira a página e a imagem para.
+   página encontrada; toque na imagem para focar num ponto. Toque no botão grande.
+   - **Automático**: tira a foto quando você vira a página e a imagem para.
    - **Por tempo**: uma foto a cada X segundos.
    - **Página dupla**: fotografa o livro aberto e separa esquerda e direita.
-3. **Revisar**: miniaturas já tratadas. Toque numa página para ver em tamanho real,
-   apagar, refazer, girar, mudar de posição ou inserir páginas esquecidas.
-4. **PDF**: gera o arquivo (em partes de até 45 MB, ajustável) e toque em
-   **Compartilhar > Drive**.
+3. **Revisar**: toque numa página para ver em tamanho real, apagar, refazer, girar, mudar
+   de posição ou inserir páginas esquecidas.
+4. **PDF**: gera o arquivo (em partes de até 45 MB, ajustável); toque em
+   **Compartilhar** e escolha **Drive**.
 
-## Tratamento da imagem
+Cada foto é gravada no aparelho no momento em que é tirada, e a tela fica ligada enquanto
+o app está aberto. Se o app fechar, abra de novo e continue de onde parou.
 
-Tudo roda no próprio celular, sem internet:
+## Como funciona
 
-- detecção da página e correção de perspectiva (OpenCV);
-- remoção de sombras e de luz desigual, papel branco e texto escuro, preservando as
-  ilustrações coloridas;
-- nitidez leve e compressão JPEG.
+Tudo roda no celular, sem internet (a internet só é usada para buscar atualizações):
 
-Filtros: **Colorido realçado** (padrão), **Cinza nítido**, **Preto e branco** e
-**Original**. Qualidade: Leve (1700 px), Normal (2200 px) e Alta (2800 px) no lado maior.
-Com a qualidade Normal, uma página fica em torno de 250 a 400 KB.
-
-As fotos originais ficam guardadas (reduzidas a 3000 px), então mudar o filtro ou a
-qualidade depois refaz o tratamento sem precisar fotografar de novo.
-
-## Estrutura
+- detecção da página e correção de perspectiva (OpenCV 4.12, licença Apache 2.0);
+- remoção de sombras e luz desigual, papel branco e texto escuro, preservando
+  ilustrações coloridas; nitidez leve e compressão JPEG;
+- PDF montado com os JPEG sem recompressão, em partes.
 
 ```
-scanner/
-  www/                 app (HTML, CSS, JS) que roda dentro do APK
-    app.js             telas, câmera, captura automática, revisão, exportação
-    db.js              armazenamento (IndexedDB, gravação com durabilidade "strict")
-    worker.js          tratamento de imagem em segundo plano (OpenCV)
-    pdf.js             gerador de PDF que embute os JPEG sem recomprimir
-    vendor/            OpenCV.js 4.12 (Apache 2.0) e Capacitor
-  android/             projeto Android (Capacitor)
-  capacitor.config.json
-  package.json
+www/                 o app (telas, câmera, tratamento de imagem, PDF)
+  app.js             telas, câmera, captura automática, revisão, exportação, atualização
+  db.js              armazenamento (IndexedDB)
+  worker.js          tratamento de imagem em segundo plano (OpenCV)
+  pdf.js             gerador de PDF
+android/             projeto Android (Capacitor)
+native-level         nível da parte Android: aumente quando mudar algo em android/
+                     ou adicionar um plugin nativo, para o app pedir o APK novo
+.github/workflows/   publica uma versão a cada push na main
 ```
 
-O APK é compilado pelo GitHub Actions (`.github/workflows/apk-android.yml`) a cada push
-que altera `scanner/`. Para compilar localmente: Node 24, JDK 21 e Android SDK, depois
-`npm ci && npm run apk` dentro de `scanner/`.
+### Publicar uma versão
 
-A chave de assinatura (`android/app/scanner-livros.keystore`) fica no repositório de
-propósito: toda versão sai assinada com a mesma chave, o que permite atualizar o app
-sem desinstalar (e sem perder fotos). Serve para uso pessoal. Para publicar na Play
-Store, crie uma chave própria e guarde fora do repositório.
+Faça push na branch `main`. O GitHub Actions compila o APK, monta o `web.zip` e cria a
+versão `1.<native-level>.<número do build>` na página de Releases. Os celulares pegam a
+atualização sozinhos.
 
-A pasta `www/` também funciona como site (PWA) aberto pelo navegador em HTTPS, mas o
-uso recomendado é o APK.
+### Assinatura do APK
+
+A chave `android/app/scanner-livros.keystore` está no repositório para que toda versão
+saia assinada igual e instale por cima da anterior. Como o repositório é público, qualquer
+pessoa pode ver essa chave; serve para uso pessoal. Para algo mais restrito, guarde a chave
+nos segredos do GitHub Actions e remova do repositório.

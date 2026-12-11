@@ -23,6 +23,8 @@ const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 if (native) document.documentElement.classList.add('native');
 const Filesystem = native ? Cap.registerPlugin('Filesystem') : null;
 const ShareNative = native ? Cap.registerPlugin('Share') : null;
+const Updater = native ? Cap.registerPlugin('CapacitorUpdater') : null;
+const UPDATE_REPO = 'heitorsousa-gif/SCANDETELA';
 
 /* ----------------------------------------------------------- utilidades */
 
@@ -82,6 +84,74 @@ async function confirmBox(msg, ok = 'Confirmar', danger = false) {
   return v === '1';
 }
 
+/* ------------------------------------------- atualização pelo próprio app */
+// A cada abertura, o app consulta a última versão publicada no GitHub.
+// Mudanças nas telas e no tratamento de imagem chegam como pacote web: o app
+// baixa em segundo plano e troca sozinho (as fotos ficam onde estão). Se a
+// versão nova não abrir direito, o plugin volta para a anterior.
+// Só mudanças na parte Android pedem instalar um APK novo.
+
+const parseVer = (v) => { const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '').trim()); return m ? m.slice(1).map(Number) : null; };
+const cmpVer = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+
+const updater = {
+  state: null, current: '', checking: false, lastCheck: 0, listeners: new Set(),
+  on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
+  emit() { for (const f of this.listeners) f(this.state); },
+  async init() {
+    if (!native) return;
+    try { await Updater.notifyAppReady(); } catch (e) { console.warn('notifyAppReady', e); }
+    this.check();
+  },
+  async check(force = false) {
+    if (!native || this.checking || (!force && Date.now() - this.lastCheck < 20 * 60 * 1000)) return;
+    this.checking = true;
+    this.lastCheck = Date.now();
+    try {
+      const cur = await Updater.current();
+      const nativeV = parseVer(cur.native);
+      const curV = (cur.bundle && cur.bundle.id !== 'builtin' && parseVer(cur.bundle.version)) || nativeV;
+      if (curV) this.current = curV.join('.');
+      if (!nativeV) return;
+      const res = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
+      if (!res.ok) return;
+      const rel = await res.json();
+      const latest = parseVer(rel.tag_name);
+      if (!latest || cmpVer(latest, curV) <= 0) { this.state = null; this.emit(); return; }
+      const ver = latest.join('.');
+      const apk = (rel.assets || []).find((a) => a.name.endsWith('.apk'));
+      const web = (rel.assets || []).find((a) => a.name === 'web.zip');
+      if (latest[0] !== nativeV[0] || latest[1] !== nativeV[1] || !web) {
+        // Mudou a parte Android: precisa instalar o APK (uma vez).
+        if (apk) { this.state = { kind: 'native', version: ver, url: apk.browser_download_url }; this.emit(); }
+        return;
+      }
+      const list = (await Updater.list().catch(() => ({ bundles: [] }))).bundles || [];
+      let b = list.find((x) => x.version === ver && x.status !== 'error');
+      if (!b) b = await Updater.download({ url: web.browser_download_url, version: ver });
+      await Updater.next({ id: b.id }); // aplica sozinho na próxima vez que o app abrir
+      this.state = { kind: 'web', version: ver, id: b.id };
+      this.emit();
+    } catch (e) {
+      console.warn('verificação de atualização', e);
+    } finally {
+      this.checking = false;
+    }
+  },
+  async apply() {
+    if (!this.state) return;
+    if (this.state.kind === 'web') await Updater.set({ id: this.state.id }); // recarrega o app
+    else location.href = this.state.url; // abre o download do APK no navegador
+  },
+};
+
+function updateBanner(st) {
+  if (!st) return '';
+  return st.kind === 'web'
+    ? `<div class="update"><div><b>Nova versão ${esc(st.version)} pronta.</b><br><span class="small">Entra sozinha na próxima vez que você abrir o app. As fotos não são afetadas.</span></div><button class="btn primary" id="applyUpdate">Atualizar agora</button></div>`
+    : `<div class="update"><div><b>Nova versão ${esc(st.version)} do app.</b><br><span class="small">Esta precisa ser instalada: baixe e toque em Instalar. As fotos são mantidas.</span></div><button class="btn primary" id="applyUpdate">Baixar</button></div>`;
+}
+
 /* --------------------------------------------- processador (Web Worker) */
 
 class Processor {
@@ -116,7 +186,7 @@ class Processor {
     });
   }
   process(raw, ref, opts) { return this.call({ type: 'process', raw, ref, opts }); }
-  detect(bitmap) { return this.call({ type: 'detect', bitmap }, [bitmap]); }
+  analyze(bitmap, quad) { return this.call({ type: 'analyze', bitmap, quad }, [bitmap]); }
   get busy() { return this.pending.size > 0; }
 }
 const proc = new Processor();
@@ -146,8 +216,9 @@ async function processOne(session, page) {
 
 // Fila que processa em segundo plano as fotos ainda não tratadas.
 const queue = {
-  sessionId: null, running: false, dirty: false, failed: new Set(), listeners: new Set(), pending: 0,
+  sessionId: null, running: false, dirty: false, failed: new Set(), listeners: new Set(), pending: 0, holdUntil: 0,
   watch(id) { this.sessionId = id; this.kick(); },
+  hold(ms) { this.holdUntil = ms ? Date.now() + ms : 0; if (!ms) this.kick(); },
   kick() { this.dirty = true; if (!this.running) this.loop(); },
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
   emit(e) { for (const f of this.listeners) f(e); },
@@ -164,6 +235,7 @@ const queue = {
           this.pending = todo.length;
           this.emit({ type: 'progress', pending: todo.length, total: pages.length });
           if (!todo.length) break;
+          if (this.holdUntil > Date.now()) { await sleep(Math.min(1000, this.holdUntil - Date.now())); continue; }
           const page = todo[0];
           try { await processOne(session, page); } catch (e) {
             console.error('processamento', e);
@@ -194,12 +266,7 @@ const wake = {
     this.update();
   },
   off() { this.wanted = false; this.lock?.release().catch(() => {}); this.lock = null; this.update(); },
-  update() {
-    const el = $('#wake');
-    if (!el) return;
-    if (this.lock || native) { el.textContent = 'Tela sempre ligada'; el.className = 'pill ok'; }
-    else { el.textContent = 'Desative o bloqueio de tela'; el.className = 'pill warn'; }
-  },
+  update() { /* sem indicador na tela */ },
 };
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && wake.wanted) wake.on();
@@ -263,6 +330,7 @@ async function homeView() {
   view.innerHTML = `
   <div class="page">
     <header class="top"><h1>Scanner de Livros</h1><a class="link" href="#/ajuda">Como usar</a></header>
+    <div id="updateSlot">${updateBanner(updater.state)}</div>
     <button class="btn primary huge" id="new">+ Novo livro</button>
     ${sessions.length ? '<h2>Seus livros</h2>' : ''}
     <div class="list">
@@ -293,7 +361,21 @@ async function homeView() {
     </div>`}
     <p class="muted small">Espaço usado pelas fotos: ${fmtMB(info.usage || 0)}.
     ${native || info.persisted ? '' : 'Dica: instale o app na tela inicial (menu do navegador &gt; Instalar app) para proteger as fotos contra limpeza automática.'}</p>
+    <p class="muted small" id="verSlot">${updater.current ? `Versão ${esc(updater.current)}` : ''}</p>
   </div>`;
+  const wireUpdate = () => {
+    const b = $('#applyUpdate');
+    if (b) b.onclick = () => { b.disabled = true; b.textContent = 'Atualizando…'; updater.apply().catch(() => { b.disabled = false; }); };
+  };
+  wireUpdate();
+  const offUpd = updater.on((st) => {
+    const slot = $('#updateSlot');
+    if (slot) { slot.innerHTML = updateBanner(st); wireUpdate(); }
+    const v = $('#verSlot');
+    if (v && updater.current) v.textContent = `Versão ${updater.current}`;
+  });
+  cleanup = () => offUpd();
+  updater.check();
   $('#new').onclick = async () => {
     const name = await ask('Nome do livro', '', 'Criar');
     if (!name) return;
@@ -326,11 +408,13 @@ function helpView() {
 /* ---------------------------------------------------------------- câmera */
 
 const camera = {
-  stream: null, track: null, ic: null, torch: false,
+  stream: null, track: null, ic: null, torch: false, caps: {},
   async start(video, hires) {
     this.stop();
+    // Pré-visualização em 1080p: leve para o celular. A foto em alta
+    // resolução vem direto do sensor (ImageCapture), não do vídeo.
     const tries = [
-      { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+      { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } },
       { facingMode: { ideal: 'environment' } },
       true,
     ];
@@ -343,11 +427,9 @@ const camera = {
     video.srcObject = this.stream;
     await video.play().catch(() => {});
     await new Promise((r) => (video.videoWidth ? r() : video.addEventListener('loadedmetadata', r, { once: true })));
-    const caps = this.track.getCapabilities?.() || {};
-    if (caps.focusMode?.includes('continuous')) {
-      this.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-    }
-    this.canTorch = !!caps.torch;
+    this.caps = this.track.getCapabilities?.() || {};
+    this.continuousFocus();
+    this.canTorch = !!this.caps.torch;
     this.ic = null;
     if (hires && 'ImageCapture' in window) {
       try {
@@ -358,7 +440,25 @@ const camera = {
     }
     if (this.torch) this.setTorch(true);
   },
+  continuousFocus() {
+    if (this.caps.focusMode?.includes('continuous')) {
+      this.track?.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    }
+  },
+  // Toque para focar: x, y de 0 a 1 dentro da imagem da câmera.
+  async focusAt(x, y) {
+    if (!this.track) return false;
+    const adv = {};
+    if (navigator.mediaDevices.getSupportedConstraints?.().pointsOfInterest) adv.pointsOfInterest = [{ x, y }];
+    if (this.caps.focusMode?.includes('single-shot')) adv.focusMode = 'single-shot';
+    if (!Object.keys(adv).length) return false;
+    try { await this.track.applyConstraints({ advanced: [adv] }); } catch (e) { return false; }
+    clearTimeout(this.refocus);
+    this.refocus = setTimeout(() => this.continuousFocus(), 4000);
+    return true;
+  },
   stop() {
+    clearTimeout(this.refocus);
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null; this.track = null; this.ic = null;
   },
@@ -400,14 +500,12 @@ async function camView(session, params) {
   view.innerHTML = `
   <div class="cam">
     <video id="video" playsinline muted autoplay></video>
-    <canvas id="overlay"></canvas>
+    <svg id="overlay" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><polygon id="quad" vector-effect="non-scaling-stroke"/></svg>
+    <div id="focusRing"></div>
     <div id="flash"></div>
     <div class="cam-top">
       <button class="btn icon glass" id="back" aria-label="Voltar">‹</button>
-      <div class="cam-title">
-        <div class="cam-name">${esc(session.name)}</div>
-        <span id="wake" class="pill"></span>
-      </div>
+      <div class="cam-title"><div class="cam-name">${esc(session.name)}</div></div>
       <div class="counter"><span id="count">${pages.length}</span><small id="countLabel">fotos</small></div>
     </div>
     ${retake || after ? `<div class="banner">${retake ? `Refazendo a foto ${pages.indexOf(retake) + 1}. Tire a nova foto.` : `Inserindo fotos depois da foto ${pages.indexOf(after) + 1}.`} <button class="btn small" id="doneInsert">Concluir</button></div>` : ''}
@@ -425,9 +523,14 @@ async function camView(session, params) {
     <div class="cam-error" id="camError" hidden></div>
   </div>`;
 
-  const video = $('#video'), overlay = $('#overlay'), status = $('#status');
-  let alive = true, busy = false, autoRunning = false, lastShotSig = null, quad = null, quadAt = 0;
+  const video = $('#video'), svg = $('#overlay'), poly = $('#quad'), status = $('#status');
+  let alive = true, busy = false, autoRunning = false;
   let lastUrl = null;
+
+  // Enquanto você fotografa, o tratamento pesado espera: a câmera fica fluida.
+  // Ele roda nas pausas (15 s sem fotografar) e na tela de revisão.
+  const hold = () => queue.hold(15000);
+  hold();
 
   const updateCount = () => {
     $('#count').textContent = pages.length;
@@ -458,24 +561,30 @@ async function camView(session, params) {
     else if (!autoRunning) status.textContent = 'Toque no botão para iniciar';
   };
 
+  const fitOverlay = () => { if (video.videoWidth) svg.setAttribute('viewBox', `0 0 ${video.videoWidth} ${video.videoHeight}`); };
+  video.addEventListener('resize', fitOverlay);
+
   async function startCam() {
     $('#camError').hidden = true;
     try {
       await camera.start(video, st.hires);
+      fitOverlay();
       refreshChips();
     } catch (e) {
       const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
       $('#camError').hidden = false;
       $('#camError').innerHTML = denied
-        ? `<p><b>O app não tem permissão para usar a câmera.</b></p><p>Toque no cadeado ao lado do endereço (ou em Configurações do site) e permita a Câmera. Depois toque em Tentar de novo.</p><button class="btn primary" id="retryCam">Tentar de novo</button>`
+        ? `<p><b>O app não tem permissão para usar a câmera.</b></p><p>Abra as configurações do Android, vá em Apps, Scanner de Livros, Permissões, e permita a Câmera. Depois toque em Tentar de novo.</p><button class="btn primary" id="retryCam">Tentar de novo</button>`
         : `<p><b>Não foi possível abrir a câmera.</b></p><p>${esc(e.message || e.name || '')}</p><button class="btn primary" id="retryCam">Tentar de novo</button>`;
       $('#retryCam').onclick = startCam;
     }
   }
+
   // ---- captura
   async function capture() {
     if (busy || !camera.alive || !video.videoWidth) return;
     busy = true;
+    hold();
     $('#shutter').classList.add('busy');
     const flash = $('#flash');
     flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
@@ -496,7 +605,6 @@ async function camView(session, params) {
         await db.replaceRaw(retake, { raw, ref, split: st.split });
         toast('Foto refeita e salva');
         if (st.sound) beep(); navigator.vibrate?.(40);
-        queue.kick();
         go(`#/s/${session.id}/review`);
         return;
       }
@@ -512,7 +620,7 @@ async function camView(session, params) {
       if (after) {
         pages.splice(pages.indexOf(after) + 1, 0, page);
         after = page;
-        if (Math.abs(order - Math.round(order)) > 0 && pages.some((p, i) => i && p.order - pages[i - 1].order < 1e-6)) {
+        if (pages.some((p, i) => i && p.order - pages[i - 1].order < 1e-6)) {
           pages.forEach((p, i) => { p.order = i + 1; });
           await db.setOrders(pages);
         }
@@ -530,23 +638,15 @@ async function camView(session, params) {
       if (st.sound) beep(300, 300);
     } finally {
       busy = false;
+      hold();
       $('#shutter')?.classList.remove('busy');
     }
   }
 
-  // ---- automático: detecta página virada e imagem parada
-  const sig = document.createElement('canvas');
-  sig.width = 64; sig.height = 48;
-  const sg = sig.getContext('2d', { willReadFrequently: true });
-  const signature = () => {
-    sg.drawImage(video, 0, 0, 64, 48);
-    const d = sg.getImageData(0, 0, 64, 48).data;
-    const out = new Uint8Array(64 * 48);
-    for (let i = 0, j = 0; i < out.length; i++, j += 4) out[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
-    return out;
-  };
+  // ---- análise ao vivo (no worker): contorno da página + movimento
+  // A tela principal só pede um quadro pequeno (400 px) e desenha o resultado.
   const mad = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
-  let prevSig = null, stableSince = 0, armed = false, nextAt = 0;
+  let prevSig = null, lastShotSig = null, needBaseline = false, stableSince = 0, armed = false, nextAt = 0;
   const STILL = 3.2, CHANGE = 12, HOLD = 1000;
 
   function startAuto() {
@@ -554,23 +654,16 @@ async function camView(session, params) {
     prevSig = null; stableSince = 0;
     // Primeira página de um livro novo: já pode fotografar. Senão, espera virar.
     armed = pages.length === 0 && !after;
-    lastShotSig = armed ? null : (video.videoWidth ? signature() : null);
+    lastShotSig = null;
+    needBaseline = !armed;
     nextAt = performance.now() + st.interval * 1000;
     refreshChips();
   }
   function stopAuto() { autoRunning = false; refreshChips(); }
 
-  const autoTimer = setInterval(async () => {
-    if (!alive || !autoRunning || !camera.alive || !video.videoWidth || busy) return;
+  async function onSig(s) {
     const now = performance.now();
-    if (st.autoMode === 'interval') {
-      const left = Math.ceil((nextAt - now) / 1000);
-      status.textContent = left > 0 ? `Próxima foto em ${left}s` : 'Fotografando';
-      if (now >= nextAt) { await capture(); nextAt = performance.now() + st.interval * 1000; }
-      return;
-    }
-    if (st.autoMode !== 'stable') return;
-    const s = signature();
+    if (needBaseline) { lastShotSig = s; needBaseline = false; }
     const motion = prevSig ? mad(prevSig, s) : 99;
     prevSig = s;
     if (!armed) {
@@ -585,49 +678,89 @@ async function camView(session, params) {
         armed = false; stableSince = 0; lastShotSig = s;
         status.textContent = 'Fotografando';
         await capture();
-        status.textContent = 'Vire a página';
+        if (autoRunning) status.textContent = 'Vire a página';
       }
     } else {
       stableSince = 0;
       status.textContent = 'Aguardando a imagem parar';
     }
-  }, 200);
+  }
 
-  // ---- contorno da página detectada ao vivo
-  const og = overlay.getContext('2d');
-  const drawOverlay = () => {
-    if (!alive) return;
-    const r = video.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    if (overlay.width !== Math.round(r.width * dpr)) { overlay.width = Math.round(r.width * dpr); overlay.height = Math.round(r.height * dpr); }
-    og.clearRect(0, 0, overlay.width, overlay.height);
-    if (st.crop && quad && performance.now() - quadAt < 1200 && video.videoWidth) {
-      // vídeo com object-fit: contain
-      const k = Math.min(r.width / video.videoWidth, r.height / video.videoHeight);
-      const w = video.videoWidth * k, h = video.videoHeight * k;
-      const ox = (r.width - w) / 2, oy = (r.height - h) / 2;
-      og.beginPath();
-      quad.forEach(([x, y], i) => { const px = (ox + x * w) * dpr, py = (oy + y * h) * dpr; i ? og.lineTo(px, py) : og.moveTo(px, py); });
-      og.closePath();
-      og.lineWidth = 4 * dpr; og.strokeStyle = 'rgba(80,220,120,.95)'; og.fillStyle = 'rgba(80,220,120,.12)';
-      og.fill(); og.stroke();
-    }
-    requestAnimationFrame(drawOverlay);
+  // Contorno suavizado: aparece depois de 2 detecções seguidas, some depois de 3 falhas.
+  let shown = null, target = null, hits = 0, misses = 0, tween = 0;
+  const setPoly = (q) => {
+    poly.setAttribute('points', q ? q.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ') : '');
   };
-  requestAnimationFrame(drawOverlay);
-  let detecting = false;
-  const detectTimer = setInterval(async () => {
-    if (!alive || detecting || !st.crop || !camera.alive || !video.videoWidth || !(await proc.ready)) return;
-    if (proc.busy) return; // processando página: tenta depois
-    detecting = true;
+  function onQuad(qn) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!qn || !vw) {
+      hits = 0;
+      if (++misses >= 3) { target = null; shown = null; setPoly(null); svg.classList.remove('on'); }
+      return;
+    }
+    misses = 0;
+    const q = qn.map(([x, y]) => [x * vw, y * vh]);
+    const diag = Math.hypot(vw, vh);
+    const jump = target ? Math.max(...q.map((p, i) => Math.hypot(p[0] - target[i][0], p[1] - target[i][1]))) / diag : 1;
+    target = target && jump < 0.12 ? target.map((p, i) => [p[0] * 0.4 + q[i][0] * 0.6, p[1] * 0.4 + q[i][1] * 0.6]) : q;
+    if (++hits < 2 && !shown) return;
+    svg.classList.add('on');
+    if (!shown) { shown = target.map((p) => [...p]); setPoly(shown); return; }
+    // anima até o alvo em ~180 ms
+    const from = shown.map((p) => [...p]), to = target, t0 = performance.now(), id = ++tween;
+    const step = (t) => {
+      if (id !== tween || !alive) return;
+      const k = Math.min(1, (t - t0) / 180);
+      shown = from.map((p, i) => [p[0] + (to[i][0] - p[0]) * k, p[1] + (to[i][1] - p[1]) * k]);
+      setPoly(shown);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  let analyzing = false;
+  const analyzeTimer = setInterval(async () => {
+    if (!alive || analyzing || busy || !camera.alive || !video.videoWidth || document.visibilityState !== 'visible') return;
+    const wantSig = autoRunning && st.autoMode === 'stable';
+    if (!st.crop && !wantSig) { if (shown) onQuad(null); return; }
+    analyzing = true;
     try {
-      const k = 360 / Math.max(video.videoWidth, video.videoHeight);
-      const bm = await createImageBitmap(video, { resizeWidth: Math.round(video.videoWidth * k), resizeHeight: Math.round(video.videoHeight * k) });
-      const r = await proc.detect(bm);
-      quad = r.quad; quadAt = performance.now();
-    } catch (e) { /* ignora */ }
-    detecting = false;
-  }, 450);
+      const k = Math.min(1, 400 / Math.max(video.videoWidth, video.videoHeight));
+      const bm = await createImageBitmap(video, { resizeWidth: Math.round(video.videoWidth * k), resizeHeight: Math.round(video.videoHeight * k), resizeQuality: 'low' });
+      const r = await proc.analyze(bm, st.crop);
+      if (!alive) return;
+      if (st.crop) onQuad(r.quad); else if (shown) onQuad(null);
+      if (autoRunning && st.autoMode === 'stable' && r.sig && !busy) await onSig(r.sig);
+    } catch (e) { /* ignora um quadro */ }
+    finally { analyzing = false; }
+  }, 250);
+
+  // modo "Por tempo"
+  const intervalTimer = setInterval(async () => {
+    if (!alive || !autoRunning || busy) return;
+    hold();
+    if (st.autoMode !== 'interval') return;
+    const now = performance.now();
+    const left = Math.ceil((nextAt - now) / 1000);
+    status.textContent = left > 0 ? `Próxima foto em ${left}s` : 'Fotografando';
+    if (now >= nextAt && camera.alive) { await capture(); nextAt = performance.now() + st.interval * 1000; }
+  }, 250);
+
+  // ---- toque na imagem: foca naquele ponto
+  $('.cam').addEventListener('pointerdown', async (e) => {
+    hold();
+    if (e.target !== video && e.target !== svg && e.target.id !== 'quad') return;
+    const r = video.getBoundingClientRect();
+    if (!video.videoWidth) return;
+    const k = Math.min(r.width / video.videoWidth, r.height / video.videoHeight);
+    const w = video.videoWidth * k, h = video.videoHeight * k;
+    const x = (e.clientX - r.left - (r.width - w) / 2) / w, y = (e.clientY - r.top - (r.height - h) / 2) / h;
+    if (x < 0 || y < 0 || x > 1 || y > 1) return;
+    const ring = $('#focusRing');
+    ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px';
+    ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
+    camera.focusAt(x, y);
+  });
 
   // ---- botões
   $('#shutter').onclick = () => {
@@ -654,14 +787,14 @@ async function camView(session, params) {
     if (st.hires !== hiresBefore) startCam();
   };
 
-  // Volume (teclas físicas) e Enter/Espaço também disparam
+  // Enter/Espaço (teclado ou controle Bluetooth) também disparam
   const onKey = (e) => {
     if (e.target.closest?.('input,textarea,.modal')) return;
     if (e.code === 'Space' || e.code === 'Enter' || e.key === 'AudioVolumeUp' || e.key === 'AudioVolumeDown') { e.preventDefault(); $('#shutter').click(); }
   };
   document.addEventListener('keydown', onKey);
 
-  // Tela bloqueou/voltou: solta a câmera e reabre ao voltar
+  // App foi para segundo plano / voltou: solta a câmera e reabre ao voltar
   const onVis = async () => {
     if (document.visibilityState === 'hidden') {
       autoRunning = false;
@@ -683,15 +816,15 @@ async function camView(session, params) {
   wake.on();
   cleanup = () => {
     alive = false;
-    clearInterval(autoTimer); clearInterval(detectTimer); clearInterval(onEnded);
+    clearInterval(analyzeTimer); clearInterval(intervalTimer); clearInterval(onEnded);
     document.removeEventListener('visibilitychange', onVis);
     document.removeEventListener('keydown', onKey);
     camera.stop();
     wake.off();
+    queue.hold(0);
     if (lastUrl) URL.revokeObjectURL(lastUrl);
   };
 }
-
 
 /* ---------------------------------------------------------------- ajustes */
 
@@ -1085,6 +1218,7 @@ async function exportView(session) {
 
 /* ---------------------------------------------------------------- início */
 
+updater.init();
 if (!native && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('sw', e));
 }

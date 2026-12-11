@@ -13,10 +13,13 @@ android {
     defaultConfig {
         applicationId "com.brightproject.scanner"
         minSdkVersion rootProject.ext.minSdkVersion
-        // Cada build do GitHub Actions ganha um número maior, para o Android
-        // aceitar a atualização por cima da versão instalada.
-        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
-        versionName "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // Versão 1.<nível nativo>.<número do build>. O nível nativo (arquivo
+        // native-level) só sobe quando muda algo do Android; o resto do app
+        // se atualiza sozinho pelo próprio app, sem reinstalar.
+        def nativeLevel = (System.getenv("NATIVE_LEVEL") ?: "1").toInteger()
+        def runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+        versionCode nativeLevel * 10000 + runNumber
+        versionName "1.${nativeLevel}.${runNumber}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

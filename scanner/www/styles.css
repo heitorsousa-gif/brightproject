@@ -92,8 +92,13 @@ h3 { font-size: 1rem; margin: 20px 0 8px; color: var(--muted); text-transform: u
 
 /* câmera */
 .cam { position: fixed; inset: 0; background: #000; color: #fff; overflow: hidden; user-select: none; }
-.cam video, .cam canvas#overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.cam canvas#overlay { pointer-events: none; }
+.cam video, .cam #overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cam #overlay { pointer-events: none; opacity: 0; transition: opacity .2s; }
+.cam #overlay.on { opacity: 1; }
+#quad { fill: rgba(80, 220, 120, .14); stroke: rgb(80, 220, 120); stroke-width: 3; stroke-linejoin: round; }
+#focusRing { position: fixed; width: 76px; height: 76px; margin: -38px 0 0 -38px; border: 2px solid #ffd54f; border-radius: 50%; opacity: 0; pointer-events: none; }
+#focusRing.go { animation: focus .9s ease-out; }
+@keyframes focus { 0% { opacity: 1; transform: scale(1.4); } 40% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
 #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 #flash.go { animation: flash .35s ease-out; }
 @keyframes flash { from { opacity: .7; } to { opacity: 0; } }
@@ -131,3 +136,5 @@ h3 { font-size: 1rem; margin: 20px 0 8px; color: var(--muted); text-transform: u
 .thumb-btn span { position: absolute; left: 0; right: 0; bottom: 0; font-size: .7rem; background: rgba(0,0,0,.6); padding: 2px 0; }
 .gear { width: 72px; height: 72px; border-radius: 50%; font-size: 1.9rem; }
 .cam-error { position: absolute; left: 16px; right: 16px; top: 30%; background: rgba(20, 32, 43, .95); padding: 18px; border-radius: 16px; line-height: 1.4; }
+.update { display: flex; gap: 12px; align-items: center; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: var(--r); padding: 12px 14px; margin: 4px 0 12px; line-height: 1.35; }
+.update .btn { flex: none; }

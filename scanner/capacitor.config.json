@@ -5,5 +5,16 @@
   "android": {
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "statsUrl": "",
+      "appReadyTimeout": 15000,
+      "autoDeletePrevious": true,
+      "autoDeleteFailed": true,
+      "keepUrlPathAfterReload": true,
+      "resetWhenUpdate": true
+    }
   }
 }
