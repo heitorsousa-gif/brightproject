@@ -5,8 +5,8 @@ import { buildPdf, splitBySize, jpegInfo } from './pdf.js';
 
 const QUALITY = {
   leve: { maxSide: 1700, quality: 0.62, label: 'Leve (arquivo menor)' },
-  normal: { maxSide: 2200, quality: 0.72, label: 'Normal (recomendado)' },
-  alta: { maxSide: 2800, quality: 0.82, label: 'Alta (arquivo maior)' },
+  normal: { maxSide: 2400, quality: 0.76, label: 'Normal (recomendado)' },
+  alta: { maxSide: 3200, quality: 0.86, label: 'Alta (arquivo maior)' },
 };
 const FILTERS = {
   color: 'Colorido realçado',
@@ -15,7 +15,7 @@ const FILTERS = {
   original: 'Original (sem filtro)',
 };
 const MODES = { manual: 'Manual', stable: 'Automático', interval: 'Por tempo' };
-const MASTER_MAX = 3000;
+const MASTER_MAX = 4100; // foto de 12 MP entra inteira, sem perder nitidez
 
 // Dentro do APK (Capacitor) ou no navegador?
 const Cap = window.Capacitor;
@@ -24,6 +24,10 @@ if (native) document.documentElement.classList.add('native');
 const Filesystem = native ? Cap.registerPlugin('Filesystem') : null;
 const ShareNative = native ? Cap.registerPlugin('Share') : null;
 const Updater = native ? Cap.registerPlugin('CapacitorUpdater') : null;
+const AppPlug = native ? Cap.registerPlugin('App') : null;
+// Câmera nativa (versão 1.2 do app em diante). Sem ela, usa a do navegador.
+const hasNativeCam = native && !!Cap.isPluginAvailable?.('ScanCamera');
+const ScanCamera = hasNativeCam ? Cap.registerPlugin('ScanCamera') : null;
 const UPDATE_REPO = 'heitorsousa-gif/SCANDETELA';
 
 /* ----------------------------------------------------------- utilidades */
@@ -32,6 +36,13 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const withTimeout = (p, ms, msg = 'tempo esgotado') => Promise.race([p, sleep(ms).then(() => { throw new Error(msg); })]);
+function b64ToBlob(b64, type = 'image/jpeg') {
+  const bin = atob(b64);
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Blob([u], { type });
+}
 const view = $('#view');
 let cleanup = null;
 
@@ -60,6 +71,7 @@ function modal(html, { onOpen } = {}) {
     m.innerHTML = `<div class="sheet">${html}</div>`;
     document.body.appendChild(m);
     const close = (v) => { m.remove(); resolve(v); };
+    m._close = close; // botão voltar do Android fecha só a janela
     m.addEventListener('click', (e) => {
       if (e.target === m) close(null);
       const b = e.target.closest('[data-v]');
@@ -195,14 +207,19 @@ function optsFor(session, page) {
   const st = session.settings;
   const q = QUALITY[st.quality] || QUALITY.normal;
   return {
-    crop: !!st.crop, filter: st.filter, split: !!page.split,
+    crop: !!st.crop || !!page.quadManual, filter: st.filter, split: !!page.split,
     rotate: ((st.rotate || 0) + (page.rotate || 0)) % 360,
-    autoRotate: true, masterMax: MASTER_MAX, maxSide: q.maxSide, quality: q.quality,
+    // Fotos com contorno guardado (ou sem contorno, quad null) já estão na
+    // orientação da tela; só as antigas, sem esse dado, usam o giro automático.
+    autoRotate: page.quad === undefined && page.src !== 'native',
+    quad: page.quad, quadManual: !!page.quadManual,
+    masterMax: MASTER_MAX, maxSide: q.maxSide, quality: q.quality,
   };
 }
+const quadKey = (q) => (q === undefined ? '' : '|' + (q ? q.flat().map((v) => v.toFixed(4)).join(',') : 'inteira'));
 const keyFor = (session, page) => {
   const o = optsFor(session, page);
-  return [o.crop, o.filter, o.split, o.rotate, o.maxSide, o.quality].join('|');
+  return [o.crop, o.filter, o.split, o.rotate, o.maxSide, o.quality].join('|') + quadKey(page.quad) + (page.quadManual ? '|m' : '');
 };
 
 async function processOne(session, page) {
@@ -291,6 +308,29 @@ function beep(freq = 1046, ms = 90) {
 
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
 window.addEventListener('hashchange', route);
+
+// Botão voltar do Android: primeiro fecha o que estiver aberto (janela,
+// menu, editor); só depois volta uma tela. Na tela inicial, minimiza.
+function onBackButton() {
+  const open = $$('.modal');
+  if (open.length) {
+    const m = open[open.length - 1];
+    if (m._close) m._close(null); else m.remove();
+    return;
+  }
+  const h = location.hash.replace(/^#\/?/, '');
+  const [path, qs] = h.split('?');
+  const parts = path.split('/').filter(Boolean);
+  if (parts[0] === 's' && parts[1]) {
+    const id = parts[1];
+    if (parts[2] === 'export') return go(`#/s/${id}/review`);
+    if (parts[2] === 'cam' && qs) return go(`#/s/${id}/review`);
+    return go('#/');
+  }
+  if (parts[0]) return go('#/');
+  AppPlug?.minimizeApp().catch(() => {});
+}
+AppPlug?.addListener('backButton', onBackButton);
 
 async function route() {
   if (cleanup) { try { await cleanup(); } catch (e) { console.error(e); } cleanup = null; }
@@ -392,11 +432,14 @@ function helpView() {
     <header class="top"><button class="btn icon" onclick="history.back()" aria-label="Voltar">‹</button><h1>Como usar</h1></header>
     <ol>
       <li><b>Prepare:</b> celular no suporte, livro bem iluminado (luz do dia ou lâmpada de lado, sem reflexo).${native ? '' : ' Desative o bloqueio automático de tela.'}</li>
+      <li><b>Botão voltar do celular:</b> fecha a janela ou o menu que estiver aberto; só depois volta de tela.</li>
       <li><b>Crie um livro</b> com um nome (ex.: DIA Lab 6º e 7º ano). Você pode voltar a ele outro dia.</li>
       <li><b>Fotografe:</b> toque no botão grande. Cada foto é salva na hora; o número no topo mostra quantas já estão guardadas.</li>
       <li><b>Modo automático:</b> nos Ajustes, escolha "Automático" (tira a foto quando você vira a página e a imagem fica parada) ou "Por tempo" (a cada X segundos). Toque no botão grande para iniciar ou pausar.</li>
       <li><b>Livro aberto:</b> ligue "Página dupla" para fotografar as duas páginas de uma vez; o app separa esquerda e direita.</li>
-      <li><b>Revise:</b> em "Revisar" você vê as miniaturas já tratadas. Toque numa página para apagar, refazer, girar ou mudar de posição.</li>
+      <li><b>Contorno verde:</b> é exatamente o corte que a foto vai ter. Se ele pegar algo que não é o livro, mexa o celular até o verde ficar só na página antes de fotografar. Sem contorno, a foto sai inteira.</li>
+      <li><b>Foco:</b> toque na imagem em cima do texto para focar ali.</li>
+      <li><b>Revise:</b> em "Revisar" você vê as miniaturas já tratadas. Toque numa página para apagar, refazer, girar, mudar de posição ou <b>Ajustar corte</b> (arraste os cantos até as pontas da página, com lupa).</li>
       <li><b>PDF:</b> em "PDF" o app monta o arquivo (dividido em partes se ficar grande). Toque em "Compartilhar" e escolha <b>Drive</b>.</li>
     </ol>
     <p>Se a tela bloquear ou o app fechar, abra de novo: as fotos continuam lá e você segue de onde parou.</p>
@@ -407,10 +450,72 @@ function helpView() {
 
 /* ---------------------------------------------------------------- câmera */
 
-const camera = {
-  stream: null, track: null, ic: null, torch: false, caps: {},
-  async start(video, hires) {
+// Duas câmeras com a mesma interface:
+//  - nativa (APK): CameraX, foto do sensor em resolução cheia, foco de verdade;
+//  - navegador: getUserMedia (para testar no computador).
+// frame(): quadro pequeno para o contorno ao vivo. capture(): a foto.
+// Nas duas, o quadro e a foto têm o mesmo enquadramento, então o contorno
+// que aparece na tela vale para a foto.
+
+const nativeCam = {
+  kind: 'native', running: false, torch: false, canTorch: false, canAnalyze: true, frameW: 0, frameH: 0, stage: null,
+  rect() {
+    const r = this.stage.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    return { x: Math.round(r.left * d), y: Math.round(r.top * d), width: Math.round(r.width * d), height: Math.round(r.height * d) };
+  },
+  async start(stage) {
+    this.stage = stage;
+    document.documentElement.classList.add('native-cam');
+    try {
+      const r = await ScanCamera.start(this.rect());
+      this.running = true;
+      this.canTorch = !!r.torch;
+      this.canAnalyze = r.analysis !== false;
+      if (this.torch) await this.setTorch(true);
+    } catch (e) {
+      document.documentElement.classList.remove('native-cam');
+      const err = new Error(e.message || 'Câmera indisponível');
+      if (e.code === 'denied' || /negada/.test(e.message || '')) err.name = 'NotAllowedError';
+      throw err;
+    }
+  },
+  layout() { if (this.running) ScanCamera.layout(this.rect()).catch(() => {}); },
+  get alive() { return this.running; },
+  async frame(maxSide = 480) {
+    const r = await withTimeout(ScanCamera.frame({ maxSide }), 2500);
+    const bm = await createImageBitmap(b64ToBlob(r.data));
+    this.frameW = bm.width; this.frameH = bm.height;
+    return bm;
+  },
+  async capture(name) {
+    const r = await withTimeout(ScanCamera.capture({ name }), 15000, 'a câmera não respondeu');
+    const raw = await (await fetch(Cap.convertFileSrc(r.path))).blob();
+    if (!raw.size) throw new Error('foto vazia');
+    return { raw, ref: r.thumb ? b64ToBlob(r.thumb) : null, mean: r.mean, path: r.path, sameView: true, src: 'native' };
+  },
+  async discard(path) { try { await ScanCamera.remove({ path }); } catch (e) { /* */ } },
+  focus(x, y) { ScanCamera.focus({ x, y }).catch(() => {}); return true; },
+  async setTorch(on) { this.torch = on; try { await ScanCamera.torch({ on }); } catch (e) { /* */ } },
+  stop() {
+    if (this.running) ScanCamera.stop().catch(() => {});
+    this.running = false;
+    document.documentElement.classList.remove('native-cam');
+  },
+  // Fotos que ficaram gravadas mas não entraram no app (app fechou no meio).
+  async pending(name) {
+    try { return (await ScanCamera.pending({ name })).files || []; } catch (e) { return []; }
+  },
+  async load(path) { return (await fetch(Cap.convertFileSrc(path))).blob(); },
+};
+
+const webCam = {
+  kind: 'web', stream: null, track: null, ic: null, torch: false, canTorch: false, canAnalyze: true, caps: {}, video: null,
+  get frameW() { return this.video?.videoWidth || 0; },
+  get frameH() { return this.video?.videoHeight || 0; },
+  async start(stage, hires) {
     this.stop();
+    this.video = $('video', stage);
+    const video = this.video;
     // Pré-visualização em 1080p: leve para o celular. A foto em alta
     // resolução vem direto do sensor (ImageCapture), não do vídeo.
     const tries = [
@@ -440,19 +545,49 @@ const camera = {
     }
     if (this.torch) this.setTorch(true);
   },
+  layout() {},
   continuousFocus() {
     if (this.caps.focusMode?.includes('continuous')) {
       this.track?.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     }
   },
+  async frame(maxSide = 480) {
+    const v = this.video;
+    if (!v || !v.videoWidth) throw new Error('sem vídeo');
+    const k = Math.min(1, maxSide / Math.max(v.videoWidth, v.videoHeight));
+    return createImageBitmap(v, { resizeWidth: Math.round(v.videoWidth * k), resizeHeight: Math.round(v.videoHeight * k), resizeQuality: 'low' });
+  },
+  async capture() {
+    const video = this.video;
+    if (!video?.videoWidth) throw new Error('câmera não está pronta');
+    // Miniatura do que está na tela (também serve para acertar a orientação).
+    const ref = await frameToBlob(video, 360, 0.75);
+    let raw = null;
+    if (this.ic) {
+      try { raw = await takeHiRes(this); } catch (e) {
+        console.warn('foto em alta falhou, usando quadro do vídeo', e);
+        this.ic = null; // não insiste nesta sessão de câmera
+      }
+    }
+    const sameView = !raw; // quadro do vídeo: mesmo enquadramento do contorno
+    if (!raw) raw = await frameToBlob(video, 4096, 0.92);
+    if (!raw || !raw.size) throw new Error('foto vazia');
+    return { raw, ref, sameView };
+  },
+  async discard() {},
   // Toque para focar: x, y de 0 a 1 dentro da imagem da câmera.
-  async focusAt(x, y) {
+  focus(x, y) {
     if (!this.track) return false;
+    const v = this.video, r = v.getBoundingClientRect();
+    const k = Math.min(r.width / v.videoWidth, r.height / v.videoHeight);
+    const w = v.videoWidth * k, h = v.videoHeight * k;
+    const fx = (x * r.width - (r.width - w) / 2) / w, fy = (y * r.height - (r.height - h) / 2) / h;
+    if (fx < 0 || fy < 0 || fx > 1 || fy > 1) return false;
     const adv = {};
-    if (navigator.mediaDevices.getSupportedConstraints?.().pointsOfInterest) adv.pointsOfInterest = [{ x, y }];
+    if (navigator.mediaDevices.getSupportedConstraints?.().pointsOfInterest) adv.pointsOfInterest = [{ x: fx, y: fy }];
     if (this.caps.focusMode?.includes('single-shot')) adv.focusMode = 'single-shot';
     if (!Object.keys(adv).length) return false;
-    try { await this.track.applyConstraints({ advanced: [adv] }); } catch (e) { return false; }
+    this.track.applyConstraints({ advanced: [adv] }).catch(() => {});
     clearTimeout(this.refocus);
     this.refocus = setTimeout(() => this.continuousFocus(), 4000);
     return true;
@@ -467,7 +602,10 @@ const camera = {
     try { await this.track?.applyConstraints({ advanced: [{ torch: on }] }); } catch (e) { /* */ }
   },
   get alive() { return this.track && this.track.readyState === 'live'; },
+  async pending() { return []; },
 };
+
+const camera = hasNativeCam ? nativeCam : webCam;
 
 function frameToBlob(video, maxSide, quality) {
   const vw = video.videoWidth, vh = video.videoHeight;
@@ -480,12 +618,10 @@ function frameToBlob(video, maxSide, quality) {
   return new Promise((r) => c.toBlob(r, 'image/jpeg', quality));
 }
 
-async function takeHiRes() {
+async function takeHiRes(cam) {
   const settings = {};
-  if (!camera.torch && camera.fill?.includes('off')) settings.fillLightMode = 'off'; // sem flash: evita reflexo
-  const p = camera.ic.takePhoto(settings);
-  const timeout = sleep(7000).then(() => { throw new Error('tempo esgotado'); });
-  return Promise.race([p, timeout]);
+  if (!cam.torch && cam.fill?.includes('off')) settings.fillLightMode = 'off'; // sem flash: evita reflexo
+  return withTimeout(cam.ic.takePhoto(settings), 7000);
 }
 
 async function camView(session, params) {
@@ -498,8 +634,8 @@ async function camView(session, params) {
   document.body.className = 'dark';
 
   view.innerHTML = `
-  <div class="cam">
-    <video id="video" playsinline muted autoplay></video>
+  <div class="cam" id="stage">
+    ${camera.kind === 'web' ? '<video id="video" playsinline muted autoplay></video>' : ''}
     <svg id="overlay" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><polygon id="quad" vector-effect="non-scaling-stroke"/></svg>
     <div id="focusRing"></div>
     <div id="flash"></div>
@@ -523,9 +659,9 @@ async function camView(session, params) {
     <div class="cam-error" id="camError" hidden></div>
   </div>`;
 
-  const video = $('#video'), svg = $('#overlay'), poly = $('#quad'), status = $('#status');
-  let alive = true, busy = false, autoRunning = false;
-  let lastUrl = null;
+  const stage = $('#stage'), svg = $('#overlay'), poly = $('#quad'), status = $('#status');
+  let alive = true, busy = false, autoRunning = false, camReady = false;
+  let lastUrl = null, hint = '';
 
   // Enquanto você fotografa, o tratamento pesado espera: a câmera fica fluida.
   // Ele roda nas pausas (15 s sem fotografar) e na tela de revisão.
@@ -542,13 +678,14 @@ async function camView(session, params) {
     const p = pages[pages.length - 1];
     if (!p) { $('#lastImg').removeAttribute('src'); return; }
     const b = (await db.getBlob('thumb:' + p.id)) || (await db.getBlob('ref:' + p.id));
-    if (!b) return;
+    if (!b || !alive) return;
     if (lastUrl) URL.revokeObjectURL(lastUrl);
     lastUrl = URL.createObjectURL(b);
     $('#lastImg').src = lastUrl;
   };
   showLast();
 
+  const setStatus = (t) => { status.textContent = t; };
   const refreshChips = () => {
     $('#modeChip').textContent = st.autoMode === 'interval' ? `Por tempo: ${st.interval}s` : MODES[st.autoMode];
     $('#splitChip').textContent = st.split ? 'Página dupla: sim' : 'Página dupla: não';
@@ -557,20 +694,27 @@ async function camView(session, params) {
     $('#torchChip').classList.toggle('on', camera.torch);
     $('#shutter').classList.toggle('auto', st.autoMode !== 'manual');
     $('#shutter').classList.toggle('running', autoRunning);
-    if (st.autoMode === 'manual') status.textContent = '';
-    else if (!autoRunning) status.textContent = 'Toque no botão para iniciar';
+    if (st.autoMode === 'manual') setStatus(hint);
+    else if (!autoRunning) setStatus('Toque no botão para iniciar');
   };
 
-  const fitOverlay = () => { if (video.videoWidth) svg.setAttribute('viewBox', `0 0 ${video.videoWidth} ${video.videoHeight}`); };
-  video.addEventListener('resize', fitOverlay);
+  let vbW = 0, vbH = 0;
+  const fitOverlay = () => {
+    const w = camera.frameW, h = camera.frameH;
+    if (w && h && (w !== vbW || h !== vbH)) { vbW = w; vbH = h; svg.setAttribute('viewBox', `0 0 ${w} ${h}`); }
+  };
 
   async function startCam() {
     $('#camError').hidden = true;
     try {
-      await camera.start(video, st.hires);
+      await camera.start(stage, st.hires);
+      if (!alive) { camera.stop(); return; }
+      camReady = true;
       fitOverlay();
       refreshChips();
     } catch (e) {
+      camReady = false;
+      if (!alive) return;
       const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
       $('#camError').hidden = false;
       $('#camError').innerHTML = denied
@@ -580,57 +724,66 @@ async function camView(session, params) {
     }
   }
 
+  // Grava uma foto no livro (nova, refeita ou inserida no meio).
+  async function savePage({ raw, ref, quad, src }) {
+    if (retake) {
+      await db.replaceRaw(retake, { raw, ref, split: st.split, quad, src });
+      return 'retake';
+    }
+    let order;
+    if (after) {
+      const idx = pages.indexOf(after);
+      const next = pages[idx + 1];
+      order = next ? (after.order + next.order) / 2 : after.order + 1;
+    } else {
+      order = pages.length ? pages[pages.length - 1].order + 1 : 1;
+    }
+    const page = await db.addPage(session, { raw, ref, order, split: st.split, quad, src });
+    if (after) {
+      pages.splice(pages.indexOf(after) + 1, 0, page);
+      after = page;
+      if (pages.some((p, i) => i && p.order - pages[i - 1].order < 1e-6)) {
+        pages.forEach((p, i) => { p.order = i + 1; });
+        await db.setOrders(pages);
+      }
+    } else {
+      pages.push(page);
+    }
+    return 'new';
+  }
+
   // ---- captura
   async function capture() {
-    if (busy || !camera.alive || !video.videoWidth) return;
+    if (busy || !camReady || !camera.alive) return;
     busy = true;
     hold();
     $('#shutter').classList.add('busy');
+    // O contorno que está na tela agora é o corte que a foto vai ter.
+    const quadNow = st.crop ? liveQuad() : null;
     const flash = $('#flash');
     flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    let shot = null;
     try {
-      // Miniatura do que está na tela (também serve para acertar a orientação).
-      const ref = await frameToBlob(video, 360, 0.75);
-      let raw = null;
-      if (camera.ic) {
-        try { raw = await takeHiRes(); } catch (e) {
-          console.warn('foto em alta falhou, usando quadro do vídeo', e);
-          camera.ic = null; // não insiste nesta sessão de câmera
-        }
+      shot = await camera.capture(session.id);
+      if (shot.mean != null && shot.mean < 6) {
+        await camera.discard(shot.path);
+        toast('A foto saiu preta. Tire de novo.', 3000);
+        if (st.sound) beep(300, 300);
+        return;
       }
-      if (!raw) raw = await frameToBlob(video, 4096, 0.92);
-      if (!raw || !raw.size) throw new Error('foto vazia');
-
-      if (retake) {
-        await db.replaceRaw(retake, { raw, ref, split: st.split });
+      // Foto do sensor com outro enquadramento (navegador): o app acha a página sozinho.
+      const quad = shot.sameView ? quadNow : undefined;
+      const kind = await savePage({ raw: shot.raw, ref: shot.ref, quad, src: shot.src });
+      await camera.discard(shot.path);
+      if (st.sound) beep();
+      navigator.vibrate?.(40);
+      if (kind === 'retake') {
         toast('Foto refeita e salva');
-        if (st.sound) beep(); navigator.vibrate?.(40);
         go(`#/s/${session.id}/review`);
         return;
       }
-      let order;
-      if (after) {
-        const idx = pages.indexOf(after);
-        const next = pages[idx + 1];
-        order = next ? (after.order + next.order) / 2 : after.order + 1;
-      } else {
-        order = pages.length ? pages[pages.length - 1].order + 1 : 1;
-      }
-      const page = await db.addPage(session, { raw, ref, order, split: st.split });
-      if (after) {
-        pages.splice(pages.indexOf(after) + 1, 0, page);
-        after = page;
-        if (pages.some((p, i) => i && p.order - pages[i - 1].order < 1e-6)) {
-          pages.forEach((p, i) => { p.order = i + 1; });
-          await db.setOrders(pages);
-        }
-      } else {
-        pages.push(page);
-      }
       updateCount();
       showLast();
-      if (st.sound) beep();
-      navigator.vibrate?.(40);
       queue.kick();
     } catch (e) {
       console.error(e);
@@ -643,8 +796,29 @@ async function camView(session, params) {
     }
   }
 
+  // Fotos gravadas no celular que não chegaram a entrar no app (o app foi
+  // fechado no meio do salvamento): entram agora, no fim do livro.
+  async function recover() {
+    const files = await camera.pending(session.id);
+    let n = 0;
+    for (const path of files) {
+      try {
+        const raw = await camera.load(path);
+        if (raw && raw.size) {
+          const order = pages.length ? pages[pages.length - 1].order + 1 : 1;
+          pages.push(await db.addPage(session, { raw, ref: null, order, split: st.split, quad: undefined, src: 'native' }));
+          n++;
+        }
+        await camera.discard(path);
+      } catch (e) { console.error('recuperar', e); }
+    }
+    if (n && alive) {
+      updateCount(); showLast(); queue.kick();
+      toast(`${n} ${n === 1 ? 'foto recuperada' : 'fotos recuperadas'} e salvas no fim do livro`, 4000);
+    }
+  }
+
   // ---- análise ao vivo (no worker): contorno da página + movimento
-  // A tela principal só pede um quadro pequeno (400 px) e desenha o resultado.
   const mad = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
   let prevSig = null, lastShotSig = null, needBaseline = false, stableSince = 0, armed = false, nextAt = 0;
   const STILL = 3.2, CHANGE = 12, HOLD = 1000;
@@ -668,49 +842,63 @@ async function camView(session, params) {
     prevSig = s;
     if (!armed) {
       if (!lastShotSig || mad(lastShotSig, s) > CHANGE) armed = true;
-      else { status.textContent = 'Vire a página'; stableSince = 0; return; }
+      else { setStatus('Vire a página'); stableSince = 0; return; }
     }
     if (motion < STILL) {
       stableSince ||= now;
       const pct = Math.min(100, Math.round((now - stableSince) / HOLD * 100));
-      status.textContent = `Segure firme… ${pct}%`;
+      setStatus(`Segure firme… ${pct}%`);
       if (now - stableSince >= HOLD) {
         armed = false; stableSince = 0; lastShotSig = s;
-        status.textContent = 'Fotografando';
+        setStatus('Fotografando');
         await capture();
-        if (autoRunning) status.textContent = 'Vire a página';
+        if (autoRunning) setStatus('Vire a página');
       }
     } else {
       stableSince = 0;
-      status.textContent = 'Aguardando a imagem parar';
+      setStatus('Aguardando a imagem parar');
     }
   }
 
-  // Contorno suavizado: aparece depois de 2 detecções seguidas, some depois de 3 falhas.
-  let shown = null, target = null, hits = 0, misses = 0, tween = 0;
+  // Contorno: aparece depois de 2 detecções parecidas, some depois de 3
+  // falhas e só troca para um contorno bem diferente se ele se repetir
+  // (não fica pulando para o teclado ou a mesa por causa de um quadro ruim).
+  let shown = null, target = null, cand = null, hits = 0, misses = 0, tween = 0, lastHit = 0;
   const setPoly = (q) => {
     poly.setAttribute('points', q ? q.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ') : '');
   };
+  const qdist = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1])));
+  function liveQuad() {
+    if (!target || misses > 0 || performance.now() - lastHit > 900 || !vbW) return null;
+    return target.map(([x, y]) => [Math.min(1, Math.max(0, x / vbW)), Math.min(1, Math.max(0, y / vbH))]);
+  }
   function onQuad(qn) {
-    const vw = video.videoWidth, vh = video.videoHeight;
+    const vw = vbW, vh = vbH;
     if (!qn || !vw) {
-      hits = 0;
+      hits = 0; cand = null;
       if (++misses >= 3) { target = null; shown = null; setPoly(null); svg.classList.remove('on'); }
       return;
     }
-    misses = 0;
     const q = qn.map(([x, y]) => [x * vw, y * vh]);
     const diag = Math.hypot(vw, vh);
-    const jump = target ? Math.max(...q.map((p, i) => Math.hypot(p[0] - target[i][0], p[1] - target[i][1]))) / diag : 1;
-    target = target && jump < 0.12 ? target.map((p, i) => [p[0] * 0.4 + q[i][0] * 0.6, p[1] * 0.4 + q[i][1] * 0.6]) : q;
+    if (target && qdist(q, target) / diag >= 0.08) {
+      // contorno bem diferente: só aceita se repetir no próximo quadro
+      if (!cand || qdist(q, cand) / diag > 0.05) { cand = q; return; }
+      target = q; cand = null;
+    } else {
+      target = target ? target.map((p, i) => [p[0] * 0.35 + q[i][0] * 0.65, p[1] * 0.35 + q[i][1] * 0.65]) : q;
+      cand = null;
+    }
+    misses = 0;
+    lastHit = performance.now();
     if (++hits < 2 && !shown) return;
     svg.classList.add('on');
     if (!shown) { shown = target.map((p) => [...p]); setPoly(shown); return; }
-    // anima até o alvo em ~180 ms
+    // anima até o alvo em ~150 ms
     const from = shown.map((p) => [...p]), to = target, t0 = performance.now(), id = ++tween;
     const step = (t) => {
       if (id !== tween || !alive) return;
-      const k = Math.min(1, (t - t0) / 180);
+      const k = Math.min(1, (t - t0) / 150);
       shown = from.map((p, i) => [p[0] + (to[i][0] - p[0]) * k, p[1] + (to[i][1] - p[1]) * k]);
       setPoly(shown);
       if (k < 1) requestAnimationFrame(step);
@@ -720,20 +908,26 @@ async function camView(session, params) {
 
   let analyzing = false;
   const analyzeTimer = setInterval(async () => {
-    if (!alive || analyzing || busy || !camera.alive || !video.videoWidth || document.visibilityState !== 'visible') return;
-    const wantSig = autoRunning && st.autoMode === 'stable';
-    if (!st.crop && !wantSig) { if (shown) onQuad(null); return; }
+    if (!alive || analyzing || busy || !camReady || !camera.alive || !camera.canAnalyze || document.visibilityState !== 'visible') return;
     analyzing = true;
     try {
-      const k = Math.min(1, 400 / Math.max(video.videoWidth, video.videoHeight));
-      const bm = await createImageBitmap(video, { resizeWidth: Math.round(video.videoWidth * k), resizeHeight: Math.round(video.videoHeight * k), resizeQuality: 'low' });
+      const bm = await camera.frame(480);
+      if (!alive) { bm.close(); return; }
+      fitOverlay();
       const r = await proc.analyze(bm, st.crop);
       if (!alive) return;
       if (st.crop) onQuad(r.quad); else if (shown) onQuad(null);
-      if (autoRunning && st.autoMode === 'stable' && r.sig && !busy) await onSig(r.sig);
+      if (r.sig) {
+        let m = 0;
+        for (let i = 0; i < r.sig.length; i++) m += r.sig[i];
+        m /= r.sig.length;
+        const h = m < 40 ? (camera.canTorch && !camera.torch ? 'Pouca luz: acenda a luz ou ligue a lanterna' : 'Pouca luz: aproxime de uma janela ou lâmpada') : '';
+        if (h !== hint) { hint = h; if (st.autoMode === 'manual' || !autoRunning) refreshChips(); }
+        if (autoRunning && st.autoMode === 'stable' && !busy) await onSig(r.sig);
+      }
     } catch (e) { /* ignora um quadro */ }
     finally { analyzing = false; }
-  }, 250);
+  }, 200);
 
   // modo "Por tempo"
   const intervalTimer = setInterval(async () => {
@@ -742,24 +936,20 @@ async function camView(session, params) {
     if (st.autoMode !== 'interval') return;
     const now = performance.now();
     const left = Math.ceil((nextAt - now) / 1000);
-    status.textContent = left > 0 ? `Próxima foto em ${left}s` : 'Fotografando';
+    setStatus(left > 0 ? `Próxima foto em ${left}s` : 'Fotografando');
     if (now >= nextAt && camera.alive) { await capture(); nextAt = performance.now() + st.interval * 1000; }
   }, 250);
 
   // ---- toque na imagem: foca naquele ponto
-  $('.cam').addEventListener('pointerdown', async (e) => {
+  stage.addEventListener('pointerdown', (e) => {
     hold();
-    if (e.target !== video && e.target !== svg && e.target.id !== 'quad') return;
-    const r = video.getBoundingClientRect();
-    if (!video.videoWidth) return;
-    const k = Math.min(r.width / video.videoWidth, r.height / video.videoHeight);
-    const w = video.videoWidth * k, h = video.videoHeight * k;
-    const x = (e.clientX - r.left - (r.width - w) / 2) / w, y = (e.clientY - r.top - (r.height - h) / 2) / h;
-    if (x < 0 || y < 0 || x > 1 || y > 1) return;
+    if (e.target !== stage && e.target.id !== 'video' && e.target !== svg && e.target.id !== 'quad') return;
+    const r = stage.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    if (!camera.focus(x, y)) return;
     const ring = $('#focusRing');
     ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px';
     ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
-    camera.focusAt(x, y);
   });
 
   // ---- botões
@@ -767,7 +957,7 @@ async function camView(session, params) {
     if (st.autoMode === 'manual') capture();
     else (autoRunning ? stopAuto() : startAuto());
   };
-  $('#back').onclick = () => go('#/');
+  $('#back').onclick = () => go(retake || after ? `#/s/${session.id}/review` : '#/');
   $('#last').onclick = () => go(`#/s/${session.id}/review`);
   $('#doneInsert') && ($('#doneInsert').onclick = () => go(`#/s/${session.id}/review`));
   $('#modeChip').onclick = async () => {
@@ -784,7 +974,7 @@ async function camView(session, params) {
     const hiresBefore = st.hires;
     await settingsSheet(session);
     refreshChips();
-    if (st.hires !== hiresBefore) startCam();
+    if (camera.kind === 'web' && st.hires !== hiresBefore) startCam();
   };
 
   // Enter/Espaço (teclado ou controle Bluetooth) também disparam
@@ -794,36 +984,43 @@ async function camView(session, params) {
   };
   document.addEventListener('keydown', onKey);
 
-  // App foi para segundo plano / voltou: solta a câmera e reabre ao voltar
+  // App foi para segundo plano / voltou. A câmera nativa pausa e volta
+  // sozinha; a do navegador é fechada e reaberta.
   const onVis = async () => {
     if (document.visibilityState === 'hidden') {
-      autoRunning = false;
-      camera.stop();
+      if (autoRunning) stopAuto();
+      if (camera.kind === 'web') { camera.stop(); camReady = false; }
     } else if (alive) {
       pages = await db.listPages(session.id);
       if (after) after = pages.find((p) => p.id === after.id) || null;
       updateCount();
-      await startCam();
+      if (camera.kind === 'web') await startCam(); else camera.layout();
       refreshChips();
-      toast(`${pages.length} fotos salvas. Pode continuar.`, 3000);
+      toast(`${pages.length} ${pages.length === 1 ? 'foto salva' : 'fotos salvas'}. Pode continuar.`, 3000);
     }
   };
   document.addEventListener('visibilitychange', onVis);
-  const onEnded = setInterval(() => { if (alive && document.visibilityState === 'visible' && camera.stream && !camera.alive) startCam(); }, 1500);
+  const onResize = () => camera.layout();
+  window.addEventListener('resize', onResize);
+  const onEnded = setInterval(() => {
+    if (alive && camera.kind === 'web' && document.visibilityState === 'visible' && camera.stream && !camera.alive) startCam();
+  }, 1500);
 
   refreshChips();
-  startCam();
-  wake.on();
   cleanup = () => {
     alive = false;
     clearInterval(analyzeTimer); clearInterval(intervalTimer); clearInterval(onEnded);
     document.removeEventListener('visibilitychange', onVis);
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', onResize);
     camera.stop();
     wake.off();
     queue.hold(0);
     if (lastUrl) URL.revokeObjectURL(lastUrl);
   };
+  wake.on();
+  await startCam();
+  if (alive && !retake) recover();
 }
 
 /* ---------------------------------------------------------------- ajustes */
@@ -854,7 +1051,7 @@ async function settingsSheet(session) {
     <label class="field">Intervalo do modo "Por tempo" (segundos)
       <input id="s-int" type="number" min="2" max="30" value="${st.interval}" inputmode="numeric"></label>
     <label class="check"><input type="checkbox" id="s-split" ${st.split ? 'checked' : ''}> Página dupla (livro aberto: cada foto vira duas páginas)</label>
-    <label class="check"><input type="checkbox" id="s-hires" ${st.hires ? 'checked' : ''}> Foto na resolução máxima da câmera</label>
+    <label class="check" ${hasNativeCam ? 'hidden' : ''}><input type="checkbox" id="s-hires" ${st.hires ? 'checked' : ''}> Foto na resolução máxima da câmera</label>
     <label class="check"><input type="checkbox" id="s-sound" ${st.sound ? 'checked' : ''}> Som ao salvar cada foto</label>
     <h3>Imagem e PDF</h3>
     <label class="field">Filtro
@@ -980,6 +1177,7 @@ async function reviewView(session) {
         <button class="btn" data-v="view">Ver em tamanho real</button>
         <div class="row"><button class="btn" data-v="left" ${idx === 0 ? 'disabled' : ''}>‹ Para trás</button><button class="btn" data-v="right" ${idx === pages.length - 1 ? 'disabled' : ''}>Para frente ›</button></div>
         <button class="btn" data-v="moveto">Mover para a posição…</button>
+        <button class="btn" data-v="crop">Ajustar corte</button>
         <div class="row"><button class="btn" data-v="rotate">Girar 90°</button><button class="btn" data-v="split">${page.split ? 'Desfazer página dupla' : 'Dividir em duas'}</button></div>
         <button class="btn" data-v="retake">Refazer esta foto</button>
         <button class="btn" data-v="insert">Inserir fotos depois desta</button>
@@ -987,6 +1185,19 @@ async function reviewView(session) {
       </div>`);
     if (!a) return;
     if (a === 'view') return viewer(session, page);
+    if (a === 'crop') {
+      const saved = await cropEditor(session, page);
+      if (saved) {
+        render();
+        const tile = grid.querySelector(`[data-id="${page.id}"]`);
+        tile?.classList.add('pending');
+        try { await processOne(session, page); } catch (e) { console.error(e); }
+        pages[idx] = (await db.getPage(page.id)) || page;
+        render();
+        queue.kick();
+      }
+      return;
+    }
     if (a === 'left' || a === 'right') {
       const j = a === 'left' ? idx - 1 : idx + 1;
       [pages[idx].order, pages[j].order] = [pages[j].order, pages[idx].order];
@@ -1027,6 +1238,131 @@ async function reviewView(session) {
   $('#toPdf').onclick = () => go(`#/s/${session.id}/export`);
 
   cleanup = () => { off(); io.disconnect(); for (const u of urls.values()) URL.revokeObjectURL(u); };
+}
+
+// Ajuste manual do corte, como no Drive: os 4 cantos da página sobre a
+// foto original, com lupa para acertar a ponta exata.
+async function cropEditor(session, page) {
+  const raw = await db.getBlob('raw:' + page.id);
+  if (!raw) { toast('Foto não encontrada'); return false; }
+  const full = () => [[0, 0], [1, 0], [1, 1], [0, 1]];
+  let quad = Array.isArray(page.quad) ? page.quad.map((p) => [...p]) : null;
+  if (!quad && page.quad === undefined) {
+    try { quad = (await withTimeout(proc.call({ type: 'detect', raw }), 20000)).quad; } catch (e) { quad = null; }
+  }
+  quad ||= full();
+  const url = URL.createObjectURL(raw);
+  return new Promise((resolve) => {
+    const m = document.createElement('div');
+    m.className = 'modal editor';
+    m.innerHTML = `
+      <div class="ed">
+        <div class="ed-top"><b>Ajustar corte</b><span class="muted small">Arraste cada círculo até a ponta da página.</span></div>
+        <div class="ed-stage" id="edStage">
+          <img id="edImg" alt="" draggable="false">
+          <svg id="edSvg" viewBox="0 0 1 1" preserveAspectRatio="none"><polygon id="edPoly" vector-effect="non-scaling-stroke"/></svg>
+          ${[0, 1, 2, 3].map((i) => `<div class="ed-h" data-i="${i}"></div>`).join('')}
+          <div class="ed-loupe" id="edLoupe" hidden></div>
+        </div>
+        <div class="ed-tools"><button class="btn" data-a="full">Foto inteira</button><button class="btn" data-a="auto">Detectar de novo</button></div>
+        <div class="row ed-bottom"><button class="btn" data-a="cancel">Cancelar</button><button class="btn primary" data-a="save">Salvar corte</button></div>
+      </div>`;
+    document.body.appendChild(m);
+    const stageEl = $('#edStage', m), img = $('#edImg', m), svgEl = $('#edSvg', m), polyEl = $('#edPoly', m), loupe = $('#edLoupe', m);
+    const handles = $$('.ed-h', m);
+    let box = null; // área da foto na tela
+    const close = (v) => { window.removeEventListener('resize', layout); m.remove(); URL.revokeObjectURL(url); resolve(v); };
+    m._close = () => close(false);
+
+    function layout() {
+      if (!img.naturalWidth) return;
+      const sw = stageEl.clientWidth, sh = stageEl.clientHeight;
+      const k = Math.min(sw / img.naturalWidth, sh / img.naturalHeight);
+      const w = img.naturalWidth * k, h = img.naturalHeight * k;
+      box = { x: (sw - w) / 2, y: (sh - h) / 2, w, h };
+      for (const el of [img, svgEl]) Object.assign(el.style, { left: box.x + 'px', top: box.y + 'px', width: w + 'px', height: h + 'px' });
+      loupe.style.backgroundImage = `url("${url}")`;
+      loupe.style.backgroundSize = `${w * 3}px ${h * 3}px`;
+      draw();
+    }
+    function draw() {
+      if (!box) return;
+      polyEl.setAttribute('points', quad.map(([x, y]) => `${x},${y}`).join(' '));
+      handles.forEach((hd, i) => { hd.style.left = box.x + quad[i][0] * box.w + 'px'; hd.style.top = box.y + quad[i][1] * box.h + 'px'; });
+    }
+    const convex = (q) => {
+      let sign = 0;
+      for (let i = 0; i < 4; i++) {
+        const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
+        const z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+        if (Math.abs(z) < 1e-6) return false;
+        if (!sign) sign = Math.sign(z); else if (Math.sign(z) !== sign) return false;
+      }
+      return true;
+    };
+    function showLoupe(i) {
+      const px = quad[i][0] * box.w, py = quad[i][1] * box.h;
+      let lx = box.x + px, ly = box.y + py - 110;
+      if (ly < 70) ly = box.y + py + 110; // perto do topo: lupa embaixo do dedo
+      loupe.style.left = lx + 'px'; loupe.style.top = ly + 'px';
+      loupe.style.backgroundPosition = `${70 - px * 3}px ${70 - py * 3}px`;
+      loupe.hidden = false;
+    }
+
+    // Arrastar: o canto anda junto com o dedo (sem pular para baixo dele).
+    handles.forEach((hd) => {
+      hd.addEventListener('pointerdown', (e) => {
+        if (!box) return;
+        e.preventDefault();
+        const i = +hd.dataset.i;
+        const sx = e.clientX, sy = e.clientY, start = [...quad[i]];
+        hd.setPointerCapture(e.pointerId);
+        hd.classList.add('on');
+        showLoupe(i);
+        const move = (ev) => {
+          const nx = Math.min(1, Math.max(0, start[0] + (ev.clientX - sx) / box.w));
+          const ny = Math.min(1, Math.max(0, start[1] + (ev.clientY - sy) / box.h));
+          const q = quad.map((p) => [...p]);
+          q[i] = [nx, ny];
+          if (convex(q)) { quad = q; draw(); showLoupe(i); }
+        };
+        const up = () => {
+          hd.classList.remove('on');
+          loupe.hidden = true;
+          hd.removeEventListener('pointermove', move);
+          hd.removeEventListener('pointerup', up);
+          hd.removeEventListener('pointercancel', up);
+        };
+        hd.addEventListener('pointermove', move);
+        hd.addEventListener('pointerup', up);
+        hd.addEventListener('pointercancel', up);
+      });
+    });
+
+    m.addEventListener('click', async (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (!a) return;
+      if (a === 'cancel') close(false);
+      else if (a === 'full') { quad = full(); draw(); }
+      else if (a === 'auto') {
+        toast('Procurando a página…', 1500);
+        try {
+          const r = await withTimeout(proc.call({ type: 'detect', raw }), 20000);
+          if (r.quad) { quad = r.quad; draw(); } else toast('Não achei a página. Ajuste os cantos à mão.', 3000);
+        } catch (err) { toast('Não consegui detectar agora.'); }
+      } else if (a === 'save') {
+        const isFull = quad.every((p, i) => Math.abs(p[0] - full()[i][0]) < 0.003 && Math.abs(p[1] - full()[i][1]) < 0.003);
+        if (isFull) { page.quad = null; delete page.quadManual; }
+        else { page.quad = quad.map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)]); page.quadManual = true; }
+        await db.updatePage(page);
+        toast('Corte salvo. Tratando a página…');
+        close(true);
+      }
+    });
+    window.addEventListener('resize', layout);
+    img.onload = layout;
+    img.src = url;
+  });
 }
 
 async function viewer(session, page) {

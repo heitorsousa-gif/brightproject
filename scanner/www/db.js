@@ -126,12 +126,16 @@ export async function getBlob(key) {
 }
 
 // Grava a foto bruta + miniatura da pré-visualização numa única transação.
-export async function addPage(session, { raw, ref, order, split }) {
+// quad: contorno da página (0 a 1) que estava na tela na hora da foto;
+// null = foto inteira; undefined = descobrir sozinho (fotos antigas).
+export async function addPage(session, { raw, ref, order, split, quad, src }) {
   const id = uid();
   const page = {
     id, sessionId: session.id, order, created: Date.now(),
     split: !!split, rotate: 0, procKey: null, parts: [], rawSize: raw.size,
   };
+  if (quad !== undefined) page.quad = quad;
+  if (src) page.src = src;
   const t = await tx(['pages', 'blobs', 'sessions'], 'readwrite');
   t.objectStore('blobs').put(raw, 'raw:' + id);
   if (ref) t.objectStore('blobs').put(ref, 'ref:' + id);
@@ -143,7 +147,7 @@ export async function addPage(session, { raw, ref, order, split }) {
 }
 
 // Refazer: troca a foto de uma página existente.
-export async function replaceRaw(page, { raw, ref, split }) {
+export async function replaceRaw(page, { raw, ref, split, quad, src }) {
   const t = await tx(['pages', 'blobs'], 'readwrite');
   const bs = t.objectStore('blobs');
   bs.put(raw, 'raw:' + page.id);
@@ -151,6 +155,9 @@ export async function replaceRaw(page, { raw, ref, split }) {
   bs.delete('thumb:' + page.id); bs.delete('p0:' + page.id); bs.delete('p1:' + page.id);
   page.procKey = null; page.parts = []; page.rawSize = raw.size; page.split = !!split; page.rotate = 0;
   page.created = Date.now();
+  delete page.quad; delete page.quadManual; delete page.src;
+  if (quad !== undefined) page.quad = quad;
+  if (src) page.src = src;
   t.objectStore('pages').put(page);
   await done(t);
   return page;

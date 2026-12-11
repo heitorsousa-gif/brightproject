@@ -47,6 +47,24 @@ self.onmessage = async (ev) => {
       const res = await processPage(msg);
       const transfer = [];
       self.postMessage({ id: msg.id, ok: true, ...res }, transfer);
+    } else if (msg.type === 'detect') {
+      // Contorno automático de uma foto guardada (tela "Ajustar corte").
+      await cvReady;
+      let quad = null;
+      if (cvState === 'ready') {
+        const bmp = await createImageBitmap(msg.raw);
+        const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+        const c = new OffscreenCanvas(Math.round(bmp.width * k), Math.round(bmp.height * k));
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(bmp, 0, 0, c.width, c.height);
+        bmp.close();
+        const src = cv.matFromImageData(g.getImageData(0, 0, c.width, c.height));
+        let q = detectQuad(src, { center: true });
+        if (q) q = refineQuad(src, q);
+        src.delete();
+        if (q) quad = q.map(([x, y]) => [x / c.width, y / c.height]);
+      }
+      self.postMessage({ id: msg.id, ok: true, quad });
     } else if (msg.type === 'analyze') {
       // Quadro pequeno da pré-visualização: assinatura de movimento (64x48)
       // e, se pedido e o OpenCV já carregou, o contorno da página.
@@ -63,7 +81,7 @@ self.onmessage = async (ev) => {
         const g = c.getContext('2d', { willReadFrequently: true });
         g.drawImage(bm, 0, 0);
         const src = cv.matFromImageData(g.getImageData(0, 0, c.width, c.height));
-        const q = detectQuad(src);
+        const q = detectQuad(src, { center: true });
         src.delete();
         if (q) quad = q.map(([x, y]) => [x / c.width, y / c.height]);
       }
@@ -111,24 +129,25 @@ async function processPage({ raw, ref, opts }) {
   let cropped = false;
 
   if (hasCV) {
-    let src = cv.matFromImageData(mg.getImageData(0, 0, mw, mh));
+    const src = cv.matFromImageData(mg.getImageData(0, 0, mw, mh));
     mc.width = mc.height = 1; // libera memória do canvas
 
-    // 2. Rotação manual (sessão + página).
-    const rot = ((opts.rotate || 0) % 360 + 360) % 360;
-    if (rot) {
-      const r = new cv.Mat();
-      const code = rot === 90 ? cv.ROTATE_90_CLOCKWISE : rot === 180 ? cv.ROTATE_180 : cv.ROTATE_90_COUNTERCLOCKWISE;
-      cv.rotate(src, r, code);
-      src.delete();
-      src = r;
-    }
-
-    // 3. Corte e endireitamento.
+    // 2. Corte e endireitamento. O contorno vem, nesta ordem, de:
+    //    ajuste manual > contorno que estava na tela na hora da foto
+    //    (refinado na foto grande) > detecção automática (fotos antigas).
+    //    quad === null: a pessoa fotografou sem contorno, vai a foto inteira.
     const split = !!opts.split;
     let page = null;
     if (opts.crop) {
-      const quad = detectQuad(src);
+      let quad = null;
+      if (Array.isArray(opts.quad)) {
+        const pq = opts.quad.map(([x, y]) => [x * src.cols, y * src.rows]);
+        if (opts.quadManual) quad = pq;
+        else quad = refineQuad(src, detectQuad(src, { prior: pq }) || pq);
+      } else if (opts.quad === undefined) {
+        quad = detectQuad(src, { center: true });
+        if (quad) quad = refineQuad(src, quad);
+      }
       if (quad) {
         page = warpQuad(src, quad, opts.maxSide, split);
         cropped = true;
@@ -136,6 +155,16 @@ async function processPage({ raw, ref, opts }) {
     }
     if (!page) page = resizeCap(src, opts.maxSide, split);
     src.delete();
+
+    // 3. Rotação manual (sessão + página), depois do corte.
+    const rot = ((opts.rotate || 0) % 360 + 360) % 360;
+    if (rot) {
+      const r = new cv.Mat();
+      const code = rot === 90 ? cv.ROTATE_90_CLOCKWISE : rot === 180 ? cv.ROTATE_180 : cv.ROTATE_90_COUNTERCLOCKWISE;
+      cv.rotate(page, r, code);
+      page.delete();
+      page = r;
+    }
 
     // 4. Página dupla: divide na dobra do livro.
     const halves = [];
@@ -288,7 +317,10 @@ function ncc(a, b) {
 
 /* ------------------------------------------------------- detecção da página */
 
-function detectQuad(rgba) {
+// Procura a página. Sem "prior": a página precisa conter o centro da foto
+// (é para onde a pessoa aponta). Com "prior" (o contorno que estava na tela
+// na hora da foto): escolhe o candidato mais parecido com ele, ou nenhum.
+function detectQuad(rgba, { prior = null, center = true } = {}) {
   const longS = Math.max(rgba.cols, rgba.rows);
   const k = Math.min(1, 720 / longS);
   const small = new cv.Mat();
@@ -305,14 +337,15 @@ function detectQuad(rgba) {
   const sat = ch.get(1);
   small.delete(); rgb.delete(); hsv.delete();
 
-  const area = gray.cols * gray.rows;
+  const W = gray.cols, H = gray.rows;
+  const area = W * H;
   const cands = [];
 
   const blur = new cv.Mat();
   cv.GaussianBlur(gray, blur, new cv.Size(5, 5), 0);
 
   // Estratégia A: bordas (Canny) em dois níveis de sensibilidade.
-  for (const [lo, hi] of [[30, 90], [60, 180]]) {
+  for (const [lo, hi] of [[12, 36], [30, 90], [60, 180]]) {
     const edges = new cv.Mat();
     cv.Canny(blur, edges, lo, hi);
     const kern = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3));
@@ -322,33 +355,196 @@ function detectQuad(rgba) {
     edges.delete();
   }
 
-  // Estratégia B: papel claro e pouco saturado contra o fundo (Otsu).
-  const paper = new cv.Mat();
-  // brilho menos saturação: papel fica alto, madeira/tecido fica baixo
-  cv.addWeighted(blur, 1.0, sat, -0.6, 0, paper);
-  const thr = new cv.Mat();
-  cv.threshold(paper, thr, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
-  const kc = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(11, 11));
-  cv.morphologyEx(thr, thr, cv.MORPH_CLOSE, kc);
-  cv.morphologyEx(thr, thr, cv.MORPH_OPEN, kc);
-  kc.delete();
-  collectQuads(thr, cv.RETR_EXTERNAL, area, cands);
-  paper.delete(); thr.delete();
+  // Estratégia B: região clara contra o fundo (Otsu), com e sem peso da
+  // saturação (papel branco em mesa colorida / página colorida em fundo escuro).
+  for (const ws of [0.6, 0]) {
+    const paper = new cv.Mat();
+    if (ws) cv.addWeighted(blur, 1.0, sat, -ws, 0, paper); else blur.copyTo(paper);
+    const thr = new cv.Mat();
+    cv.threshold(paper, thr, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+    const kc = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(11, 11));
+    cv.morphologyEx(thr, thr, cv.MORPH_CLOSE, kc);
+    cv.morphologyEx(thr, thr, cv.MORPH_OPEN, kc);
+    kc.delete();
+    collectQuads(thr, cv.RETR_EXTERNAL, area, cands);
+    paper.delete(); thr.delete();
+  }
 
-  // Pontua cada candidato: página = área grande, interior claro e pouco
-  // colorido (papel) e contraste com a faixa logo do lado de fora.
+  // Pontua cada candidato: área, interior com cara de papel, contraste com
+  // a faixa de fora e, principalmente, se cada um dos 4 lados está em cima
+  // de uma borda de verdade (degrau de brilho constante ao longo do lado).
+  const g = blur.data;
+  const pr = prior ? prior.map(([x, y]) => [x * k, y * k]) : null;
+  const diag = Math.hypot(W, H);
   let best = null;
   cands.sort((a, b) => b.area - a.area);
-  for (const cd of dedupe(cands).slice(0, 8)) {
-    const sc = scoreQuad(cd.pts, blur, sat, area);
-    if (sc > 0 && (!best || sc > best.score)) best = { ...cd, score: sc };
+  for (const cd of dedupe(cands).slice(0, 14)) {
+    if (!pr && center && !insideQuad(cd.pts, W / 2, H / 2)) continue;
+    let near = 0;
+    if (pr) {
+      near = cd.pts.reduce((a, p, i) => a + dist(p, pr[i]), 0) / 4 / diag;
+      if (near > 0.035) continue;
+    }
+    const sides = sideScores(cd.pts, g, W, H);
+    const minSide = Math.min(...sides);
+    if (minSide < 0.22) continue;
+    const meanSide = sides.reduce((a, v) => a + v, 0) / 4;
+    let sc = scoreQuad(cd.pts, blur, sat, area);
+    if (sc <= 0) continue;
+    sc *= (0.35 + meanSide) * (0.6 + minSide);
+    if (pr) sc /= (0.01 + near);
+    if (!best || sc > best.score) best = { ...cd, score: sc };
   }
   blur.delete(); gray.delete(); sat.delete(); ch.delete();
   if (!best) return null;
-  // Recolhe 0,6% em direção ao centro para não pegar a borda do fundo.
-  const q = best.pts;
+  return best.pts.map(([x, y]) => [x / k, y / k]);
+}
+
+function insideQuad(q, x, y) {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) % 4];
+    const c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    const s = Math.sign(c);
+    if (s === 0) continue;
+    if (sign === 0) sign = s; else if (s !== sign) return false;
+  }
+  return true;
+}
+
+// Para cada lado: fração dos pontos com um degrau de brilho logo ali
+// (sempre no mesmo sentido, como a borda de uma folha) ou um vinco escuro
+// (como a dobra do livro). Um lado que atravessa teclado, mesa ou texto não
+// tem esse padrão e derruba o candidato.
+function sideScores(q, g, W, H) {
   const cx = q.reduce((a, v) => a + v[0], 0) / 4, cy = q.reduce((a, v) => a + v[1], 0) / 4;
-  return q.map(([x, y]) => [(cx + (x - cx) * 0.988) / k, (cy + (y - cy) * 0.988) / k]);
+  const t = Math.max(3, Math.round(Math.hypot(W, H) * 0.006));
+  const at = (x, y) => {
+    const xi = Math.round(x), yi = Math.round(y);
+    return xi < 0 || yi < 0 || xi >= W || yi >= H ? -1 : g[yi * W + xi];
+  };
+  const out = [];
+  const N = 40;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) % 4];
+    const len = dist(a, b) || 1;
+    const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+    let nx = uy, ny = -ux;
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    if (nx * (mx - cx) + ny * (my - cy) < 0) { nx = -nx; ny = -ny; } // aponta para fora
+    let hits = 0, sgn = 0, valley = 0;
+    for (let j = 0; j < N; j++) {
+      const s = 0.08 + 0.84 * j / (N - 1);
+      const px = a[0] + (b[0] - a[0]) * s, py = a[1] + (b[1] - a[1]) * s;
+      let bd = 0, bv = 0;
+      for (let o = -t; o <= t; o++) {
+        const qx = px + nx * o, qy = py + ny * o;
+        const p1 = at(qx + nx * 2, qy + ny * 2), p0 = at(qx - nx * 2, qy - ny * 2), pc = at(qx, qy);
+        if (p1 < 0 || p0 < 0 || pc < 0) continue;
+        const d = p1 - p0;
+        if (Math.abs(d) > Math.abs(bd)) bd = d;
+        const v1 = at(qx + nx * 4, qy + ny * 4), v0 = at(qx - nx * 4, qy - ny * 4);
+        if (v1 >= 0 && v0 >= 0) bv = Math.max(bv, Math.min(v1, v0) - pc);
+      }
+      if (Math.abs(bd) >= 7) { hits++; sgn += Math.sign(bd); }
+      if (bv >= 8) valley++;
+    }
+    const step = hits ? (hits / N) * (Math.abs(sgn) / hits) : 0;
+    out.push(Math.max(step, 0.85 * valley / N));
+  }
+  return out;
+}
+
+// Ajuste fino na foto grande: cada lado "gruda" na borda real mais próxima
+// (reta ajustada por mínimos quadrados) e os cantos saem do cruzamento das
+// retas. Se algo sair estranho, fica o contorno original.
+function refineQuad(src, q) {
+  const longS = Math.max(src.cols, src.rows);
+  const k = Math.min(1, 1600 / longS);
+  const small = new cv.Mat();
+  cv.resize(src, small, new cv.Size(Math.round(src.cols * k), Math.round(src.rows * k)), 0, 0, cv.INTER_AREA);
+  const gray = new cv.Mat();
+  cv.cvtColor(small, gray, cv.COLOR_RGBA2GRAY);
+  small.delete();
+  cv.GaussianBlur(gray, gray, new cv.Size(5, 5), 0);
+  const W = gray.cols, H = gray.rows, g = gray.data;
+  const at = (x, y) => {
+    const xi = Math.round(x), yi = Math.round(y);
+    return xi < 0 || yi < 0 || xi >= W || yi >= H ? -1 : g[yi * W + xi];
+  };
+  const p = q.map(([x, y]) => [x * k, y * k]);
+  const diag = Math.hypot(W, H);
+  const t = Math.max(4, Math.round(diag * 0.008));
+  const cx = p.reduce((a, v) => a + v[0], 0) / 4, cy = p.reduce((a, v) => a + v[1], 0) / 4;
+  const lines = [];
+  for (let i = 0; i < 4; i++) {
+    const a = p[i], b = p[(i + 1) % 4];
+    const len = dist(a, b) || 1;
+    const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+    let nx = uy, ny = -ux;
+    if (nx * ((a[0] + b[0]) / 2 - cx) + ny * ((a[1] + b[1]) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+    const samples = [];
+    const N = 60;
+    for (let j = 0; j < N; j++) {
+      const s = 0.1 + 0.8 * j / (N - 1);
+      const px = a[0] + (b[0] - a[0]) * s, py = a[1] + (b[1] - a[1]) * s;
+      let bd = 0, bo = 0;
+      for (let o = -t; o <= t; o++) {
+        const p1 = at(px + nx * (o + 2), py + ny * (o + 2)), p0 = at(px + nx * (o - 2), py + ny * (o - 2));
+        if (p1 < 0 || p0 < 0) continue;
+        const d = p1 - p0;
+        if (Math.abs(d) > Math.abs(bd)) { bd = d; bo = o; }
+      }
+      if (Math.abs(bd) >= 10) samples.push({ x: px + nx * bo, y: py + ny * bo, s: Math.sign(bd) });
+    }
+    // só os pontos com o sentido de degrau da maioria
+    const maj = Math.sign(samples.reduce((acc, v) => acc + v.s, 0)) || 1;
+    let pts = samples.filter((v) => v.s === maj);
+    if (pts.length < N * 0.4) { lines.push(null); continue; }
+    let line = null;
+    for (let it = 0; it < 3; it++) {
+      line = fitLine(pts);
+      if (!line) break;
+      const keep = pts.filter((v) => Math.abs((v.x - line.x0) * line.nx + (v.y - line.y0) * line.ny) < 2.5);
+      if (keep.length < N * 0.35 || keep.length === pts.length) break;
+      pts = keep;
+    }
+    lines.push(line);
+  }
+  gray.delete();
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    const l1 = lines[(i + 3) % 4], l2 = lines[i];
+    let c = p[i];
+    if (l1 && l2) {
+      const x = intersect(l1, l2);
+      if (x && dist(x, p[i]) < diag * 0.02) c = x;
+    }
+    out.push(c);
+  }
+  if (!saneQuad(out, W * 1.0, H * 1.0, true)) return q;
+  return out.map(([x, y]) => [x / k, y / k]);
+}
+
+function fitLine(pts) {
+  const n = pts.length;
+  if (n < 2) return null;
+  let mx = 0, my = 0;
+  for (const v of pts) { mx += v.x; my += v.y; }
+  mx /= n; my /= n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const v of pts) { const dx = v.x - mx, dy = v.y - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  // direção principal (autovetor da maior variância)
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const dx = Math.cos(th), dy = Math.sin(th);
+  return { x0: mx, y0: my, dx, dy, nx: -dy, ny: dx };
+}
+
+function intersect(l1, l2) {
+  const den = l1.dx * l2.dy - l1.dy * l2.dx;
+  if (Math.abs(den) < 1e-6) return null;
+  const t = ((l2.x0 - l1.x0) * l2.dy - (l2.y0 - l1.y0) * l2.dx) / den;
+  return [l1.x0 + l1.dx * t, l1.y0 + l1.dy * t];
 }
 
 function dedupe(cands) {
@@ -376,7 +572,7 @@ function scoreQuad(pts, gray, sat, imgArea) {
   const ringPx = cv.countNonZero(outer);
   const outG = ringPx > 50 ? cv.mean(gray, outer)[0] : inG - 25; // página encostada na borda da foto
   inner.delete(); outer.delete(); k.delete(); poly.delete(); pv.delete();
-  const paper = (inG / 255) * (1 - inS / 255);
+  const paper = (inG / 255) * (1 - 0.5 * inS / 255);
   const contrast = (inG - outG) / 255;
   if (contrast < 0.02 && paper < 0.55) return 0;
   return Math.sqrt(polyArea(pts) / imgArea) * (0.3 + paper) * (0.25 + Math.max(0, contrast) * 3);
@@ -452,11 +648,11 @@ function polyArea(p) {
   return Math.abs(a) / 2;
 }
 
-function saneQuad(p, W, H) {
+function saneQuad(p, W, H, loose = false) {
   // Um lado inteiro colado na borda da foto = contorno da própria imagem
   // (mesa, fundo), não de uma página.
   const mx = W * 0.015, my = H * 0.015;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 4 && !loose; i++) {
     const a = p[i], b = p[(i + 1) % 4];
     if ((a[0] < mx && b[0] < mx) || (a[0] > W - mx && b[0] > W - mx) ||
         (a[1] < my && b[1] < my) || (a[1] > H - my && b[1] > H - my)) return false;

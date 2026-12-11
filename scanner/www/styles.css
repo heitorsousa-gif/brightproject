@@ -138,3 +138,27 @@ h3 { font-size: 1rem; margin: 20px 0 8px; color: var(--muted); text-transform: u
 .cam-error { position: absolute; left: 16px; right: 16px; top: 30%; background: rgba(20, 32, 43, .95); padding: 18px; border-radius: 16px; line-height: 1.4; }
 .update { display: flex; gap: 12px; align-items: center; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: var(--r); padding: 12px 14px; margin: 4px 0 12px; line-height: 1.35; }
 .update .btn { flex: none; }
+
+/* câmera nativa: a imagem fica atrás da página, que fica transparente */
+html.native-cam, html.native-cam body, html.native-cam .cam { background: transparent !important; }
+
+/* editor de corte */
+.modal.editor { background: #0d1117; align-items: stretch; }
+.ed { display: flex; flex-direction: column; width: 100%; height: 100%; color: #fff; padding: calc(10px + var(--sat)) 12px calc(12px + var(--sab)); }
+.ed-top { display: flex; flex-direction: column; gap: 2px; padding: 4px 4px 10px; font-size: 1.1rem; }
+.ed-top .muted { color: #b0bec5; }
+.ed-stage { position: relative; flex: 1; min-height: 0; touch-action: none; user-select: none; }
+.ed-stage img, .ed-stage svg { position: absolute; display: block; }
+.ed-stage svg { overflow: visible; pointer-events: none; }
+#edPoly { fill: rgba(80, 220, 120, .12); stroke: rgb(80, 220, 120); stroke-width: 2.5; stroke-linejoin: round; }
+.ed-h { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; touch-action: none; }
+.ed-h::after { content: ""; position: absolute; left: 14px; top: 14px; width: 24px; height: 24px; border-radius: 50%; border: 3px solid rgb(80, 220, 120); background: rgba(80, 220, 120, .25); box-sizing: border-box; }
+.ed-h.on::after { background: rgba(80, 220, 120, .6); }
+.ed-loupe { position: absolute; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 3px solid #fff; background-repeat: no-repeat; box-shadow: 0 4px 16px rgba(0,0,0,.6); pointer-events: none; z-index: 2; }
+.ed-loupe::before, .ed-loupe::after { content: ""; position: absolute; background: rgba(255, 64, 64, .9); }
+.ed-loupe::before { left: 69px; top: 40px; width: 2px; height: 60px; }
+.ed-loupe::after { top: 69px; left: 40px; height: 2px; width: 60px; }
+.ed-tools { display: flex; gap: 10px; margin-top: 10px; }
+.ed .btn { background: #1c2733; color: #fff; border-color: #33414f; }
+.ed .btn.primary { background: var(--primary); border-color: var(--primary); }
+.ed-bottom { margin-top: 10px; }
