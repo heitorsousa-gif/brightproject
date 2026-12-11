@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14202b">
+  <meta name="description" content="Digitalize livros inteiros com o celular, sem perder fotos, e exporte em PDF.">
+  <title>Scanner de Livros</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="view"><div class="page"><p class="muted">Carregando…</p></div></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>Ative o JavaScript para usar o scanner.</noscript>
+  <script src="vendor/capacitor.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

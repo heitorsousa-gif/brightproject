@@ -1,0 +1,9 @@
+{
+  "appId": "com.brightproject.scanner",
+  "appName": "Scanner de Livros",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}
