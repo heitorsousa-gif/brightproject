@@ -175,3 +175,13 @@ html.native-cam, html.native-cam body, html.native-cam .cam, html.native-cam .vf
 .ed .btn { background: #1c2733; color: #fff; border-color: #33414f; }
 .ed .btn.primary { background: var(--primary); border-color: var(--primary); }
 .ed-bottom { margin-top: 10px; }
+
+/* menu de versões */
+.ver-list { margin: 10px 0 4px; max-height: 52vh; overflow-y: auto; }
+.ver-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 2px; border-bottom: 1px solid #e3e3e3; line-height: 1.35; }
+.ver-row .btn { flex: none; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: #eee; color: #333; vertical-align: 1px; }
+.tag.ok { background: #e8f5e9; color: #1b5e20; }
+.tag.cur { background: #e3f2fd; color: #0d47a1; }
+.tag.new { background: #fff3e0; color: #e65100; }
+#verBody > .btn.big { width: 100%; margin: 6px 0 4px; }

@@ -175,6 +175,118 @@ const updater = {
   },
 };
 
+/* ------------------------------------------------- menu de versões */
+// Lista as versões publicadas a partir da estável (marcada no arquivo
+// versoes.json do branch "versoes" do repositório). A pessoa escolhe qual
+// usar; nada muda sozinho. Livros e fotos ficam no aparelho e não mudam.
+const CANAL_URL = `https://raw.githubusercontent.com/${UPDATE_REPO}/versoes/versoes.json`;
+const CANAL_PADRAO = { estavel: '1.2.6', estaveis: ['1.2.6'], minima: '1.2.6', notas: {} };
+
+const versions = {
+  async load() {
+    const [rr, cr] = await Promise.all([
+      fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=50`, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } }),
+      fetch(`${CANAL_URL}?t=${Date.now()}`, { cache: 'no-store' }).catch(() => null),
+    ]);
+    if (!rr.ok) throw new Error('GitHub respondeu ' + rr.status);
+    const rels = await rr.json();
+    let canal = CANAL_PADRAO;
+    try { if (cr && cr.ok) canal = { ...CANAL_PADRAO, ...(await cr.json()) }; } catch (e) { /* fica o padrão */ }
+    const min = parseVer(canal.minima) || [0, 0, 0];
+    const estaveis = new Set([...(canal.estaveis || []), canal.estavel].filter(Boolean));
+    const list = [];
+    for (const rel of rels) {
+      if (rel.draft || rel.prerelease) continue;
+      const v = parseVer(rel.tag_name);
+      if (!v || cmpVer(v, min) < 0) continue;
+      const ver = v.join('.');
+      const body = rel.body || '';
+      const sum = /web-sha256:\s*([0-9a-f]{64})/i.exec(body);
+      const nota = ((canal.notas || {})[ver] || (/^notas:\s*(.+)$/im.exec(body) || [])[1] || '').trim();
+      list.push({
+        v, ver, nota, stable: estaveis.has(ver),
+        date: rel.published_at || rel.created_at || '',
+        web: (rel.assets || []).find((a) => a.name === 'web.zip'),
+        apk: (rel.assets || []).find((a) => a.name.endsWith('.apk')),
+        sum: sum ? sum[1].toLowerCase() : '',
+      });
+    }
+    list.sort((a, b) => cmpVer(b.v, a.v));
+    const est = parseVer(canal.estavel);
+    return { list, estavel: est ? est.join('.') : '' };
+  },
+  // Troca para a versão escolhida. Pacote web: baixa (conferindo o SHA-256)
+  // e reinicia o app nela. Se a parte Android for outra, abre o APK.
+  async use(info) {
+    const cur = await Updater.current();
+    const nativeV = parseVer(cur.native);
+    const sameNative = nativeV && info.v[0] === nativeV[0] && info.v[1] === nativeV[1];
+    if (!sameNative || !info.web || !info.sum) {
+      if (info.apk) { location.href = info.apk.browser_download_url; return 'apk'; }
+      throw new Error('esta versão não pode ser instalada por aqui');
+    }
+    const list = (await Updater.list().catch(() => ({ bundles: [] }))).bundles || [];
+    let b = list.find((x) => x.version === info.ver && x.status !== 'error');
+    if (!b) b = await Updater.download({ url: info.web.browser_download_url, version: info.ver, checksum: info.sum });
+    await Updater.set({ id: b.id }); // reinicia o app na versão escolhida
+    return 'ok';
+  },
+};
+
+function openVersions() {
+  const fmtDate = (d) => { const t = new Date(d); return isNaN(t) ? '' : t.toLocaleDateString('pt-BR'); };
+  return modal(`<h2>Versões</h2>
+    <p class="muted small">Instalada agora: <b>${esc(updater.current || '?')}</b>. O app só troca de versão quando você escolhe aqui. Livros e fotos não mudam.</p>
+    <div id="verBody"><p>Procurando versões…</p></div>
+    <p class="small" id="verMsg" aria-live="polite"></p>
+    <div class="row"><button class="btn" data-v="">Fechar</button></div>`, {
+    onOpen: async (m) => {
+      const body = $('#verBody', m), msg = $('#verMsg', m);
+      let data;
+      try { data = await versions.load(); } catch (e) {
+        body.innerHTML = `<p>Não consegui ver as versões agora (${esc(String(e && e.message || e))}). Confira a internet e tente de novo.</p>`;
+        return;
+      }
+      const cur = updater.current;
+      const newest = data.list[0];
+      const stable = data.list.find((x) => x.ver === data.estavel);
+      let html = '';
+      if (stable && stable.ver !== cur) {
+        html += `<button class="btn primary big" data-use="${esc(stable.ver)}">Voltar para a estável (${esc(stable.ver)})</button>`;
+      }
+      if (!data.list.length) html += '<p>Nenhuma versão publicada ainda.</p>';
+      html += '<div class="ver-list">' + data.list.map((x) => {
+        const tags = [
+          x.stable ? '<span class="tag ok">estável</span>' : '',
+          x.ver === cur ? '<span class="tag cur">instalada</span>' : '',
+          x === newest && !x.stable ? '<span class="tag new">mais nova</span>' : '',
+        ].join(' ');
+        const btn = x.ver === cur ? '' : `<button class="btn small" data-use="${esc(x.ver)}">Usar</button>`;
+        return `<div class="ver-row"><div><b>${esc(x.ver)}</b> ${tags}<br><span class="small muted">${esc(fmtDate(x.date))}${x.nota ? ' · ' + esc(x.nota) : ''}</span></div>${btn}</div>`;
+      }).join('') + '</div>';
+      body.innerHTML = html;
+      const buttons = () => Array.from(body.querySelectorAll('[data-use]'));
+      body.onclick = async (e) => {
+        const b = e.target.closest('[data-use]');
+        if (!b) return;
+        const info = data.list.find((x) => x.ver === b.dataset.use);
+        if (!info) return;
+        const aviso = info.stable ? '' : ' Se algo der errado, volte aqui e toque em "Voltar para a estável".';
+        if (!(await confirmBox(`Trocar para a versão ${info.ver}? Livros e fotos continuam iguais. O app vai reiniciar.${aviso}`, 'Trocar'))) return;
+        for (const x of buttons()) x.disabled = true;
+        msg.textContent = 'Baixando a versão ' + info.ver + '…';
+        try {
+          const r = await versions.use(info);
+          msg.textContent = r === 'apk' ? 'Abrindo o download do APK. Depois toque em Instalar.' : 'Reiniciando…';
+        } catch (err) {
+          msg.textContent = 'Não deu certo: ' + String(err && err.message || err);
+          for (const x of buttons()) x.disabled = false;
+        }
+      };
+    },
+  });
+}
+
 function updateBanner(st) {
   if (!st) return '';
   return st.kind === 'web'
@@ -426,7 +538,7 @@ async function homeView() {
     ${native || info.persisted ? '' : 'Dica: instale o app na tela inicial (menu do navegador &gt; Instalar app) para proteger as fotos contra limpeza automática.'}</p>
     <p class="muted small" id="verSlot">${updater.current ? `Versão ${esc(updater.current)}` : ''}</p>
     <p class="muted small">A detecção de página usa uma rede treinada também com o conjunto SmartDoc 2015 (Burie, Chazalon et al., ICDAR 2015, licença CC BY 4.0).</p>
-    ${native ? '<button class="btn small" id="checkUpd">Procurar nova versão</button> <span class="muted small" id="updMsg"></span>' : ''}
+    ${native ? '<button class="btn small" id="checkUpd">Versões</button> <span class="muted small">atualizar ou voltar para a estável</span>' : ''}
   </div>`;
   const wireUpdate = () => {
     const b = $('#applyUpdate');
@@ -441,16 +553,7 @@ async function homeView() {
   });
   cleanup = () => offUpd();
   const cb = $('#checkUpd');
-  if (cb) cb.onclick = async () => {
-    cb.disabled = true;
-    $('#updMsg').textContent = 'Procurando…';
-    await updater.check(true);
-    cb.disabled = false;
-    const m = $('#updMsg');
-    if (!m) return;
-    m.textContent = updater.state ? 'Versão nova encontrada: veja o aviso verde no topo.' : updater.error ? 'Não consegui verificar: ' + updater.error : 'O app já está na versão mais nova.';
-    if (updater.state) window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  if (cb) cb.onclick = () => openVersions();
   $('#new').onclick = async () => {
     const name = await ask('Nome do livro', '', 'Criar');
     if (!name) return;
