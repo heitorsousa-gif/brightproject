@@ -47,6 +47,9 @@ Tudo roda no celular, sem internet (a internet só é usada para buscar atualiza
 - detecção da página: uma rede neural pequena (`www/pagenet.bin`, 143 mil parâmetros) marca
   a região da folha e o OpenCV encaixa os cantos nas bordas reais; depois, correção de
   perspectiva (OpenCV 4.12, licença Apache 2.0);
+- página dupla com o livro deitado ou de cabeça para baixo: outra rede pequena
+  (`www/orinet.bin`, 12 mil parâmetros) olha pedaços do texto e diz o giro que falta;
+  o app gira a foto, refaz o contorno e só então separa as duas páginas;
 - remoção de sombras e luz desigual, papel branco e texto escuro, preservando
   ilustrações coloridas; nitidez leve e compressão JPEG;
 - PDF montado com os JPEG sem recompressão, em partes.
@@ -57,6 +60,7 @@ www/                 o app (telas, câmera, tratamento de imagem, PDF)
   db.js              armazenamento (IndexedDB)
   worker.js          tratamento de imagem em segundo plano (OpenCV)
   pagenet.js/.bin    rede neural que acha a página na foto
+  orinet.js/.bin     rede neural que acha o lado de cima do texto (página dupla)
   pdf.js             gerador de PDF
 android/             projeto Android (Capacitor)
 native-level         nível da parte Android: aumente quando mudar algo em android/

@@ -48,6 +48,12 @@ const netReady = (async () => {
     console.warn('rede da página não carregou', e);
     netState = 'failed';
   }
+  try {
+    importScripts('orinet.js');
+    await OriNet.load('orinet.bin');
+  } catch (e) {
+    console.warn('rede de orientação não carregou', e);
+  }
 })();
 
 self.onmessage = async (ev) => {
@@ -143,6 +149,7 @@ async function processPage({ raw, ref, opts }) {
   const hasCV = cvState === 'ready';
   let parts = [];
   let cropped = false;
+  let turned = 0;
 
   if (hasCV) {
     const src = cv.matFromImageData(mg.getImageData(0, 0, mw, mh));
@@ -170,7 +177,6 @@ async function processPage({ raw, ref, opts }) {
       }
     }
     if (!page) page = resizeCap(src, opts.maxSide, split);
-    src.delete();
 
     // 3. Rotação manual (sessão + página), depois do corte.
     const rot = ((opts.rotate || 0) % 360 + 360) % 360;
@@ -181,6 +187,41 @@ async function processPage({ raw, ref, opts }) {
       page.delete();
       page = r;
     }
+
+    // 3b. Página dupla com o livro deitado ou de cabeça para baixo na foto:
+    //     a rede de orientação olha pedaços do texto e diz o giro que falta.
+    //     Livro deitado: gira a foto inteira e refaz o contorno, porque o
+    //     detector acha melhor as bordas do livro em pé.
+    if (split && !opts.noAutoTurn) {
+      const fix = textTurn(page);
+      const total = (rot + fix) % 360;
+      if (fix || total % 180) {
+        turned = fix;
+        let redone = null;
+        if (total % 180 && cropped && opts.crop && !opts.quadManual) {
+          const rs = rotMat(src, total);
+          let quad = null;
+          if (Array.isArray(opts.quad)) {
+            const pq = orderQuad(rotPts(opts.quad.map(([x, y]) => [x * src.cols, y * src.rows]), total, src.cols, src.rows));
+            quad = refineQuad(rs, detectQuad(rs, { prior: pq }) || pq);
+          } else {
+            quad = detectQuad(rs, { center: true });
+            if (quad) quad = refineQuad(rs, quad);
+          }
+          if (quad) redone = warpQuad(rs, quad, opts.maxSide, split);
+          rs.delete();
+        }
+        if (redone) {
+          page.delete();
+          page = redone;
+        } else if (fix) {
+          const r = rotMat(page, fix);
+          page.delete();
+          page = r;
+        }
+      }
+    }
+    src.delete();
 
     // 4. Página dupla: divide na dobra do livro.
     const halves = [];
@@ -220,7 +261,7 @@ async function processPage({ raw, ref, opts }) {
   }
 
   const thumb = await makeThumb(parts.map((p) => p.blob));
-  return { parts, thumb, master, cropped, autoRot };
+  return { parts, thumb, master, cropped, autoRot, turned };
 }
 
 function rotateCanvas(c, rot) {
@@ -1296,6 +1337,65 @@ function resizeCap(src, maxSide, split) {
   if (k >= 1) { src.copyTo(dst); return dst; }
   cv.resize(src, dst, new cv.Size(Math.round(src.cols * k), Math.round(src.rows * k)), 0, 0, cv.INTER_AREA);
   return dst;
+}
+
+// Cópia girada no sentido horário (0, 90, 180 ou 270 graus).
+function rotMat(m, deg) {
+  const r = new cv.Mat();
+  if (!deg) { m.copyTo(r); return r; }
+  cv.rotate(m, r, deg === 90 ? cv.ROTATE_90_CLOCKWISE : deg === 180 ? cv.ROTATE_180 : cv.ROTATE_90_COUNTERCLOCKWISE);
+  return r;
+}
+
+// Pontos de uma imagem W x H levados para a mesma imagem girada (horário).
+function rotPts(pts, deg, W, H) {
+  return pts.map(([x, y]) => (deg === 90 ? [H - 1 - y, x] : deg === 180 ? [W - 1 - x, H - 1 - y] : deg === 270 ? [y, W - 1 - x] : [x, y]));
+}
+
+// Giro (horário, em graus) que deixa o texto em pé, ou 0 se a página já
+// está certa ou se a rede não tem certeza. Usa até 48 pedaços de 80x80 com
+// texto, numa cópia com o lado maior em 1600 px (escala do treino).
+function textTurn(mat) {
+  if (typeof OriNet === 'undefined' || !OriNet.ready()) return 0;
+  const P = OriNet.size();
+  const k = Math.min(1, 1600 / Math.max(mat.cols, mat.rows));
+  const gray = new cv.Mat(), ink = new cv.Mat();
+  cv.cvtColor(mat, gray, cv.COLOR_RGBA2GRAY);
+  if (k < 1) cv.resize(gray, gray, new cv.Size(Math.round(mat.cols * k), Math.round(mat.rows * k)), 0, 0, cv.INTER_AREA);
+  cv.adaptiveThreshold(gray, ink, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, 41, 18);
+  const W = gray.cols, H = gray.rows, g = gray.data, b = ink.data;
+  const cand = [];
+  const step = 56;
+  for (let y = 0; y + P <= H; y += step) {
+    for (let x = 0; x + P <= W; x += step) {
+      let n = 0;
+      for (let yy = 0; yy < P; yy += 2) for (let xx = 0; xx < P; xx += 2) if (b[(y + yy) * W + x + xx]) n++;
+      const f = n / (P * P / 4);
+      if (f >= 0.04 && f <= 0.35) cand.push([x, y]);
+    }
+  }
+  let turn = 0;
+  if (cand.length >= 6) {
+    const use = [];
+    const want = Math.min(48, cand.length);
+    for (let i = 0; i < want; i++) use.push(cand[Math.floor((i + 0.5) * cand.length / want)]);
+    const sum = [0, 0, 0, 0], votes = [0, 0, 0, 0];
+    const patch = new Uint8Array(P * P);
+    for (const [x, y] of use) {
+      for (let yy = 0; yy < P; yy++) patch.set(g.subarray((y + yy) * W + x, (y + yy) * W + x + P), yy * P);
+      const pr = OriNet.run(patch);
+      let best = 0;
+      for (let o = 0; o < 4; o++) { sum[o] += Math.log(pr[o] + 1e-6); if (pr[o] > pr[best]) best = o; }
+      votes[best]++;
+    }
+    let best = 0;
+    for (let o = 1; o < 4; o++) if (sum[o] > sum[best]) best = o;
+    // classe o = texto girado o*90 graus no sentido anti-horário
+    if (best !== 0 && votes[best] >= 0.5 * use.length && votes[best] >= 2 * votes[0]) turn = best * 90;
+    if (self.__dbg) console.log('textTurn', JSON.stringify({ n: use.length, votes, turn }));
+  }
+  gray.delete(); ink.delete();
+  return turn;
 }
 
 function findGutter(mat) {

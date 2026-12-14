@@ -133,6 +133,6 @@ const PageNet = (() => {
     return z;
   }
 
-  return { load, run, ready: () => !!net, size: () => (net ? [net.W, net.H] : [96, 128]) };
+  return { load, run, ready: () => !!net, size: () => (net ? [net.W, net.H] : [96, 128]), f16, conv, pool };
 })();
 if (typeof module !== 'undefined') module.exports = PageNet;
