@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Gera o livro G6 2027 em HTML (1410x2250 px por página). Render em PDF: render.js"""
+import os, html
+from content import L, UNITS, REVIEWS, EXTRA
+
+H = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(H, "g6-livro.html")
+
+CSS = open(os.path.join(H, "fonts", "fonts.css")).read().replace("url(", "url(fonts/") + r"""
+@page{size:1410px 2250px;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#16161a;--y:#f5b700;--g:#6b6658;--ln:#d9d4c5;--cr:#faf6ea}
+body{font-family:Inter,sans-serif;color:var(--ink);background:#888}
+.page{width:1410px;height:2250px;position:relative;overflow:hidden;background:#fff;page-break-after:always;break-after:page;margin:0 auto 40px}
+@media print{body{background:#fff}.page{margin:0}}
+.mono{font-family:'Space Mono',monospace}
+.hd{position:absolute;top:66px;left:82px;right:82px;display:flex;justify-content:space-between;font:400 23px 'Space Mono';letter-spacing:.08em;color:var(--g);border-bottom:2px solid var(--ln);padding-bottom:16px}
+.ft{position:absolute;bottom:34px;left:82px;right:82px;display:flex;justify-content:space-between;align-items:center;border-top:2px solid var(--ln);padding-top:18px;font:400 21px 'Space Mono';letter-spacing:.08em;color:var(--g)}
+.ft .n{background:var(--y);color:var(--ink);font:700 26px Inter;width:70px;height:50px;display:flex;align-items:center;justify-content:center;letter-spacing:0}
+.body{position:absolute;top:150px;left:82px;right:82px;bottom:130px;display:flex;flex-direction:column}
+.pill{display:inline-flex;align-items:center;height:52px;padding:0 30px;border-radius:26px;font:700 23px 'Space Mono';letter-spacing:.06em}
+.meta{display:flex;gap:22px;align-items:center;font:400 22px 'Space Mono';color:var(--g);letter-spacing:.1em}
+h1.t{font:800 72px/1.08 Inter;letter-spacing:-.02em;margin-top:26px}
+.q{font:italic 400 33px/1.35 Inter;color:var(--g);margin-top:10px}
+.lab{font:700 20px 'Space Mono';letter-spacing:.15em;color:var(--g);text-transform:uppercase}
+.start{margin-top:34px;padding:26px 34px 28px 44px;border-radius:20px;position:relative}
+.start:before{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;border-radius:20px 0 0 20px;background:var(--acc)}
+.start p{font:400 29px/1.4 Inter;margin-top:10px}
+.kick{display:flex;align-items:center;gap:14px;font:700 22px 'Space Mono';letter-spacing:.15em;color:var(--g)}
+.kick:before{content:"";width:30px;height:8px;border-radius:4px;background:var(--acc)}
+.cols{display:flex;gap:40px;margin-top:22px}
+.main{flex:0 0 776px}
+.side{flex:1;display:flex;flex-direction:column;gap:28px}
+.rd h3{font:700 36px/1.2 Inter;margin:0 0 12px}
+.rd p{font:400 29px/1.55 Inter;margin:0 0 24px}
+.rd p+h3{margin-top:8px}
+.rd b{font-weight:700}
+.fig{background:var(--cr);border-radius:18px;padding:20px}
+.fig img{width:100%;max-height:480px;object-fit:contain;display:block;border-radius:8px;background:#fff}
+.fig .cap{font:italic 400 21px/1.4 Inter;margin-top:14px}
+.fig .cr{font:400 15px 'Space Mono';color:var(--g);margin-top:8px}
+.gl{border:3px solid var(--acc);border-radius:18px;padding:22px 24px 6px}
+.gl dt{font:700 25px Inter;margin-top:14px}
+.gl dd{font:400 21px/1.35 Inter;color:var(--g);margin-bottom:6px}
+.box{border:3px solid var(--ink);border-radius:22px;padding:44px 36px 30px;position:relative;margin-top:30px}
+.box .tag{position:absolute;top:-23px;left:36px;height:46px;padding:0 26px;border-radius:23px;color:#fff;font:700 20px 'Space Mono';letter-spacing:.1em;display:flex;align-items:center}
+.box h4{font:700 31px/1.25 Inter;margin-bottom:10px}
+.box p{font:400 26px/1.48 Inter}
+h2.lt{font:800 50px/1.12 Inter;letter-spacing:-.01em;margin-top:18px}
+.intro{font:400 28px/1.5 Inter;margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:40px;margin-top:34px}
+.cards.c8{gap:20px}
+.card{border:2px solid var(--ln);border-radius:18px;padding:30px 20px 24px;position:relative;overflow:visible;background:#fff}
+.card:before{content:"";position:absolute;left:-2px;right:-2px;top:-2px;height:12px;border-radius:18px 18px 0 0;background:var(--acc)}
+.card .h{display:flex;align-items:center;gap:12px;font:800 24px Inter}
+.card .num{width:44px;height:44px;border-radius:50%;background:var(--acc);color:var(--fg);font:700 21px Inter;display:flex;align-items:center;justify-content:center;flex:0 0 44px}
+.card p{font:400 23px/1.4 Inter;margin-top:16px}
+.cards:not(.c8) .card:not(:last-child):after{content:"›";position:absolute;right:-32px;top:50%;transform:translateY(-55%);font:800 44px Inter;color:var(--acc)}
+.fact{background:#fff4cc;border-radius:18px;padding:24px}
+.fact p{font:400 24px/1.45 Inter;margin-top:12px}
+.talk{background:var(--cr);border-radius:22px;padding:28px 36px;margin-top:30px}
+.talk ol{margin-top:14px;padding-left:0;list-style:none;counter-reset:t}
+.talk li{font:400 27px/1.4 Inter;margin:8px 0;counter-increment:t;display:flex;gap:16px}
+.talk li:before{content:counter(t);flex:0 0 40px;height:40px;border-radius:50%;background:var(--acc);color:var(--fg);font:700 20px Inter;display:flex;align-items:center;justify-content:center;margin-top:-2px}
+.lang{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:16px}
+.lang div{border:2px solid var(--acc);border-radius:46px;padding:20px 28px;font:400 23px/1.3 Inter;min-height:92px;display:flex;align-items:center}
+.ban{background:var(--ink);border-radius:24px;padding:26px 30px;display:flex;align-items:center;gap:26px;color:#fff}
+.ban .pill{height:50px}
+.ban h2{font:800 40px Inter;flex:1}
+.ban .tm{font:400 20px 'Space Mono';color:var(--ln);letter-spacing:.1em}
+.tasks{flex:1;display:flex;flex-direction:column;margin-top:30px}
+.task{flex:1;display:flex;flex-direction:column;margin-bottom:18px}
+.task .qq{display:flex;gap:18px;font:700 28px/1.35 Inter}
+.task .qq .num{flex:0 0 46px;height:46px;border-radius:50%;background:var(--acc);color:var(--fg);font:700 22px Inter;display:flex;align-items:center;justify-content:center}
+.lines{flex:1;margin-left:64px;background:repeating-linear-gradient(to bottom,transparent 0,transparent 58px,var(--ln) 58px,var(--ln) 60px);min-height:62px}
+.exit{border:4px solid var(--y);border-radius:24px;padding:46px 36px 20px;position:relative;margin-top:16px}
+.exit .tag{position:absolute;top:-25px;left:36px;height:50px;padding:0 28px;border-radius:25px;background:var(--y);font:700 22px 'Space Mono';display:flex;align-items:center;letter-spacing:.08em}
+.exit .qq{font:700 27px/1.35 Inter}
+.exit .lines{margin-left:0;height:124px;flex:none;margin-bottom:14px}
+.self{margin-top:34px}
+.self .top{display:flex;justify-content:space-between;align-items:end}
+.self .keys{display:flex}
+.self .keys span{width:130px;text-align:center;font:700 18px 'Space Mono'}
+.self .row{display:flex;align-items:center;justify-content:space-between;background:var(--cr);border-radius:16px;padding:0 0 0 28px;height:88px;margin-top:14px;font:400 26px Inter}
+.self .row .c{display:flex}
+.self .row .c i{width:130px;display:flex;justify-content:center}
+.self .row .c i:before{content:"";width:44px;height:44px;border-radius:50%;border:6px solid var(--k);background:#fff}
+.key{display:flex;gap:26px;align-items:flex-start;margin-top:34px;padding:30px 34px;background:var(--tint);border-radius:22px}
+.key .ic{flex:0 0 64px;height:64px;border-radius:50%;background:var(--acc);color:var(--fg);font:800 34px Inter;display:flex;align-items:center;justify-content:center}
+.key p{font:600 29px/1.45 Inter;margin-top:8px}
+.tf{margin-top:34px}
+.tf .row{display:flex;align-items:center;gap:20px;padding:16px 0;border-bottom:2px solid var(--ln);font:400 26px/1.35 Inter}
+.tf .row span:first-child{flex:1}
+.tf .bx{width:64px;height:48px;border:3px solid var(--ln);border-radius:10px;font:700 18px 'Space Mono';color:var(--g);display:flex;align-items:center;justify-content:center}
+.ex .fig img{max-height:230px}
+/* opener */
+.op{background:var(--acc);color:var(--fg)}
+.op .wrap{position:absolute;inset:0;padding:120px 100px}
+.op .un{font:700 30px 'Space Mono';letter-spacing:.2em}
+.op .big{font:800 240px/0.9 Inter;letter-spacing:-.04em;margin-top:20px}
+.op h1{font:800 100px/1.02 Inter;letter-spacing:-.03em;margin-top:30px;max-width:700px}
+.op .ph{position:absolute;right:0;top:120px;width:560px;height:1130px;background-size:cover;background-position:center;filter:grayscale(1) contrast(1.05);mix-blend-mode:multiply;opacity:.9;border-radius:30px 0 0 30px}
+.op .panel{position:absolute;left:100px;right:100px;bottom:120px;background:#fff;color:var(--ink);border-radius:30px;padding:50px 56px}
+.op .panel .iq{font:800 44px/1.2 Inter;margin:10px 0 30px}
+.op .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:30px;border-top:2px solid var(--ln);padding-top:28px}
+.op .grid div p{font:600 27px/1.35 Inter;margin-top:8px}
+.op .soi{font:italic 400 28px/1.45 Inter;margin-top:30px;border-top:2px solid var(--ln);padding-top:26px}
+.op .ls{margin-top:30px;border-top:2px solid var(--ln);padding-top:26px}
+.op .ls li{list-style:none;display:flex;gap:20px;align-items:baseline;font:600 30px/1.5 Inter}
+.op .ls li span{font:700 22px 'Space Mono';color:var(--g);width:150px}
+.op .intro2{font:400 32px/1.45 Inter;margin-top:40px;max-width:640px}
+/* misc */
+.tbl{width:100%;border-collapse:collapse;margin-top:20px}
+.tbl td,.tbl th{border-bottom:2px solid var(--ln);padding:16px 14px;text-align:left;vertical-align:top;font:400 24px/1.4 Inter}
+.tbl th{font:700 19px 'Space Mono';letter-spacing:.1em;color:var(--g)}
+.toc .u{display:flex;align-items:center;gap:24px;margin-top:34px;padding-bottom:14px;border-bottom:4px solid var(--acc)}
+.toc .u b{font:800 36px Inter;flex:1}
+.toc .u span{font:700 22px 'Space Mono';color:var(--g)}
+.toc .l{display:flex;align-items:baseline;gap:18px;padding:10px 0;border-bottom:2px dotted var(--ln);font:400 28px Inter}
+.toc .l .k{font:700 20px 'Space Mono';color:var(--g);width:110px}
+.toc .l .p{margin-left:auto;font:700 26px 'Space Mono'}
+.toc .l .s{font:700 16px 'Space Mono';color:#e07a5f;border:2px solid #e07a5f;border-radius:14px;padding:2px 12px}
+.sec h2{font:800 64px/1.1 Inter;letter-spacing:-.02em;margin:24px 0 10px}
+.sec .lead{font:400 30px/1.5 Inter;color:var(--g);max-width:1100px}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:34px}
+.legend .it{border:2px solid var(--ln);border-radius:18px;padding:24px 26px}
+.legend .it .lab{display:inline-block;padding:6px 16px;border-radius:16px;color:#fff;letter-spacing:.1em}
+.legend .it p{font:400 24px/1.42 Inter;margin-top:12px}
+.agr{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:40px}
+.agr div{background:var(--cr);border-radius:22px;padding:34px 32px;position:relative}
+.agr div b{display:block;font:800 32px/1.2 Inter;margin:10px 0 10px}
+.agr div p{font:400 25px/1.45 Inter}
+.agr div .n{font:700 22px 'Space Mono';color:var(--g)}
+.glo{columns:3;column-gap:44px;margin-top:24px}
+.glo div{break-inside:avoid;padding:7px 0 8px;border-bottom:2px solid var(--ln)}
+.glo b{font:700 22px Inter}.glo span{display:block;font:400 18px/1.3 Inter;color:var(--g)}
+.glo .lt{font:800 32px Inter;color:var(--y);border:none;padding-top:16px}
+.glo i{font:400 17px 'Space Mono';color:var(--g);font-style:normal}
+.rub{width:100%;border-collapse:separate;border-spacing:0;margin-top:18px}
+.rub th{background:var(--ink);color:#fff;font:700 18px 'Space Mono';letter-spacing:.08em;padding:14px;text-align:left}
+.rub td{border-bottom:2px solid var(--ln);padding:14px;font:400 21px/1.38 Inter;vertical-align:top}
+.rub td:first-child{font:700 24px 'Space Mono';width:90px;text-align:center}
+.wtk{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}
+.wtk div{border:2px solid var(--ln);border-radius:40px;padding:16px 22px;font:600 24px Inter;display:flex;align-items:center;gap:14px}
+.wtk div:before{content:"";width:28px;height:28px;border:3px solid var(--acc);border-radius:7px;flex:0 0 28px}
+"""
+
+def e(s):
+    return s  # conteúdo já contém HTML intencional (<b>, <i>)
+
+def header(left, right):
+    return f'<div class="hd"><span>{left}</span><span>{right}</span></div>'
+
+def footer(n):
+    return f'<div class="ft"><span>THE EXPLORER</span><span class="n">{n}</span></div>'
+
+def page(inner, n=None, hd=None, cls="", style=""):
+    h = header(*hd) if hd else ""
+    f = footer(n) if n is not None else ""
+    return f'<section class="page {cls}" style="{style}">{h}{inner}{f}</section>'
+
+def uvars(u):
+    U = UNITS[u]
+    return f"--acc:{U['acc']};--fg:{U['fg']};--tint:{U['tint']}"
+
+def readflow(arr):
+    out = []
+    for k, v in arr:
+        out.append(f"<h3>{v}</h3>" if k == "h" else f"<p>{v}</p>")
+    return '<div class="rd">' + "".join(out) + "</div>"
+
+def fig(f):
+    src, cap, cr = f
+    return f'<div class="fig"><img src="img/{src}"><div class="cap">{cap}</div><div class="cr">{cr}</div></div>'
+
+def mock(kind, acc):
+    if kind == "email":
+        return f'''<div class="fig" style="padding:18px"><div style="background:#fff;border-radius:12px;border:2px solid #d9d4c5;overflow:hidden;font:400 20px Inter">
+<div style="background:#404040;color:#fff;padding:12px 18px;font:600 19px Inter;display:flex;justify-content:space-between"><span>New message</span><span>_ ⤢ ✕</span></div>
+<div style="padding:12px 18px;border-bottom:1px solid #e5e5e5"><span style="color:#6b6658">To</span>&nbsp; prof.heitor@school.com</div>
+<div style="padding:12px 18px;border-bottom:1px solid #e5e5e5;font-weight:600">Question about Lesson 4</div>
+<div style="padding:16px 18px;line-height:1.5">Dear Professor Heitor,<br><br>I am writing to ask a question about email signatures. Could you please explain it again?<br><br>Best regards,<br>Ana Souza · Grade 6A</div>
+<div style="padding:12px 18px 16px;display:flex;gap:14px;align-items:center"><span style="background:#0b57d0;color:#fff;border-radius:20px;padding:8px 24px;font-weight:600">Send</span><span style="font-size:24px">📎</span></div></div>
+<div class="cap">The parts of an email: address, subject, greeting, message, closing and signature.</div></div>'''
+    if kind == "bubble":
+        dots = ""
+        import math
+        for i in range(10):
+            a = i * math.pi * 2 / 10
+            x = 194 + 160 * math.cos(a); y = 200 + 160 * math.sin(a)
+            dots += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="16" fill="#d9d4c5"/>'
+        inner = ""
+        for i, (dx, dy) in enumerate([(-50, -40), (40, -50), (55, 30), (-45, 45), (0, 70)]):
+            inner += f'<circle cx="{194+dx}" cy="{200+dy}" r="15" fill="{acc}"/>'
+        return f'''<div class="fig"><svg viewBox="0 0 388 400" style="width:100%;display:block;background:#fff;border-radius:8px">
+{dots}<circle cx="194" cy="200" r="110" fill="{acc}" fill-opacity=".12" stroke="{acc}" stroke-width="4" stroke-dasharray="10 8"/>{inner}
+<circle cx="194" cy="200" r="26" fill="#16161a"/><text x="194" y="208" text-anchor="middle" font-family="Inter" font-weight="800" font-size="22" fill="#fff">YOU</text></svg>
+<div class="cap">Inside a filter bubble, you see only similar ideas (coloured). Other ideas stay outside (grey).</div></div>'''
+    return ""
+
+def lesson_pages(i, d, pn):
+    u = d["u"]; U = UNITS[u]; n = i + 1; st = uvars(u)
+    hdL = "DIGITAL LITERACY · GRADE 6"
+    sumpill = f'<span class="pill" style="border:3px solid #e07a5f;color:#e07a5f;height:52px">SUMMATIVE {d["sum"]}</span>' if d.get("sum") else ""
+    # READ
+    side = (fig(d["img"]) if d.get("img") else mock(d.get("mock"), U["acc"]))
+    side += '<dl class="gl"><div class="lab">Glossary</div>' + "".join(f"<dt>{w}</dt><dd>{x}</dd>" for w, x in d["gloss"]) + "</dl>"
+    A = f'''<div class="body">
+<div class="meta"><span class="pill" style="background:var(--acc);color:var(--fg)">LESSON {n}</span><span>40 MIN</span>{sumpill}</div>
+<h1 class="t">{d["title"]}</h1><div class="q">{d["q"]}</div>
+<div class="start" style="background:var(--tint)"><div class="lab">Starting point</div><p>{d["launch"]}</p></div>
+<div class="cols" style="margin-top:40px"><div class="main"><div class="kick">READ</div><div style="height:22px"></div>{readflow(d["read"])}</div><div class="side">{side}</div></div>
+<div class="key" style="margin-top:auto"><div class="ic">!</div><div><div class="lab">Key idea</div><p>{EXTRA[i][0]}</p></div></div>
+<div class="box" style="margin-top:auto"><div class="tag" style="background:var(--ink)">HYPERTEXT</div><h4>{d["hyp"][0]}</h4><p>{d["hyp"][1]}</p></div>
+</div>'''
+    # EXPLORE
+    c8 = len(d["cards"]) > 4
+    cards = "".join(f'<div class="card"><div class="h"><span class="num">{k+1}</span>{h}</div><p>{t}</p></div>' for k, (h, t) in enumerate(d["cards"]))
+    side2 = (fig(d["fig"]) if d.get("fig") else "") + f'<div class="fact"><div class="lab">Did you know?</div><p>{d["fact"]}</p></div>'
+    bl, bc, bt = d["bx"]
+    B = f'''<div class="body">
+<div class="kick">EXPLORE</div><h2 class="lt">{d["lt"]}</h2><div class="intro">{d["intro"]}</div>
+<div class="cards {'c8' if c8 else ''}">{cards}</div>
+<div class="cols ex" style="margin-top:44px"><div class="main">{readflow(d["read2"])}</div><div class="side">{side2}</div></div>
+<div class="tf"><div class="lab">Read &amp; check · true or false?</div>{"".join(f'<div class="row"><span>{k+1}. {x}</span><span class="bx">T</span><span class="bx">F</span></div>' for k,x in enumerate(EXTRA[i][1]))}</div>
+<div class="talk"><div class="lab">Think &amp; talk · pairs</div><ol>{"".join(f"<li>{q}</li>" for q in d["talk"])}</ol></div>
+<div style="margin-top:30px" class="lab">Classroom language</div>
+<div class="lang">{"".join(f"<div>“{x}”</div>" for x in d["lang"])}</div>
+<div class="box" style="border-color:{bc};margin-top:auto"><div class="tag" style="background:{bc}">{bl}</div><p>{bt}</p></div>
+</div>'''
+    # PRACTICE
+    tasks = "".join(f'<div class="task"><div class="qq"><span class="num">{k+1}</span><span>{q}</span></div><div class="lines"></div></div>' for k, q in enumerate(d["tr"]))
+    exits = "".join(f'<div class="qq">{k+1}. {q}</div><div class="lines"></div>' for k, q in enumerate(d["ex"]))
+    keys = [("#5aa469", "ALONE"), ("#f5b700", "WITH HELP"), ("#e07a5f", "NOT YET")]
+    rows = "".join(f'<div class="row"><span>I can {c}</span><span class="c">' + "".join(f'<i style="--k:{k}"></i>' for k, _ in keys) + "</span></div>" for c in d["can"])
+    C = f'''<div class="body">
+<div class="ban"><span class="pill" style="background:var(--acc);color:var(--fg)">TRY IT</span><h2>{d["tt"]}</h2><span class="tm">{d["tm"]}</span></div>
+<div class="tasks">{tasks}</div>
+<div class="exit"><div class="tag">EXIT TICKET</div>{exits}</div>
+<div class="self"><div class="top"><span class="lab" style="color:var(--ink)">Self-check · I can...</span><span class="keys">{"".join(f'<span style="color:{k}">{t}</span>' for k, t in keys)}</span></div>{rows}</div>
+</div>'''
+    tag = f"UNIT {u} · LESSON {n}"
+    return [page(A, pn, (hdL, tag + " · READ"), style=st),
+            page(B, pn + 1, (hdL, tag + " · EXPLORE"), style=st),
+            page(C, pn + 2, (hdL, tag + " · PRACTICE"), style=st)]
+
+def opener(u, pn, lessons):
+    U = UNITS[u]
+    ls = "".join(f'<li><span>LESSON {n}</span>{t}</li>' for n, t in lessons)
+    inner = f'''<div class="ph" style="background-image:url(img/{U["img"]})"></div><div class="wrap">
+<div class="un">UNIT</div><div class="big">0{u}</div><h1>{U["name"]}</h1>
+<div class="intro2">{U["intro"]}</div></div>
+<div class="panel"><div class="lab">Inquiry question</div><div class="iq">{U["q"]}</div>
+<div class="grid"><div><div class="lab">Key concept</div><p>{U["concept"]}</p></div><div><div class="lab">Related concepts</div><p>{U["related"]}</p></div><div><div class="lab">Global context</div><p>{U["gc"]}</p></div></div>
+<div class="soi"><span class="lab" style="font-style:normal">Statement of inquiry</span><br>{U["soi"]}</div>
+<ul class="ls">{ls}</ul></div>'''
+    return page(inner, None, None, "op", uvars(u))
+
+def review(u, pn):
+    R = REVIEWS[u]; U = UNITS[u]
+    words = "".join(f"<div>{w}</div>" for w in R["words"])
+    quiz = "".join(f'<div class="task" style="flex:none;height:150px"><div class="qq"><span class="num">{k+1}</span><span>{q}</span></div><div class="lines"></div></div>' for k, q in enumerate(R["quiz"]))
+    inner = f'''<div class="body">
+<div class="kick">UNIT {u} REVIEW</div><h2 class="lt">Look back: {U["name"]}</h2>
+<div class="intro">Tick the words you can explain. Circle the ones you need to study again.</div>
+<div class="lab" style="margin-top:30px">Words to know</div><div class="wtk">{words}</div>
+<div class="lab" style="margin-top:40px">Quick check</div><div class="tasks" style="flex:none;margin-top:20px">{quiz}</div>
+<div class="box" style="margin-top:auto;border-color:var(--acc)"><div class="tag" style="background:var(--acc);color:var(--fg)">REFLECT</div><p>{R["look"]}</p><div class="lines" style="margin:10px 0 0;height:182px;flex:none"></div></div>
+</div>'''
+    return page(inner, pn, ("DIGITAL LITERACY · GRADE 6", f"UNIT {u} · REVIEW"), style=uvars(u))
+
+CYCLE = '<div class="lab" style="margin-top:50px">The design cycle</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:18px">' + "".join(f'<div style="background:{c};color:{f};border-radius:22px;padding:30px 26px"><div style="font:800 70px Inter">{l}</div><div style="font:800 30px Inter;margin-top:6px">{t}</div><div style="font:400 23px/1.4 Inter;margin-top:10px">{x}</div></div>' for l,t,x,c,f in [("A","Inquire","Understand the problem and research it.","#f5b700","#16161a"),("B","Develop","Imagine different ideas and make a plan.","#4c9f9a","#fff"),("C","Create","Follow your plan and make your product.","#e07a5f","#fff"),("D","Evaluate","Test, get feedback and improve.","#16161a","#fff")]) + '</div>'
+
+def build():
+    pages = []
+    # numeração: capa (Canva) = página 0; título = 1
+    pn = 1
+    lesson_pn = {}
+    # pré-cálculo de páginas para o sumário
+    p = 8  # 1 título, 2 sumário, 3 how to use, 4 agreements, 5 chrome, 6 classroom language, 7 semester map
+    unit_start = {}
+    for u in (1, 2, 3):
+        unit_start[u] = p; p += 1
+        for i, d in enumerate(L):
+            if d["u"] == u:
+                lesson_pn[i] = p; p += 3
+        p += 1  # review
+    rub_p, glo_p = p, p + 1
+
+    # 1 TITLE
+    pages.append(page(f'''<div style="position:absolute;inset:0;padding:160px 110px;display:flex;flex-direction:column">
+<div class="mono" style="font:700 26px 'Space Mono';letter-spacing:.2em;color:var(--g)">BRIGHTBEE SCHOOL · IB MYP</div>
+<div style="font:800 150px/0.95 Inter;letter-spacing:-.04em;margin-top:60px">Digital<br>Literacy</div>
+<div style="display:flex;align-items:center;gap:30px;margin-top:50px"><span class="pill" style="background:var(--y);font-size:30px;height:66px;border-radius:33px">GRADE 6</span><span style="font:700 40px Inter">The Explorer · 2027</span></div>
+<div style="font:400 34px/1.5 Inter;color:var(--g);margin-top:50px;max-width:900px">Semester 1 · Digital Basics · How Machines Think · Inside Social Media</div>
+<div style="margin-top:auto;border-top:3px solid var(--ink);padding-top:50px">
+<div class="lab">This book belongs to</div><div style="border-bottom:2px solid var(--ln);height:90px"></div>
+<div style="display:flex;gap:40px;margin-top:40px"><div style="flex:1"><div class="lab">Class</div><div style="border-bottom:2px solid var(--ln);height:80px"></div></div><div style="flex:1"><div class="lab">Teacher</div><div style="font:600 30px Inter;padding-top:30px;border-bottom:2px solid var(--ln);height:80px">Prof. Heitor Henrique</div></div></div>
+<div class="mono" style="font:400 20px 'Space Mono';color:var(--g);margin-top:60px">Internal teaching material · Brightbee School · Teresina-PI · Not for sale</div></div></div>''', None, None, "", "--acc:#f5b700"))
+
+    # 2 CONTENTS
+    toc = ""
+    for u in (1, 2, 3):
+        U = UNITS[u]
+        toc += f'<div class="u" style="--acc:{U["acc"]}"><span class="pill" style="background:{U["acc"]};color:{U["fg"]};height:46px">UNIT {u}</span><b>{U["name"]}</b><span>{unit_start[u]}</span></div>'
+        for i, d in enumerate(L):
+            if d["u"] == u:
+                s = f'<span class="s">SUMMATIVE {d["sum"]}</span>' if d.get("sum") else ""
+                toc += f'<div class="l"><span class="k">L{i+1:02d}</span><span>{d["title"]}</span>{s}<span class="p">{lesson_pn[i]}</span></div>'
+        toc += f'<div class="l"><span class="k">REV</span><span>Unit {u} Review</span><span class="p">{lesson_pn[max(k for k,d in enumerate(L) if d["u"]==u)]+3}</span></div>'
+    toc += f'<div class="u" style="--acc:#16161a"><b>Toolkit</b><span></span></div><div class="l"><span class="k">A</span><span>MYP Rubrics</span><span class="p">{rub_p}</span></div><div class="l"><span class="k">B</span><span>Glossary</span><span class="p">{glo_p}</span></div><div class="l"><span class="k">C</span><span>My Notes</span><span class="p">{glo_p+1}</span></div>'
+    pages.append(page(f'<div class="body toc"><div class="kick" style="--acc:var(--y)">CONTENTS</div><h2 class="lt">What is inside</h2>{toc}<div class="l" style="margin-top:20px;border:none"><span class="k">START</span><span>How to use this book · Our agreements · Using Chrome · Classroom language · Semester map</span><span class="p">3</span></div></div>', 2, ("DIGITAL LITERACY · GRADE 6", "CONTENTS"), style="--acc:#f5b700"))
+
+    # 3 HOW TO USE
+    legend = [("READ", "#16161a", "The first page of each lesson. A text to read, with pictures and a glossary of new words."),
+              ("EXPLORE", "#4c9f9a", "The second page. Key ideas in steps, more reading and questions to discuss with a partner."),
+              ("PRACTICE", "#f5b700", "The third page. A short activity to do in class, an exit ticket and a self-check."),
+              ("STARTING POINT", "#6b6658", "A question to start thinking before the lesson."),
+              ("HYPERTEXT", "#16161a", "A side reading that connects the lesson to history, science, art or society."),
+              ("2027 NOW", "#4c9f9a", "Facts about technology today, like the new Brazilian rules for AI in schools."),
+              ("WORKSPACE HOW-TO", "#4285f4", "Step-by-step instructions for Google apps and Chrome."),
+              ("SUMMATIVE", "#e07a5f", "An assessed task. It always happens in class, never at home.")]
+    lg = "".join(f'<div class="it"><span class="lab" style="background:{c}">{t}</span><p>{x}</p></div>' for t, c, x in legend)
+    pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:var(--y)">START HERE</div><h2>How to use this book</h2>
+<div class="lead">Every lesson takes 40 minutes and has three pages: you <b>read</b>, you <b>explore</b> and you <b>practise</b>. There is no homework: everything happens in class.</div>
+<div class="legend">{lg}</div>
+<div class="box" style="margin-top:auto;border-color:var(--y)"><div class="tag" style="background:var(--y);color:var(--ink)">SELF-CHECK</div><p>At the end of each lesson, colour one circle for each sentence: <b style="color:#5aa469">green</b> = I can do it alone, <b style="color:#c99600">yellow</b> = I can do it with help, <b style="color:#e07a5f">red</b> = not yet. Your teacher uses it to help you.</p></div></div>''', 3, ("DIGITAL LITERACY · GRADE 6", "START HERE"), style="--acc:#f5b700"))
+
+    # 4 AGREEMENTS
+    ag = [("Respect people", "Every screen has a real person behind it. We are kind online and offline."),
+          ("Respect the equipment", "No food or drinks near the computers. We report any problem to the teacher."),
+          ("My account is mine", "I never share my password. I log out at the end of every class."),
+          ("Focus on the task", "We open only the tabs we need for the lesson. Games and videos only when the teacher says so."),
+          ("My own work", "I create my own texts and images. In Grade 6, we do not use generative AI to do our work."),
+          ("Ask for help", "If something strange happens online, I stop and tell the teacher. Asking for help is smart.")]
+    agh = "".join(f'<div><span class="n">0{k+1}</span><b>{t}</b><p>{x}</p></div>' for k, (t, x) in enumerate(ag))
+    pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:var(--y)">START HERE</div><h2>Our agreements</h2>
+<div class="lead">These are the rules of our class. We read them together on the first day and we sign them.</div><div class="agr">{agh}</div>
+<div style="margin-top:auto;display:flex;gap:40px"><div style="flex:1"><div class="lab">Student signature</div><div style="border-bottom:2px solid var(--ln);height:90px"></div></div><div style="flex:1"><div class="lab">Date</div><div style="border-bottom:2px solid var(--ln);height:90px"></div></div></div></div>''', 4, ("DIGITAL LITERACY · GRADE 6", "START HERE"), style="--acc:#f5b700"))
+
+    # 5 CHROME
+    ch = [("Log in with your school account", "Click the profile icon in the top right corner. Use only your Brightbee account at school."),
+          ("Tabs", "Ctrl + T opens a new tab. Ctrl + W closes it. Keep only the tabs you need."),
+          ("The address bar", "Type a website or a search. Check the address before you click: is it the real website?"),
+          ("Bookmarks", "Click the star to save a page you use a lot, like Google Classroom."),
+          ("Downloads", "Ctrl + J shows your downloads. Download only files your teacher asks for."),
+          ("Log out", "At the end of the class, close Chrome and sign out. Your account is safe.")]
+    rows = "".join(f'<tr><td style="font:700 24px \'Space Mono\';width:70px">0{k+1}</td><td style="font-weight:700;width:360px">{t}</td><td>{x}</td></tr>' for k, (t, x) in enumerate(ch))
+    sc = [("Ctrl + T", "new tab"), ("Ctrl + W", "close tab"), ("Ctrl + F", "find a word"), ("Ctrl + +", "zoom in"), ("Ctrl + Shift + T", "open closed tab"), ("F5", "reload page")]
+    scs = "".join(f'<div style="background:var(--cr);border-radius:16px;padding:20px 24px"><div style="font:700 26px \'Space Mono\'">{a}</div><div style="font:400 22px Inter;color:var(--g);margin-top:6px">{b}</div></div>' for a, b in sc)
+    pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:#4285f4">START HERE</div><h2>Using Chrome well</h2>
+<div class="lead">Chrome is the door to all our tools. Use it with skill and care.</div>
+<table class="tbl">{rows}</table>
+<div class="lab" style="margin-top:44px">Useful shortcuts</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:16px">{scs}</div>
+<div class="box" style="margin-top:auto;border-color:#4285f4"><div class="tag" style="background:#4285f4">REMEMBER</div><p>A padlock in the address bar means the connection is protected. It does not mean the website is true or safe. Always think before you click.</p></div></div>''', 5, ("DIGITAL LITERACY · GRADE 6", "START HERE"), style="--acc:#4285f4"))
+
+    # 6 CLASSROOM LANGUAGE
+    cl = [("Asking for help", ["Can you help me, please?", "How do I ___?", "Can you say that again, please?", "What does ___ mean?"]),
+          ("Working with a partner", ["It's your turn.", "What do you think?", "I agree / I disagree because ___.", "Can you share the file with me?"]),
+          ("Using the computer", ["My computer is not working.", "I forgot my password.", "Where is the file saved?", "Can I open a new tab?"]),
+          ("Giving opinions", ["I think ___.", "In my opinion, ___.", "One thing that works well is ___.", "I wish ___."])]
+    clh = "".join(f'<div style="background:var(--cr);border-radius:22px;padding:30px 32px"><div class="lab">{t}</div>' + "".join(f'<div style="font:400 27px/1.35 Inter;padding:14px 0;border-bottom:2px solid var(--ln)">“{x}”</div>' for x in xs) + "</div>" for t, xs in cl)
+    pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:var(--y)">START HERE</div><h2>Classroom language</h2>
+<div class="lead">In our class, we speak English. Use these phrases every day. Don't worry about mistakes: we learn by trying!</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:36px">{clh}</div></div>''', 6, ("DIGITAL LITERACY · GRADE 6", "START HERE"), style="--acc:#f5b700"))
+
+    # 7 SEMESTER MAP
+    sm = ""
+    for u in (1, 2, 3):
+        U = UNITS[u]
+        items = "".join(f'<div style="display:flex;gap:18px;align-items:center;padding:12px 0;border-bottom:2px solid var(--ln);font:400 25px Inter"><span style="width:44px;height:44px;border-radius:50%;background:{U["acc"]};color:{U["fg"]};font:700 19px Inter;display:flex;align-items:center;justify-content:center;flex:0 0 44px">{i+1}</span>{d["title"]}{"<span class=lab style=margin-left:auto;color:#e07a5f>SUMMATIVE</span>" if d.get("sum") else ""}</div>' for i, d in enumerate(L) if d["u"] == u)
+        sm += f'<div style="margin-top:34px"><div style="display:flex;align-items:center;gap:20px"><span class="pill" style="background:{U["acc"]};color:{U["fg"]};height:46px">UNIT {u}</span><b style="font:800 34px Inter">{U["name"]}</b></div>{items}</div>'
+    pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:var(--y)">START HERE</div><h2>Semester map</h2>
+<div class="lead">15 lessons, one per week. Three units, three summative tasks, all in class.</div>{sm}</div>''', 7, ("DIGITAL LITERACY · GRADE 6", "START HERE"), style="--acc:#f5b700"))
+
+    # UNITS
+    for u in (1, 2, 3):
+        idx = [i for i, d in enumerate(L) if d["u"] == u]
+        pages.append(opener(u, unit_start[u], [(i + 1, L[i]["title"]) for i in idx]))
+        for i in idx:
+            pages += lesson_pages(i, L[i], lesson_pn[i])
+        pages.append(review(u, lesson_pn[idx[-1]] + 3))
+
+    # RUBRICS
+    rub = [("A", "Inquiring and analysing", "I ask good questions and explain a problem.", "I explain the problem and why it matters.", "I explain the problem, find information and use it to decide.", "I explain the problem in detail and use many sources to decide."),
+           ("B", "Developing ideas", "I have one idea.", "I have ideas and draw a simple plan.", "I have different ideas, choose one and explain why.", "I compare ideas, choose the best one with reasons and make a clear plan."),
+           ("C", "Creating the solution", "I start my product with a lot of help.", "I make my product with some help.", "I follow my plan and make a good product.", "I follow my plan, make a great product and explain changes."),
+           ("D", "Evaluating", "I say if my product is good or bad.", "I say what works and what doesn't.", "I test my product, explain what works and how to improve it.", "I test my product, use feedback and explain how it helps people.")]
+    rr = "".join(f'<tr><td>{c}</td><td style="font-weight:700">{n}</td><td>{a}</td><td>{b}</td><td>{cc}</td><td>{dd}</td></tr>' for c, n, a, b, cc, dd in rub)
+    pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:var(--y)">TOOLKIT A</div><h2>MYP Design rubrics</h2>
+<div class="lead">Our summative tasks use the MYP Design criteria. Read what each level means in simple words.</div>
+<table class="rub"><tr><th></th><th>CRITERION</th><th>1-2</th><th>3-4</th><th>5-6</th><th>7-8</th></tr>{rr}</table>
+<div class="lab" style="margin-top:44px">Our summatives</div>
+<table class="tbl"><tr><th>TASK</th><th>LESSON</th><th>CRITERION</th></tr><tr><td><b>Class Survey</b> · Forms + Sheets</td><td>6</td><td>C · Creating the solution</td></tr><tr><td><b>Teach the Machine</b> · machine learning game</td><td>9</td><td>A · Inquiring and analysing</td></tr><tr><td><b>Digital Campaign</b> · poster + gallery walk</td><td>14-15</td><td>C · Creating · D · Evaluating</td></tr></table>
+{CYCLE}</div>''', rub_p, ("DIGITAL LITERACY · GRADE 6", "TOOLKIT"), style="--acc:#f5b700"))
+
+    # GLOSSARY
+    g = {}
+    for i, d in enumerate(L):
+        for w, x in d["gloss"]:
+            g.setdefault(w.lower(), (w, x, i + 1))
+    items = sorted(g.values(), key=lambda t: t[0].lower())
+    gl = ""; last = ""
+    for w, x, n in items:
+        ch0 = w[0].upper()
+        if ch0 != last:
+            gl += f'<div class="lt">{ch0}</div>'; last = ch0
+        gl += f'<div><b>{w}</b> <i>L{n}</i><span>{x}</span></div>'
+    pages.append(page(f'<div class="body sec"><div class="kick" style="--acc:var(--y)">TOOLKIT B</div><h2>Glossary</h2><div class="lead">All the new words of the semester. The number shows the lesson.</div><div class="glo">{gl}</div></div>', glo_p, ("DIGITAL LITERACY · GRADE 6", "TOOLKIT"), style="--acc:#f5b700"))
+
+    # NOTES
+    pages.append(page('<div class="body sec"><div class="kick" style="--acc:var(--y)">TOOLKIT C</div><h2>My notes</h2><div class="lines" style="margin:30px 0 0;flex:1"></div></div>', glo_p + 1, ("DIGITAL LITERACY · GRADE 6", "TOOLKIT"), style="--acc:#f5b700"))
+
+    # BACK COVER
+    pages.append(page('''<div style="position:absolute;inset:0;background:#16161a;color:#fff;padding:160px 110px;display:flex;flex-direction:column">
+<div class="mono" style="font:700 26px 'Space Mono';letter-spacing:.2em;color:#f5b700">THE EXPLORER · GRADE 6</div>
+<div style="font:800 96px/1.02 Inter;letter-spacing:-.03em;margin-top:50px">Use technology<br>with skill<br>and care.</div>
+<div style="font:400 34px/1.55 Inter;color:#d9d4c5;margin-top:50px;max-width:1000px">In this book, you will discover how computers work, use Google Workspace to create and communicate, find out how machines and AI learn, and look inside social media with critical eyes.</div>
+<div style="display:flex;flex-direction:column;align-items:flex-start;gap:20px;margin-top:60px">''' + "".join(f'<span class="pill" style="background:{UNITS[u]["acc"]};color:{UNITS[u]["fg"]};height:60px;font-size:24px">UNIT {u} · {UNITS[u]["name"].upper()}</span>' for u in (1, 2, 3)) + '''</div>
+<div style="margin-top:auto;border-top:2px solid #444;padding-top:40px;display:flex;justify-content:space-between;font:400 22px 'Space Mono';color:#d9d4c5"><span>BRIGHTBEE SCHOOL · TERESINA-PI</span><span>IB MYP · BNCC · 2027</span></div></div>''', None))
+
+    doc = f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Digital Literacy G6 2027 · The Explorer</title><style>{CSS}</style></head><body>{"".join(pages)}</body></html>'
+    open(OUT, "w").write(doc)
+    print(len(pages), "pages ->", OUT)
+
+build()
