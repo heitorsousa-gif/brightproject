@@ -44,7 +44,7 @@ footer{color:var(--mute);font-size:13px;padding:30px 0 50px}
 </style></head><body>
 <header><div class="w">
 <h1>Digital Literacy G6, 1º semestre 2027</h1>
-<p>As 15 aulas mês a mês. A coluna de segunda é a aula do grupo de segunda (12:25) e a coluna de terça é a do grupo de terça (14:45). Os dois grupos fazem as mesmas aulas, uma por semana.</p>
+<p>As 15 aulas mês a mês. A coluna de segunda é a aula do grupo de segunda (12:25) e a coluna de terça é a do grupo de terça (14:45). Os dois grupos fazem as mesmas aulas, uma por semana. Nenhuma unidade é interrompida: o grupo de terça faz a Unit 2 em março e o de segunda faz no fim do semestre.</p>
 <div class="sum"><div><b>15</b>aulas por grupo</div><div><b>19/1 a 25/5</b>grupo de terça</div><div><b>25/1 a 7/6</b>grupo de segunda</div><div><b>0</b>datas de folga</div></div>
 </div></header>
 <main class="w">
@@ -54,7 +54,7 @@ footer{color:var(--mute);font-size:13px;padding:30px 0 50px}
 </main>
 <script>
 {
-const U={1:["Unit 1: Digital Basics","--u1"],2:["Unit 2: How Machines Think","--u2"],3:["Unit 3: Kind Online","--u3"],4:["Fechamento","--u4"]};
+const U={1:["Unit 1: Digital Basics","--u1"],2:["Unit 2: How Machines Think","--u2"],3:["Unit 3: Kind Online","--u3"]};
 const L=[
 [1,"What Is Digital Literacy?",1,"2027-01-19","2027-01-25"],
 [2,"What Can We Do with a Computer?",1,"2027-01-26","2027-02-01"],
@@ -62,15 +62,15 @@ const L=[
 [4,"How to Send an Email",1,"2027-02-16","2027-02-22"],
 [5,"My First Doc",1,"2027-02-23","2027-03-15"],
 [6,"Sheets & Forms · Somativa 1",1,"2027-03-09","2027-03-22",1],
-[7,"Turing Battle",2,"2027-03-16","2027-03-29"],
-[8,"Thinking Like a Machine",2,"2027-03-23","2027-05-24"],
-[9,"How AI Learns · Somativa 2",2,"2027-03-30","2027-05-31",1],
-[10,"Stop Bullying Day",3,"2027-04-06","2027-04-05"],
-[11,"Words Matter Online",3,"2027-04-13","2027-04-12"],
-[12,"Be an Upstander",3,"2027-04-20","2027-04-19"],
-[13,"Kindness Campaign: Create",3,"2027-05-04","2027-05-03"],
-[14,"Kindness Campaign: Share · Somativa 3",3,"2027-05-18","2027-05-17",1],
-[15,"Talking to Machines + fechamento",4,"2027-05-25","2027-06-07"]];
+[7,"Turing Battle",2,"2027-03-16","2027-05-24"],
+[8,"Thinking Like a Machine",2,"2027-03-23","2027-05-31"],
+[9,"How AI Learns · Somativa 2",2,"2027-03-30","2027-06-07",1],
+[10,"Stop Bullying Day: it is a crime",3,"2027-04-06","2027-03-29"],
+[11,"No Room for Prejudice",3,"2027-04-13","2027-04-05"],
+[12,"Words Matter Online",3,"2027-04-20","2027-04-12"],
+[13,"Be an Upstander",3,"2027-05-04","2027-04-19"],
+[14,"Kindness Campaign: Create",3,"2027-05-18","2027-05-03"],
+[15,"Kindness Campaign: Share · Somativa 3",3,"2027-05-25","2027-05-17",1]];
 const E={};
 const ev=(a,b,t,h)=>{let d=new Date(a+"T12:00");const e=new Date((b||a)+"T12:00");while(d<=e){const k=d.toISOString().slice(0,10);(E[k]=E[k]||[]).push([t,h]);d.setDate(d.getDate()+1)}};
 ev("2027-01-01",0,"Feriado: Ano Novo",1);ev("2027-01-04","2027-01-13","Férias coletivas",1);ev("2027-01-14",0,"Semana pedagógica");ev("2027-01-18",0,"Início das aulas do EM");ev("2027-01-19",0,"Início das aulas do G6");ev("2027-01-20",0,"Início G7 ao G9");ev("2027-01-29",0,"Aprovados no vestibular");
