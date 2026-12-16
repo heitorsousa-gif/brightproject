@@ -3,7 +3,7 @@
 import os, html
 from content import L, UNITS, REVIEWS, EXTRA
 from content2 import FEAT, HYP_L1, FQ
-from extra import howto, inside, HOWTO, INSIDE, CSS as XCSS
+from extra import howto, inside, curio, HOWTO, INSIDE, CSS as XCSS
 import json
 CRED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'img', 'credits.json')))
 
@@ -125,7 +125,7 @@ h2.lt{font:800 50px/1.12 Inter;letter-spacing:-.01em;margin-top:18px}
 .toc .u{display:flex;align-items:center;gap:24px;margin-top:34px;padding-bottom:14px;border-bottom:4px solid var(--acc)}
 .toc .u b{font:800 36px Inter;flex:1}
 .toc .u span{font:700 22px 'Space Mono';color:var(--g)}
-.toc .l{display:flex;align-items:baseline;gap:18px;padding:10px 0;border-bottom:2px dotted var(--ln);font:400 28px Inter}
+.toc .l{display:flex;align-items:baseline;gap:18px;padding:7px 0;border-bottom:2px dotted var(--ln);font:400 28px Inter}
 .toc .l .k{font:700 20px 'Space Mono';color:var(--g);width:110px}
 .toc .l .p{margin-left:auto;font:700 26px 'Space Mono'}
 .toc .l .s{font:700 16px 'Space Mono';color:#e07a5f;border:2px solid #e07a5f;border-radius:14px;padding:2px 12px}
@@ -317,7 +317,7 @@ def build():
         for i, d in enumerate(L):
             if d["u"] == u:
                 lesson_pn[i] = p; p += npages(i)
-        p += 1  # review
+        p += 2  # review + curiosity
     rub_p, glo_p = p, p + 1
 
     # 1 TITLE
@@ -340,7 +340,7 @@ def build():
             if d["u"] == u:
                 s = f'<span class="s">SUMMATIVE {d["sum"]}</span>' if d.get("sum") else ""
                 toc += f'<div class="l"><span class="k">L{i+1:02d}</span><span>{d["title"]}</span>{s}<span class="p">{lesson_pn[i]}</span></div>'
-        toc += f'<div class="l"><span class="k">REV</span><span>Unit {u} Review</span><span class="p">{(lambda k: lesson_pn[k]+npages(k))(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div>'
+        toc += f'<div class="l"><span class="k">REV</span><span>Unit {u} Review</span><span class="p">{(lambda k: lesson_pn[k]+npages(k))(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div><div class="l"><span class="k">WOW</span><span>Curiosity Corner</span><span class="p">{(lambda k: lesson_pn[k]+npages(k)+1)(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div>'
     toc += f'<div class="u" style="--acc:#16161a"><b>Toolkit</b><span></span></div><div class="l"><span class="k">A</span><span>MYP Rubrics</span><span class="p">{rub_p}</span></div><div class="l"><span class="k">B</span><span>Glossary</span><span class="p">{glo_p}</span></div><div class="l"><span class="k">C</span><span>My Notes</span><span class="p">{glo_p+1}</span></div>'
     pages.append(page(f'<div class="body toc"><div class="kick" style="--acc:var(--y)">CONTENTS</div><h2 class="lt">What is inside</h2>{toc}<div class="l" style="margin-top:20px;border:none"><span class="k">START</span><span>How to use this book · Our agreements · Using Chrome · Classroom language · Semester map</span><span class="p">3</span></div></div>', 2, ("DIGITAL LITERACY · GRADE 6", "CONTENTS"), style="--acc:#f5b700"))
 
@@ -412,7 +412,9 @@ def build():
         pages.append(opener(u, unit_start[u], [(i + 1, L[i]["title"]) for i in idx]))
         for i in idx:
             pages += lesson_pages(i, L[i], lesson_pn[i])
-        pages.append(review(u, lesson_pn[idx[-1]] + npages(idx[-1])))
+        rp = lesson_pn[idx[-1]] + npages(idx[-1])
+        pages.append(review(u, rp))
+        pages.append(page(curio(u, UNITS[u]['acc']).replace('{PN}', str(rp + 1)), None))
 
     # RUBRICS
     rub = [("A", "Inquiring and analysing", "I ask good questions and explain a problem.", "I explain the problem and why it matters.", "I explain the problem, find information and use it to decide.", "I explain the problem in detail and use many sources to decide."),
