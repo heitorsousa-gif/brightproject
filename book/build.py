@@ -2,6 +2,10 @@
 """Gera o livro G6 2027 em HTML (1410x2250 px por página). Render em PDF: render.js"""
 import os, html
 from content import L, UNITS, REVIEWS, EXTRA
+from content2 import FEAT, HYP_L1, FQ
+from extra import howto, inside, HOWTO, INSIDE, CSS as XCSS
+import json
+CRED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'img', 'credits.json')))
 
 H = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(H, "g6-livro.html")
@@ -32,7 +36,7 @@ h1.t{font:800 72px/1.08 Inter;letter-spacing:-.02em;margin-top:26px}
 .main{flex:0 0 776px}
 .side{flex:1;display:flex;flex-direction:column;gap:28px}
 .rd h3{font:700 36px/1.2 Inter;margin:0 0 12px}
-.rd p{font:400 29px/1.55 Inter;margin:0 0 24px}
+.rd p{font:400 28px/1.55 Inter;margin:0 0 22px}
 .rd p+h3{margin-top:8px}
 .rd b{font-weight:700}
 .fig{background:var(--cr);border-radius:18px;padding:20px}
@@ -93,6 +97,11 @@ h2.lt{font:800 50px/1.12 Inter;letter-spacing:-.01em;margin-top:18px}
 .tf .row span:first-child{flex:1}
 .tf .bx{width:64px;height:48px;border:3px solid var(--ln);border-radius:10px;font:700 18px 'Space Mono';color:var(--g);display:flex;align-items:center;justify-content:center}
 .ex .fig img{max-height:230px}
+.cols2{columns:2;column-gap:44px}.cols2 p{break-inside:avoid-column}
+.tline{display:flex;margin-top:18px;border-top:6px solid var(--acc)}
+.tline div{flex:1;padding:22px 14px 0 0;position:relative}
+.tline div:before{content:"";position:absolute;top:-17px;left:0;width:28px;height:28px;border-radius:50%;background:#fff;border:6px solid var(--acc)}
+.tline b{display:block;font:800 26px Inter;margin-top:6px}.tline span{display:block;font:400 21px/1.35 Inter;color:var(--g);margin-top:6px}
 /* opener */
 .op{background:var(--acc);color:var(--fg)}
 .op .wrap{position:absolute;inset:0;padding:120px 100px}
@@ -198,39 +207,65 @@ def mock(kind, acc):
 <div class="cap">Inside a filter bubble, you see only similar ideas (coloured). Other ideas stay outside (grey).</div></div>'''
     return ""
 
+FIT = {"arpanet","nightrose","network","perceptron","kitchener","unclesam","monalisa","handaxe","sputnik","jacquard","enigma","kjohnson","nightport","bug","moonhoax","cipherdisk","caesar","salon"}
+
+def npages(i):
+    return 5 if (i + 1) in (HOWTO | INSIDE) else 4
+
+def credit(k):
+    return CRED.get(k, "Wikimedia Commons")
+
+def discover(i, d, pn, st, hdL, tag):
+    F = FEAT[i]
+    def src(k):
+        for ext in ("jpg", "svg"):
+            if os.path.exists(os.path.join(H, "img", f"{k}.{ext}")): return f"img/{k}.{ext}"
+        return None
+    ims = "".join(f'<div class="fig" style="flex:1"><img src="{src(k)}" style="height:500px;max-height:500px;object-fit:{"contain" if k in FIT else "cover"}"><div class="cap">{c}</div><div class="cr">{credit(k)}</div></div>' for k, c in F["imgs"] if src(k))
+    tl = '<div class="tline">' + "".join(f'<div><b>{y}</b><span>{t}</span></div>' for y, t in F["tl"]) + "</div>"
+    body = f'''<div class="body"><div class="kick">DISCOVER · {F["k"]}</div><h2 class="lt" style="font-size:58px">{F["t"]}</h2><div class="q" style="margin-top:8px">{F["dek"]}</div>
+<div style="display:flex;gap:28px;margin-top:34px">{ims}</div>
+<div class="rd cols2" style="margin-top:34px">{"".join(f"<p>{x}</p>" for x in F["p"])}</div>
+<div class="box" style="margin-top:auto;border-color:var(--acc)"><div class="tag" style="background:var(--acc);color:var(--fg)">THINK ABOUT IT</div><p style="font-weight:600">{FQ[i]}</p></div>
+<div style="margin-top:40px"><div class="lab">Timeline</div>{tl}</div></div>'''
+    return page(body, pn, (hdL, tag + " · DISCOVER"), style=st)
+
 def lesson_pages(i, d, pn):
     u = d["u"]; U = UNITS[u]; n = i + 1; st = uvars(u)
-    hdL = "DIGITAL LITERACY · GRADE 6"
+    hdL = "DIGITAL LITERACY · GRADE 6"; tag = f"UNIT {u} · LESSON {n}"
     sumpill = f'<span class="pill" style="border:3px solid #e07a5f;color:#e07a5f;height:52px">SUMMATIVE {d["sum"]}</span>' if d.get("sum") else ""
-    # READ
+    hyp = HYP_L1 if n == 1 else d["hyp"]
     side = (fig(d["img"]) if d.get("img") else mock(d.get("mock"), U["acc"]))
     side += '<dl class="gl"><div class="lab">Glossary</div>' + "".join(f"<dt>{w}</dt><dd>{x}</dd>" for w, x in d["gloss"]) + "</dl>"
     A = f'''<div class="body">
 <div class="meta"><span class="pill" style="background:var(--acc);color:var(--fg)">LESSON {n}</span><span>40 MIN</span>{sumpill}</div>
 <h1 class="t">{d["title"]}</h1><div class="q">{d["q"]}</div>
 <div class="start" style="background:var(--tint)"><div class="lab">Starting point</div><p>{d["launch"]}</p></div>
-<div class="cols" style="margin-top:40px"><div class="main"><div class="kick">READ</div><div style="height:22px"></div>{readflow(d["read"])}</div><div class="side">{side}</div></div>
-<div class="key" style="margin-top:auto"><div class="ic">!</div><div><div class="lab">Key idea</div><p>{EXTRA[i][0]}</p></div></div>
-<div class="box" style="margin-top:auto"><div class="tag" style="background:var(--ink)">HYPERTEXT</div><h4>{d["hyp"][0]}</h4><p>{d["hyp"][1]}</p></div>
+<div class="cols" style="margin-top:40px"><div class="main"><div class="kick">READ</div><div style="height:22px"></div>{readflow(d["read"] + d["read2"])}</div><div class="side">{side}</div></div>
+<div class="box" style="margin-top:auto"><div class="tag" style="background:var(--ink)">HYPERTEXT</div><h4>{hyp[0]}</h4><p>{hyp[1]}</p></div>
 </div>'''
-    # EXPLORE
+    out = [page(A, pn, (hdL, tag + " · READ"), style=st), discover(i, d, pn + 1, st, hdL, tag)]
+    q = pn + 2
+    if n in HOWTO or n in INSIDE:
+        inner = howto(n) if n in HOWTO else inside(n, U["acc"])
+        out.append(page(f'<div class="body{" ins" if n in INSIDE else ""}">{inner}</div>', q, (hdL, tag + (" · HOW-TO" if n in HOWTO else " · INSIDE THE MACHINE")), style=st)); q += 1
     c8 = len(d["cards"]) > 4
     cards = "".join(f'<div class="card"><div class="h"><span class="num">{k+1}</span>{h}</div><p>{t}</p></div>' for k, (h, t) in enumerate(d["cards"]))
     side2 = (fig(d["fig"]) if d.get("fig") else "") + f'<div class="fact"><div class="lab">Did you know?</div><p>{d["fact"]}</p></div>'
     bl, bc, bt = d["bx"]
     B = f'''<div class="body">
-<div class="kick">EXPLORE</div><h2 class="lt">{d["lt"]}</h2><div class="intro">{d["intro"]}</div>
+<div class="kick">RECAP</div><h2 class="lt">{d["lt"]}</h2><div class="intro">{d["intro"]}</div>
 <div class="cards {'c8' if c8 else ''}">{cards}</div>
-<div class="cols ex" style="margin-top:44px"><div class="main">{readflow(d["read2"])}</div><div class="side">{side2}</div></div>
-<div class="tf"><div class="lab">Read &amp; check · true or false?</div>{"".join(f'<div class="row"><span>{k+1}. {x}</span><span class="bx">T</span><span class="bx">F</span></div>' for k,x in enumerate(EXTRA[i][1]))}</div>
-<div class="talk"><div class="lab">Think &amp; talk · pairs</div><ol>{"".join(f"<li>{q}</li>" for q in d["talk"])}</ol></div>
+<div class="cols ex" style="margin-top:36px"><div class="main"><div class="key" style="margin-top:0"><div class="ic">!</div><div><div class="lab">Key idea</div><p>{EXTRA[i][0]}</p></div></div>
+<div class="tf"><div class="lab">Read &amp; check · true or false?</div>{"".join(f'<div class="row"><span>{k+1}. {x}</span><span class="bx">T</span><span class="bx">F</span></div>' for k,x in enumerate(EXTRA[i][1]))}</div></div><div class="side">{side2}</div></div>
+<div class="talk"><div class="lab">Think &amp; talk · pairs</div><ol>{"".join(f"<li>{x}</li>" for x in d["talk"])}</ol></div>
 <div style="margin-top:30px" class="lab">Classroom language</div>
 <div class="lang">{"".join(f"<div>“{x}”</div>" for x in d["lang"])}</div>
 <div class="box" style="border-color:{bc};margin-top:auto"><div class="tag" style="background:{bc}">{bl}</div><p>{bt}</p></div>
 </div>'''
-    # PRACTICE
-    tasks = "".join(f'<div class="task"><div class="qq"><span class="num">{k+1}</span><span>{q}</span></div><div class="lines"></div></div>' for k, q in enumerate(d["tr"]))
-    exits = "".join(f'<div class="qq">{k+1}. {q}</div><div class="lines"></div>' for k, q in enumerate(d["ex"]))
+    out.append(page(B, q, (hdL, tag + " · RECAP"), style=st)); q += 1
+    tasks = "".join(f'<div class="task"><div class="qq"><span class="num">{k+1}</span><span>{x}</span></div><div class="lines"></div></div>' for k, x in enumerate(d["tr"]))
+    exits = "".join(f'<div class="qq">{k+1}. {x}</div><div class="lines"></div>' for k, x in enumerate(d["ex"]))
     keys = [("#5aa469", "ALONE"), ("#f5b700", "WITH HELP"), ("#e07a5f", "NOT YET")]
     rows = "".join(f'<div class="row"><span>I can {c}</span><span class="c">' + "".join(f'<i style="--k:{k}"></i>' for k, _ in keys) + "</span></div>" for c in d["can"])
     C = f'''<div class="body">
@@ -239,10 +274,8 @@ def lesson_pages(i, d, pn):
 <div class="exit"><div class="tag">EXIT TICKET</div>{exits}</div>
 <div class="self"><div class="top"><span class="lab" style="color:var(--ink)">Self-check · I can...</span><span class="keys">{"".join(f'<span style="color:{k}">{t}</span>' for k, t in keys)}</span></div>{rows}</div>
 </div>'''
-    tag = f"UNIT {u} · LESSON {n}"
-    return [page(A, pn, (hdL, tag + " · READ"), style=st),
-            page(B, pn + 1, (hdL, tag + " · EXPLORE"), style=st),
-            page(C, pn + 2, (hdL, tag + " · PRACTICE"), style=st)]
+    out.append(page(C, q, (hdL, tag + " · PRACTICE"), style=st))
+    return out
 
 def opener(u, pn, lessons):
     U = UNITS[u]
@@ -283,7 +316,7 @@ def build():
         unit_start[u] = p; p += 1
         for i, d in enumerate(L):
             if d["u"] == u:
-                lesson_pn[i] = p; p += 3
+                lesson_pn[i] = p; p += npages(i)
         p += 1  # review
     rub_p, glo_p = p, p + 1
 
@@ -307,7 +340,7 @@ def build():
             if d["u"] == u:
                 s = f'<span class="s">SUMMATIVE {d["sum"]}</span>' if d.get("sum") else ""
                 toc += f'<div class="l"><span class="k">L{i+1:02d}</span><span>{d["title"]}</span>{s}<span class="p">{lesson_pn[i]}</span></div>'
-        toc += f'<div class="l"><span class="k">REV</span><span>Unit {u} Review</span><span class="p">{lesson_pn[max(k for k,d in enumerate(L) if d["u"]==u)]+3}</span></div>'
+        toc += f'<div class="l"><span class="k">REV</span><span>Unit {u} Review</span><span class="p">{(lambda k: lesson_pn[k]+npages(k))(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div>'
     toc += f'<div class="u" style="--acc:#16161a"><b>Toolkit</b><span></span></div><div class="l"><span class="k">A</span><span>MYP Rubrics</span><span class="p">{rub_p}</span></div><div class="l"><span class="k">B</span><span>Glossary</span><span class="p">{glo_p}</span></div><div class="l"><span class="k">C</span><span>My Notes</span><span class="p">{glo_p+1}</span></div>'
     pages.append(page(f'<div class="body toc"><div class="kick" style="--acc:var(--y)">CONTENTS</div><h2 class="lt">What is inside</h2>{toc}<div class="l" style="margin-top:20px;border:none"><span class="k">START</span><span>How to use this book · Our agreements · Using Chrome · Classroom language · Semester map</span><span class="p">3</span></div></div>', 2, ("DIGITAL LITERACY · GRADE 6", "CONTENTS"), style="--acc:#f5b700"))
 
@@ -379,7 +412,7 @@ def build():
         pages.append(opener(u, unit_start[u], [(i + 1, L[i]["title"]) for i in idx]))
         for i in idx:
             pages += lesson_pages(i, L[i], lesson_pn[i])
-        pages.append(review(u, lesson_pn[idx[-1]] + 3))
+        pages.append(review(u, lesson_pn[idx[-1]] + npages(idx[-1])))
 
     # RUBRICS
     rub = [("A", "Inquiring and analysing", "I ask good questions and explain a problem.", "I explain the problem and why it matters.", "I explain the problem, find information and use it to decide.", "I explain the problem in detail and use many sources to decide."),
@@ -419,7 +452,7 @@ def build():
 <div style="display:flex;flex-direction:column;align-items:flex-start;gap:20px;margin-top:60px">''' + "".join(f'<span class="pill" style="background:{UNITS[u]["acc"]};color:{UNITS[u]["fg"]};height:60px;font-size:24px">UNIT {u} · {UNITS[u]["name"].upper()}</span>' for u in (1, 2, 3)) + '''</div>
 <div style="margin-top:auto;border-top:2px solid #444;padding-top:40px;display:flex;justify-content:space-between;font:400 22px 'Space Mono';color:#d9d4c5"><span>BRIGHTBEE SCHOOL · TERESINA-PI</span><span>IB MYP · BNCC · 2027</span></div></div>''', None))
 
-    doc = f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Digital Literacy G6 2027 · The Explorer</title><style>{CSS}</style></head><body>{"".join(pages)}</body></html>'
+    doc = f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Digital Literacy G6 2027 · The Explorer</title><style>{CSS}{XCSS}</style></head><body>{"".join(pages)}</body></html>'
     open(OUT, "w").write(doc)
     print(len(pages), "pages ->", OUT)
 
