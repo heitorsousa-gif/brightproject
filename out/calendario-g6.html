@@ -44,7 +44,7 @@ footer{color:var(--mute);font-size:13px;padding:30px 0 50px}
 </style></head><body>
 <header><div class="w">
 <h1>Digital Literacy G6, 1º semestre 2027</h1>
-<p>As 15 aulas mês a mês. A coluna de segunda é a aula do grupo de segunda (12:25) e a coluna de terça é a do grupo de terça (14:45). Os dois grupos fazem as mesmas aulas, uma por semana. Nenhuma unidade é interrompida: o grupo de terça faz a Unit 2 em março e o de segunda faz no fim do semestre.</p>
+<p>As 15 aulas mês a mês. Cada grupo tem uma aula por semana: o grupo de terça só aparece nas terças e o grupo de segunda só nas segundas. A coluna de segunda é a aula do grupo de segunda (12:25) e a coluna de terça é a do grupo de terça (14:45). Os dois grupos fazem as mesmas aulas, uma por semana. Nenhuma unidade é interrompida: o grupo de terça faz a Unit 2 em março e o de segunda faz no fim do semestre.</p>
 <div class="sum"><div><b>15</b>aulas por grupo</div><div><b>19/1 a 25/5</b>grupo de terça</div><div><b>25/1 a 7/6</b>grupo de segunda</div><div><b>0</b>datas de folga</div></div>
 </div></header>
 <main class="w">
@@ -87,7 +87,7 @@ M.forEach((m,mi)=>{
  const y=2027,days=new Date(y,mi+1,0).getDate();
  const ls=L.filter(l=>[l[3],l[4]].some(k=>+k.slice(5,7)===mi+1));
  const t=L.filter(l=>+l[3].slice(5,7)===mi+1).map(l=>l[0]),s=L.filter(l=>+l[4].slice(5,7)===mi+1).map(l=>l[0]);
- const f=a=>a.length?(a.length>1?"aulas ":"aula ")+a.join(", "):"sem aula";
+ const f=(a,i)=>a.length?a.map(n=>`aula ${n} (${L[n-1][i].slice(8,10)}/${L[n-1][i].slice(5,7)})`).join(", "):"sem aula";
  let cells=W.map(w=>`<div class="h">${w}</div>`).join("");
  const first=(new Date(y,mi,1).getDay()+6)%7;
  if(first<5)for(let i=0;i<first;i++)cells+=`<div class="d pad"></div>`;
@@ -97,11 +97,11 @@ M.forEach((m,mi)=>{
   const es=E[k]||[],lz=(D[k]||[]);
   const off=es.some(e=>e[1]);
   let c=`<span class="n">${d}<span class="wd"> ${W[wd]}</span></span>`;
-  lz.forEach(l=>{c+=`<span class="ls${l[5]?" s":""}" style="--c:var(${U[l[2]][1]})"><b>Aula ${l[0]}</b>${l[1]}</span>`});
+  lz.forEach(l=>{c+=`<span class="ls${l[5]?" s":""}" style="--c:var(${U[l[2]][1]})"><b>${wd?"Grupo de terça":"Grupo de segunda"} · Aula ${l[0]}</b>${l[1]}</span>`});
   es.forEach(e=>{c+=`<span class="ev${e[1]?" hot":""}">${e[0]}</span>`});
   cells+=`<div class="d${off?" x":""}${lz.length||es.length?" has":""}${lz.length?" cl":""}">${c}</div>`;
  }
- html+=`<section><h2>${m}</h2><p class="meta">Grupo de terça: ${f(t)} · Grupo de segunda: ${f(s)}</p><div class="g">${cells}</div></section>`;
+ html+=`<section><h2>${m}</h2><p class="meta">Grupo de terça: ${f(t,3)}<br>Grupo de segunda: ${f(s,4)}</p><div class="g">${cells}</div></section>`;
 });
 document.getElementById("cal").innerHTML=html;
 }
