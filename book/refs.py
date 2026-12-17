@@ -14,6 +14,9 @@ LAWS = [
  "BRASIL. <b>Lei nº 13.709, de 14 de agosto de 2018</b>. Lei Geral de Proteção de Dados Pessoais (LGPD). Brasília: Presidência da República, 2018. Disponível em: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm. " + AC,
  "BRASIL. <b>Lei nº 15.100, de 13 de janeiro de 2025</b>. Dispõe sobre a utilização de aparelhos eletrônicos portáteis pessoais nos estabelecimentos de ensino. Brasília: Presidência da República, 2025. Disponível em: https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15100.htm. " + AC,
  "BRASIL. <b>Lei nº 15.211, de 17 de setembro de 2025</b>. Estatuto Digital da Criança e do Adolescente (ECA Digital). Brasília: Presidência da República, 2025. Disponível em: https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15211.htm. " + AC,
+ "BRASIL. <b>Lei nº 7.716, de 5 de janeiro de 1989</b>. Define os crimes resultantes de preconceito de raça ou de cor. Brasília: Presidência da República, 1989. Disponível em: https://www.planalto.gov.br/ccivil_03/leis/l7716.htm. " + AC,
+ "BRASIL. <b>Lei nº 13.185, de 6 de novembro de 2015</b>. Institui o Programa de Combate à Intimidação Sistemática (Bullying). Brasília: Presidência da República, 2015. Disponível em: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13185.htm. " + AC,
+ "BRASIL. <b>Lei nº 14.811, de 12 de janeiro de 2024</b>. Institui medidas de proteção à criança e ao adolescente contra a violência nos estabelecimentos educacionais e tipifica os crimes de bullying e cyberbullying. Brasília: Presidência da República, 2024. Disponível em: https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14811.htm. " + AC,
  "BRASIL. Tribunal Superior Eleitoral. <b>Resolução nº 23.732, de 27 de fevereiro de 2024</b>. Altera a Res.-TSE nº 23.610/2019, que dispõe sobre a propaganda eleitoral. Brasília: TSE, 2024. Disponível em: https://www.tse.jus.br/legislacao/compilada/res/2024/resolucao-no-23-732-de-27-de-fevereiro-de-2024. " + AC,
 ]
 WORKS = [
@@ -21,6 +24,8 @@ WORKS = [
  "BUOLAMWINI, Joy; GEBRU, Timnit. Gender shades: intersectional accuracy disparities in commercial gender classification. <b>Proceedings of Machine Learning Research</b>, v. 81, p. 77-91, 2018.",
  "DASTIN, Jeffrey. Amazon scraps secret AI recruiting tool that showed bias against women. <b>Reuters</b>, San Francisco, 10 out. 2018.",
  "NIGHTINGALE, Florence. <b>Notes on matters affecting the health, efficiency, and hospital administration of the British Army</b>. London: Harrison and Sons, 1858.",
+ "SILVA, Tarcízio. <b>Racismo algorítmico</b>: inteligência artificial e discriminação nas redes digitais. São Paulo: Edições Sesc SP, 2022.",
+ "VOSOUGHI, Soroush; ROY, Deb; ARAL, Sinan. The spread of true and false news online. <b>Science</b>, v. 359, n. 6380, p. 1146-1151, 2018.",
  "ROSENBLATT, Frank. The perceptron: a probabilistic model for information storage and organization in the brain. <b>Psychological Review</b>, v. 65, n. 6, p. 386-408, 1958.",
  "TRAVERS, Jeffrey; MILGRAM, Stanley. An experimental study of the small world problem. <b>Sociometry</b>, v. 32, n. 4, p. 425-443, 1969.",
  "TURING, Alan M. Computing machinery and intelligence. <b>Mind</b>, v. 59, n. 236, p. 433-460, 1950.",

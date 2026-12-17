@@ -319,6 +319,7 @@ def build():
         for i, d in enumerate(L):
             if d["u"] == u:
                 lesson_pn[i] = p; p += npages(i)
+                open("/tmp/claude-0/s/986687334189/scratchpad/pn.txt","a").write(f"{i+1} {p-npages(i)} {npages(i)}\n")
         p += 3  # review + news spread
     rub_p, glo_p = p, p + 1
 

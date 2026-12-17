@@ -7,8 +7,8 @@ CSS = r"""
 .win .dots{display:flex;gap:8px}.win .dots i{width:14px;height:14px;border-radius:50%;background:#d0d3d8;display:block}
 .win .addr{flex:1;background:#fff;border-radius:20px;padding:8px 20px;font:400 19px Inter;color:#444;display:flex;gap:10px;align-items:center}
 .win .app{display:flex;min-height:200px}
-.co{position:absolute;width:50px;height:50px;border-radius:50%;background:#e07a5f;color:#fff;font:800 24px Inter;display:flex;align-items:center;justify-content:center;border:4px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.25);z-index:5}
-.win .co{border-radius:50%!important;padding:0!important;width:50px;height:50px}
+.co{position:absolute;width:44px;height:44px;border-radius:50%;background:#e07a5f;color:#fff;font:800 24px Inter;display:flex;align-items:center;justify-content:center;border:4px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.25);z-index:5}
+.win .co{border-radius:50%!important;padding:0!important;width:44px;height:44px;font-size:22px!important}
 .steps{display:grid;grid-template-columns:1fr 1fr;gap:18px 34px;margin-top:30px}
 .steps div{display:flex;gap:16px;align-items:flex-start;font:400 25px/1.4 Inter}
 .steps div b.n{flex:0 0 46px;height:46px;border-radius:50%;background:#e07a5f;color:#fff;font:800 22px Inter;display:flex;align-items:center;justify-content:center}
@@ -20,7 +20,7 @@ CSS = r"""
 .folder{border:2px solid #e3e3e3;border-radius:12px;padding:14px 18px;font:500 19px Inter;display:flex;gap:12px;align-items:center;background:#f8f9fa}
 .folder:before{content:"";width:28px;height:22px;background:#5f6368;border-radius:3px}
 .tool{display:flex;gap:6px;align-items:center;background:#edf2fa;border-radius:24px;padding:8px 16px;font:400 19px Inter;color:#333}
-.tool span{padding:4px 10px;border-radius:6px}
+.tool span{padding:4px 10px;border-radius:6px;white-space:nowrap}
 .docpage{background:#fff;margin:24px auto;width:78%;min-height:300px;box-shadow:0 1px 4px rgba(0,0,0,.2);padding:40px 50px}
 .cell{border:1px solid #e0e0e0;padding:6px 10px;font:400 18px Inter;height:40px}
 .calc{width:100%;border-collapse:collapse;margin-top:16px}
@@ -59,23 +59,36 @@ def head(kick, title, lead):
 
 APPS = [("Gmail", "#ea4335"), ("Drive", "#1fa463"), ("Docs", "#4285f4"), ("Sheets", "#0f9d58"), ("Slides", "#f4b400"), ("Forms", "#7248b9"), ("Classroom", "#1e8e3e"), ("Calendar", "#4285f4"), ("Meet", "#00897b")]
 
+
+import os as _os2, json as _json2
+def real_print(name, fallback_html):
+    """Use a real screenshot img/print/<name>.png (with callouts from img/print/callouts.json) when it exists."""
+    base = _os2.path.dirname(__file__)
+    p = _os2.path.join(base, "img", "print", f"{name}.png")
+    if not _os2.path.exists(p):
+        return fallback_html
+    cj = _os2.path.join(base, "img", "print", "callouts.json")
+    co = _json2.load(open(cj)).get(name, []) if _os2.path.exists(cj) else []
+    marks = "".join(f'<span class="co" style="position:absolute;left:calc({x}% - 22px);top:calc({y}% - 22px)">{n}</span>' for n, x, y in co)
+    return f'<div style="margin-top:40px;position:relative;border:3px solid #d9d4c5;border-radius:18px;overflow:hidden"><img src="img/print/{name}.png" style="width:100%;display:block">{marks}</div>'
+
 def howto(n):
     if n == 3:
-        drive = f'''<div class="app" style="height:640px">
+        drive = f'''<div class="app" style="height:760px">
 <div class="gside" style="width:300px;padding:20px 0;border-right:1px solid #eee"><div style="padding:6px 22px 18px"><span class="gbtn">{m(1)}＋ New</span></div><div class="on">My Drive</div><div>Shared with me</div><div>Recent</div><div>Starred</div><div>Trash</div><div style="color:#666;font-size:17px;margin-top:20px">15 GB storage</div></div>
 <div style="flex:1;padding:24px 30px"><div style="font:400 30px Inter;margin-bottom:22px">My Drive</div><div style="font:600 17px Inter;color:#666;margin-bottom:12px">Folders</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div class="folder" style="border-color:#1a73e8;background:#e8f0fe">{m(3)}DIGITAL LITERACY G6</div><div class="folder">English</div><div class="folder">Science</div><div class="folder">Maths</div></div>
-<div style="font:600 17px Inter;color:#666;margin:26px 0 12px">Files</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div class="folder" style="background:#fff">About Me – Ana</div><div class="folder" style="background:#fff">Class Survey</div></div></div>
-<div class="menu" style="top:140px;left:36px;width:300px"><div class="hl">{m(2,0,-34)}📁 New folder</div><div>⬆ File upload</div><div>⬆ Folder upload</div><div style="border-top:1px solid #eee">Google Docs</div><div>Google Sheets</div><div>Google Slides</div><div>Google Forms</div></div>
-<div class="menu" style="top:76px;right:20px;width:380px;padding:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px">{m(4,-20,-20)}{"".join(f'<div style="text-align:center;padding:6px;font-size:16px"><div style="width:52px;height:52px;border-radius:14px;background:{c};margin:0 auto 6px;color:#fff;font:800 22px Inter;display:flex;align-items:center;justify-content:center">{a[0]}</div>{a}</div>' for a, c in APPS)}</div>
+<div style="display:grid;grid-template-columns:270px;gap:14px"><div class="folder" style="border-color:#1a73e8;background:#e8f0fe">{m(3,-10,-30)}DIGITAL LITERACY G6</div><div class="folder">English</div><div class="folder">Science</div></div>
+<div style="font:600 17px Inter;color:#666;margin:26px 0 12px">Files</div><div style="display:grid;grid-template-columns:270px;gap:14px"><div class="folder" style="background:#fff">{m(5,-10,-30)}About Me – Ana</div><div class="folder" style="background:#fff">Class Survey</div></div></div>
+<div class="menu" style="top:140px;left:8px;width:330px"><div class="hl">{m(2,0,270)}📁 New folder</div><div>⬆ File upload</div><div>⬆ Folder upload</div><div style="border-top:1px solid #eee">Google Docs</div><div>Google Sheets</div><div>Google Slides</div><div>Google Forms</div></div>
+<div class="menu" style="top:96px;right:16px;width:330px;padding:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px">{m(4,-20,-20)}{"".join(f'<div style="text-align:center;padding:6px;font-size:16px"><div style="width:52px;height:52px;border-radius:14px;background:{c};margin:0 auto 6px;color:#fff;font:800 22px Inter;display:flex;align-items:center;justify-content:center">{a[0]}</div>{a}</div>' for a, c in APPS)}</div>
 </div>'''
         body = head("WORKSPACE HOW-TO", "Google Drive, step by step", "Look at the screen. Each number shows a step. Follow them on your computer.") + \
-               f'<div style="margin-top:40px;zoom:1.3">{chrome("drive.google.com", drive)}</div>' + \
+               real_print("drive", f'<div style="margin-top:40px;zoom:1.3">{chrome("drive.google.com", drive)}</div>') + \
                steps(["Click <b>+ New</b> in the top left corner.", "Choose <b>New folder</b>. Type the name DIGITAL LITERACY G6 and click Create.", "Double-click the folder to open it. Save all your Digital Literacy files here.", "Click the <b>nine dots</b> to open other Google apps, like Docs or Gmail.", "To share a file: right-click it → <b>Share</b> → type your teacher's email.", "Delete by mistake? Open <b>Trash</b> and click Restore."]) + \
                '<div class="box" style="border-color:#4285f4;margin-top:auto"><div class="tag" style="background:#4285f4">TIP</div><p>Give your files clear names: <b>Lesson 5 – About Me – Ana 6A</b>. A good name helps you and your teacher find the file fast.</p></div>'
         return body
     if n == 4:
-        g = f'''<div class="app" style="height:760px">
+        g = f'''<div class="app" style="height:860px">
 <div class="gside" style="width:280px;padding:20px 0;border-right:1px solid #eee"><div style="padding:6px 22px 18px"><span class="gbtn" style="background:#c2e7ff">{m(1)}✎ Compose</span></div><div class="on">Inbox <b style="float:right">3</b></div><div>Starred</div><div>Sent</div><div>Drafts</div><div>Spam</div></div>
 <div style="flex:1">{"".join(f'<div style="display:flex;gap:20px;padding:16px 24px;border-bottom:1px solid #eee;font:{w} 19px Inter"><span style="width:200px">{a}</span><span style="flex:1">{b}</span><span>{c}</span></div>' for a, b, c, w in [("Classroom", "New material: Lesson 4", "9:15", 700), ("Prof. Heitor", "Welcome to Digital Literacy!", "Mon", 700), ("Brightbee School", "School calendar 2027", "Feb 3", 400), ("Carla (6A)", "Our class survey", "Feb 1", 400)])}</div>
 <div style="position:absolute;right:30px;bottom:24px;width:660px;border-radius:12px 12px 0 0;box-shadow:0 8px 30px rgba(0,0,0,.25);background:#fff;font:400 20px Inter;overflow:hidden">
@@ -83,24 +96,24 @@ def howto(n):
 <div style="padding:12px 18px;border-bottom:1px solid #eee">{m(2,4,-6)}<span style="color:#666;margin-left:40px">To</span>&nbsp; prof.heitor@school.com</div>
 <div style="padding:12px 18px 12px 58px;border-bottom:1px solid #eee">{m(3,4,-6)}Question about Lesson 4</div>
 <div style="padding:16px 18px 16px 58px;line-height:1.5;height:190px">{m(4,10,-6)}Dear Professor Heitor,<br>I am writing to ask a question about...<br><br>Best regards,<br>Ana Souza · 6A</div>
-<div style="padding:12px 18px;display:flex;gap:16px;align-items:center"><span style="background:#0b57d0;color:#fff;border-radius:20px;padding:9px 28px;font-weight:600">{m(6,-30,-20)}Send</span><span>A</span><span style="font-size:24px">{m(5,-34,-10)}📎</span><span>🔗</span><span>😊</span></div></div>
+<div style="padding:12px 18px;display:flex;gap:16px;align-items:center"><span style="background:#0b57d0;color:#fff;border-radius:20px;padding:9px 28px;font-weight:600">{m(6,-30,-20)}Send</span><span>A</span><span style="font-size:24px">{m(5,-50,-8)}📎</span><span>🔗</span><span>😊</span></div></div>
 </div>'''
         return head("WORKSPACE HOW-TO", "Gmail, step by step", "Follow the numbers to write and send your first email.") + \
-               f'<div style="margin-top:40px;zoom:1.3">{chrome("mail.google.com", g)}</div>' + \
+               real_print("gmail", f'<div style="margin-top:40px;zoom:1.3">{chrome("mail.google.com", g)}</div>') + \
                steps(["Click <b>Compose</b>. A new window opens.", "<b>To:</b> type the email address. Check every letter!", "<b>Subject:</b> write a short title.", "Write the greeting, the message, the closing and your name.", "Click the <b>paper clip</b> to attach a file from your computer or Drive.", "Read everything again, then click <b>Send</b>."]) + \
                '<div class="box" style="border-color:#4285f4;margin-top:auto"><div class="tag" style="background:#4285f4">TIP</div><p>Made a mistake? Click <b>Undo</b> in the black box at the bottom of the screen. You have a few seconds!</p></div>'
     if n == 5:
-        d = f'''<div style="padding:12px 24px;display:flex;align-items:center;gap:16px;border-bottom:1px solid #eee"><span style="width:40px;height:52px;background:#4285f4;border-radius:5px"></span><div><div style="font:400 24px Inter;border:2px solid #1a73e8;padding:2px 8px;border-radius:4px">{m(1,-26,-30)}About Me – Ana</div><div style="font:400 17px Inter;color:#444;margin-top:6px;word-spacing:14px">File Edit View Insert Format Tools Extensions Help</div></div><span style="margin-left:auto;background:#c2e7ff;border-radius:22px;padding:12px 28px;font:600 20px Inter">{m(5,-26,-26)}🔒 Share</span></div>
-<div style="padding:10px 24px"><div class="tool"><span>↶ ↷</span><span>🖨</span><span>100%</span>|<span style="border:2px solid #1a73e8">{m(2,-46,-10)}Title ▾</span>|<span>Inter ▾</span>|<span>− 26 +</span>|<span>{m(3,-46,-10)}<b>B</b></span><span><i>I</i></span><span><u>U</u></span><span style="color:#d93025">A</span>|<span>🔗</span><span style="border:2px solid #1a73e8">{m(4,-46,-10)}🖼</span>|<span>≡ ≡ ≡</span></div></div>
+        d = f'''<div style="padding:12px 24px;display:flex;align-items:center;gap:16px;border-bottom:1px solid #eee"><span style="width:40px;height:52px;background:#4285f4;border-radius:5px"></span><div><div style="font:400 24px Inter;border:2px solid #1a73e8;padding:2px 8px;border-radius:4px">{m(1,-12,-58)}About Me – Ana</div><div style="font:400 17px Inter;color:#444;margin-top:6px;word-spacing:14px">File Edit View Insert Format Tools Extensions Help</div></div><span style="margin-left:auto;background:#c2e7ff;border-radius:22px;padding:12px 28px;font:600 20px Inter">{m(5,-26,-26)}🔒 Share</span></div>
+<div style="padding:10px 24px"><div class="tool"><span>↶ ↷</span><span>🖨</span><span>100%</span>|<span style="border:2px solid #1a73e8">{m(2,44,10)}Title ▾</span>|<span>Inter ▾</span>|<span>− 26 +</span>|<span>{m(3,44,-4)}<b>B</b></span><span><i>I</i></span><span><u>U</u></span><span style="color:#d93025">A</span>|<span>🔗</span><span style="border:2px solid #1a73e8">{m(4,44,-4)}🖼</span>|<span>≡ ≡ ≡</span></div></div>
 <div style="background:#f8f9fa;padding:10px 0 30px"><div class="docpage"><div style="font:400 40px Inter">About Me</div><div style="font:400 24px Inter;color:#666;margin:10px 0 20px">Ana Souza · Grade 6A</div><div style="font:700 24px Inter;margin-bottom:8px">My family</div><div style="font:400 19px/1.6 Inter;color:#333">I live in Teresina with my parents and my brother. We love <b>football</b> and music...</div><div style="display:flex;gap:20px;margin-top:20px"><div style="width:160px;height:110px;background:#e6f2f1;border-radius:6px;display:flex;align-items:center;justify-content:center;font:400 40px Inter">🖼</div><div style="flex:1;font:400 19px/1.6 Inter;color:#333"><b style="font-size:24px">My hobbies</b><br>I like drawing and playing video games with my friends...</div></div></div></div>
 '''
         return head("WORKSPACE HOW-TO", "Google Docs, step by step", "This is the Docs screen. Find each tool with the numbers.") + \
-               f'<div style="margin-top:40px;zoom:1.45">{chrome("docs.google.com", d)}</div>' + \
+               real_print("docs", f'<div style="margin-top:40px;zoom:1.45">{chrome("docs.google.com", d)}</div>') + \
                steps(["Click the name to <b>rename</b> your document.", "<b>Styles</b>: choose Title, Heading 1 or Normal text.", "<b>B</b> bold · <i>I</i> italic · <u>U</u> underline (Ctrl + B, I, U).", "<b>Insert → Image</b> to add a picture.", "<b>Share</b>: type your teacher's email and choose Editor or Viewer.", "Docs saves alone. Check the cloud icon: <i>Saved to Drive</i>."]) + \
                '<div class="box" style="border-color:#4285f4;margin-top:auto"><div class="tag" style="background:#4285f4">TIP</div><p>Use <b>Format → Paragraph styles</b> for titles and headings. Docs then creates an outline on the left, like a contents page!</p></div>'
     if n == 6:
         f_ = f'''<div style="background:#f0ebf8;padding:20px 30px;display:flex;flex-direction:column;gap:16px">
-<div style="display:flex;justify-content:space-between;font:600 20px Inter"><span style="color:#7248b9">Questions &nbsp; <span style="color:#555;font-weight:400">{m(4,-34,60)}Responses (24)</span></span><span style="background:#7248b9;color:#fff;border-radius:6px;padding:8px 22px">{m(5,-20,-40)}Send</span></div>
+<div style="display:flex;justify-content:space-between;font:600 20px Inter"><span style="color:#7248b9">Questions &nbsp; <span style="color:#555;font-weight:400">{m(4,-10,168)}Responses (24)</span></span><span style="background:#7248b9;color:#fff;border-radius:6px;padding:8px 22px">{m(5,-20,-40)}Send</span></div>
 <div style="background:#fff;border-radius:10px;border-top:10px solid #7248b9;padding:20px 26px"><div style="font:400 30px Inter">Our Class Survey</div><div style="font:400 18px Inter;color:#666">6A · Digital Literacy</div></div>
 <div style="background:#fff;border-radius:10px;border-left:6px solid #4285f4;padding:20px 26px;display:flex;gap:30px"><div style="flex:1"><div style="font:400 22px Inter;background:#f1f3f4;padding:12px">{m(2,-30,-40)}What is your favourite sport?</div><div style="font:400 20px/2 Inter;margin-top:10px">○ Football<br>○ Volleyball<br>○ Swimming<br>○ Add option</div></div><div><span style="border:1px solid #ccc;border-radius:6px;padding:10px 18px;font:400 19px Inter">{m(1,-34,-20)}◉ Multiple choice ▾</span></div><div style="font:400 40px Inter;color:#666">{m(3,-30,10)}⊕</div></div></div>
 '''
@@ -134,7 +147,7 @@ def inside(n, acc):
 {bx(120,10,320,100,"START","o","#f5b700")}{ar(280,110,280,160)}{bx(100,160,360,100,"Type the password")}{ar(280,260,280,300)}
 {bx(90,300,380,190,"Is it correct?","d")}{ar(470,395,640,395)}<text x="530" y="380" font-family="Inter" font-size="28" font-weight="800" fill="#4c9f9a">YES</text>
 {bx(640,345,340,100,"Open the account","r","#e6f2f1")}{ar(810,445,810,500)}{bx(700,500,220,90,"END","o","#f5b700")}
-<path d="M90,395 L30,395 L30,210 L96,210" fill="none" stroke="#e07a5f" stroke-width="4" marker-end="url(#ah)"/><text x="40" y="450" font-family="Inter" font-size="28" font-weight="800" fill="#e07a5f">NO: try again</text></svg>'''
+<path d="M90,395 L30,395 L30,210 L96,210" fill="none" stroke="#e07a5f" stroke-width="4" marker-end="url(#ah)"/><text x="0" y="530" font-family="Inter" font-size="28" font-weight="800" fill="#e07a5f">NO: try again</text></svg>'''
         legend = '<div style="display:flex;gap:30px;margin-top:20px">' + "".join(f'<div style="display:flex;gap:14px;align-items:center;font:400 26px Inter">{s}<span>{t}</span></div>' for s, t in [('<span style="width:60px;height:34px;border-radius:17px;background:#f5b700;display:block"></span>', "start / end"), ('<span style="width:60px;height:34px;border:3px solid #16161a;border-radius:6px;display:block"></span>', "an action"), ('<span style="width:40px;height:40px;transform:rotate(45deg);border:3px solid #4c9f9a;background:#e6f2f1;display:block"></span>', "a question (IF)")]) + "</div>"
         grid = '<div style="display:grid;grid-template-columns:repeat(4,110px);gap:8px;margin-top:14px">' + "".join(f'<div style="width:110px;height:110px;border-radius:14px;background:{"#16161a" if c=="#" else ("#f5b700" if c=="S" else ("#4c9f9a" if c=="E" else "#faf6ea"))};color:#fff;font:800 40px Inter;display:flex;align-items:center;justify-content:center">{"🤖" if c=="S" else ("★" if c=="E" else "")}</div>' for c in "S.#.#..#...#..#E") + '</div>'
         return head("INSIDE THE MACHINE", "An algorithm in action", "Programmers draw algorithms as <b>flowcharts</b>. Each shape has a meaning. Follow the arrows: this is how a login works.") + svg + legend + \
@@ -145,12 +158,13 @@ def inside(n, acc):
         neu = '<svg viewBox="0 0 1246 400" style="width:100%;margin-top:30px">' + \
             "".join(f'<line x1="360" y1="{70+k*130}" x2="760" y2="200" stroke="{c}" stroke-width="7"/><rect x="520" y="{92+k*70}" width="96" height="52" rx="12" fill="#fff" stroke="{c}" stroke-width="4"/><text x="568" y="{128+k*70}" text-anchor="middle" font-family="Inter" font-weight="800" font-size="30" fill="{c}">{"+" if w>0 else ""}{w}</text>' for k, (t, w, c) in enumerate(ins)) + \
             "".join(f'<rect x="20" y="{30+k*130}" width="340" height="80" rx="40" fill="#e6f2f1" stroke="#4c9f9a" stroke-width="4"/><text x="190" y="{80+k*130}" text-anchor="middle" font-family="Inter" font-weight="800" font-size="30">{t}</text>' for k, (t, w, c) in enumerate(ins)) + \
-            '<circle cx="840" cy="200" r="86" fill="#16161a"/><text x="840" y="192" text-anchor="middle" font-family="Inter" font-weight="800" font-size="30" fill="#fff">NEURON</text><text x="840" y="232" text-anchor="middle" font-family="Inter" font-weight="700" font-size="24" fill="#f5b700">adds the points</text>' + \
+            '<circle cx="840" cy="200" r="86" fill="#16161a"/><text x="840" y="192" text-anchor="middle" font-family="Inter" font-weight="800" font-size="30" fill="#fff">NEURON</text><text x="840" y="232" text-anchor="middle" font-family="Inter" font-weight="700" font-size="17" fill="#f5b700">adds the points</text>' + \
             '<line x1="926" y1="200" x2="990" y2="200" stroke="#16161a" stroke-width="5"/><rect x="990" y="130" width="240" height="140" rx="24" fill="#f5b700"/><text x="1110" y="190" text-anchor="middle" font-family="Inter" font-weight="800" font-size="30">2 or more:</text><text x="1110" y="232" text-anchor="middle" font-family="Inter" font-weight="800" font-size="30">CAT!</text></svg>'
         rows = [("🐱 Cat", "✔", "✔", "✘", "2 + 1 = <b>3</b>", "CAT ✔"), ("🐶 Dog", "✘", "✔", "✔", "1 − 3 = <b>−2</b>", "not a cat ✔"), ("🦊 Fox", "✔", "✔", "✘", "2 + 1 = <b>3</b>", "CAT ✘ wrong!")]
         tb = '<table class="calc"><tr><th>ANIMAL</th><th>EARS +2</th><th>WHISKERS +1</th><th>BARKS −3</th><th>POINTS</th><th>ANSWER</th></tr>' + "".join("<tr>" + "".join(f"<td>{x}</td>" for x in r) + "</tr>" for r in rows) + "</table>"
         return head("INSIDE THE MACHINE", "How a neuron decides", "An artificial neuron is like a judge that gives points. Each clue (✔) gives points. Some clues give <b>minus</b> points. Then the neuron adds everything.") + neu + tb + \
             '<div class="intro" style="margin-top:24px">The neuron made a mistake with the fox! When this happens during <b>training</b>, the computer changes the points a little and tries again. A real neural network has millions of neurons like this one, connected in layers.</div>' + \
+            '<div style="display:flex;gap:30px;align-items:center;margin-top:30px;background:#fff;border:3px solid #d9d4c5;border-radius:24px;padding:24px 30px"><img src="img/neural.svg" style="width:380px;height:240px;object-fit:contain"><div><div class="lab">Neurons in layers</div><p style="font:400 28px/1.45 Inter;margin:8px 0 0">Each circle is a neuron like ours. The first layer looks at small clues, the next layers join them into bigger ideas, and the last layer gives the answer: <b>cat</b> or <b>not a cat</b>.</p></div></div>' + \
             '<div class="chal"><div class="lab">Be the trainer</div><p>Add a new clue to help the neuron tell a cat from a fox, like <i>"Lives in houses?"</i>. How many points would you give it? Test the fox again.</p><div class="lines" style="margin:14px 0 0;height:120px;flex:none"></div></div>'
     if n == 10:
         rows = [("😂 Funny cat video", "50", "5", "50 + 10 = <b>60</b>"), ("🎂 Your friend's birthday", "30", "1", "30 + 2 = <b>32</b>"), ("😱 Shocking fake news", "20", "40", "20 + 80 = <b>100</b>")]
@@ -159,6 +173,7 @@ def inside(n, acc):
         return head("INSIDE THE MACHINE", "How the feed chooses", "Imagine a simple algorithm. It gives points to every post. The post with the most points goes to the top of your feed.") + \
             '<div class="box" style="border-color:var(--acc);margin-top:44px"><div class="tag" style="background:var(--acc)">THE RULE</div><p style="font:800 38px Inter">POINTS = likes + shares × 2</p></div>' + tb + \
             f'<div style="display:flex;gap:40px;margin-top:34px;align-items:flex-start">{feed}<div style="flex:1"><div class="lab">Your feed</div><p class="intro">The fake news is first and your friend\'s birthday is last! Shares count double, and people share more when they are angry or surprised.</p><p class="intro">Real apps use many more clues, like how long you watch. But the idea is the same: <b>attention = points</b>.</p></div></div>' + \
+            '<div style="display:flex;gap:26px;align-items:center;background:var(--tint);border-radius:24px;padding:28px 32px;margin-top:34px"><span style="font-size:76px;line-height:1">💬</span><div><div style="font:700 20px Space Mono;letter-spacing:.12em;color:var(--acc)">RESPECT ONLINE · DON&#39;T FEED IT</div><p style="font:400 30px/1.45 Inter;margin:8px 0 0">Mean comments also get attention. If you answer a hurtful post, even to fight, the algorithm thinks it is popular and shows it to more people. <b>Don&#39;t feed it: report it and move on.</b></p></div></div>' + \
             '<div class="chal"><div class="lab">Design a fairer rule</div><p>Change the rule so that posts from friends get more points. Write your rule and calculate again.</p><div class="lines" style="margin:14px 0 0;height:120px;flex:none"></div></div>'
     if n == 11:
         lv = [1, 3, 9]
@@ -179,6 +194,7 @@ def inside(n, acc):
         tb = '<table class="calc" style="width:440px"><tr><th>ROUND</th><th>NEW PEOPLE</th></tr>' + "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in rows) + "</table>"
         return head("INSIDE THE MACHINE", "The maths of going viral", "You post something. Three friends share it. Each of them makes three more people share it. Every round, the number is <b>× 3</b>.") + svg + \
             f'<div style="display:flex;gap:40px;margin-top:20px">{tb}<div style="flex:1"><div class="box" style="border-color:var(--acc);margin-top:24px"><div class="tag" style="background:var(--acc)">ROUND 10</div><p style="font:800 54px Inter">59,049 people</p><p>That is more than all the people in a big football stadium!</p></div><p class="intro" style="margin-top:20px">This is <b>exponential growth</b>. One bad share can hurt someone a lot, and one good share can help many people.</p></div></div>' + \
+            '<div style="display:flex;gap:26px;align-items:center;background:var(--tint);border-radius:24px;padding:28px 32px;margin-top:34px"><span style="font-size:76px;line-height:1">⛓</span><div><div style="font:700 20px Space Mono;letter-spacing:.12em;color:var(--acc)">RESPECT ONLINE · BREAK THE CHAIN</div><p style="font:400 30px/1.45 Inter;margin:8px 0 0">A mean meme about a classmate spreads like this too. After five rounds, <b>243 people</b> have seen it, and it never really disappears. That is why cyberbullying hurts so much. <b>Don&#39;t share it. Break the chain.</b></p></div></div>' + \
             '<div class="chal"><div class="lab">Calculate</div><p>If each person shares with <b>2</b> people, how many new people see the post in round 5? Draw the first three rounds.</p><div class="lines" style="margin:14px 0 0;height:120px;flex:none"></div></div>'
     if n == 12:
         hist = '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px">' + "".join(f'<span style="border:3px solid {c};border-radius:30px;padding:12px 24px;font:600 26px Inter">{t}</span>' for t, c in [("⚽ football", acc), ("⚽ football", acc), ("😂 funny cats", "#4c9f9a"), ("⚽ football", acc), ("⚽ football", acc), ("🎮 games", "#f5b700")]) + "</div>"
@@ -188,6 +204,7 @@ def inside(n, acc):
             '<div class="lab" style="margin-top:34px">Ana\'s last six videos</div>' + hist + '<div class="lab" style="margin-top:34px">What the algorithm shows her next</div>' + bars + \
             '<p class="intro" style="margin-top:14px">Science and books get nothing: Ana will not see them unless she searches. Her bubble gets smaller every day.</p>' + \
             '<div class="box" style="border-color:var(--acc);margin-top:34px"><div class="tag" style="background:var(--acc)">A REAL CASE · 2018</div><p>A big technology company tested an algorithm to choose people for jobs. It learned from people hired in the past, and most of them were men. So the algorithm started to give fewer points to women. The company stopped using it. <b>Unfair data made an unfair machine.</b></p></div>' + \
+            '<div style="display:flex;gap:26px;align-items:center;background:var(--tint);border-radius:24px;padding:28px 32px;margin-top:34px"><span style="font-size:76px;line-height:1">🫧</span><div><div style="font:700 20px Space Mono;letter-spacing:.12em;color:var(--acc)">RESPECT ONLINE · OUTSIDE THE BUBBLE</div><p style="font:400 30px/1.45 Inter;margin:8px 0 0">Inside a bubble, people who are different can look strange or wrong. That is how prejudice grows. Follow and listen to people with other ideas, accents and lives. <b>Different is not wrong.</b></p></div></div>' + \
             '<div class="chal"><div class="lab">Fix the data</div><p>How could the company make a fairer algorithm? Write two ideas.</p><div class="lines" style="margin:14px 0 0;height:120px;flex:none"></div></div>'
     if n == 13:
         rows = [("123456", "6 numbers", "instantly"), ("sunflower", "a word from the dictionary", "less than 1 second"), ("x7#Kp2!qLm", "10 random mixed characters", "about 170 years"), ("blue-tiger-rain-book-7", "passphrase, 22 characters", "more than a trillion years")]
@@ -198,6 +215,7 @@ def inside(n, acc):
             '<div style="font:400 18px Space Mono;color:#6b6658;margin-top:10px">* Approximate times for a computer that tries 10 billion passwords per second. Names and dates of birth are guessed even faster!</div>' + \
             '<div class="lab" style="margin-top:40px">Decode the Caesar cipher (shift 3)</div>' + wheel + \
             '<div class="intro" style="margin-top:20px">Top row: normal letter. Bottom row: secret letter. Decode this message:</div><div style="font:700 44px Space Mono;letter-spacing:.12em;margin-top:12px;color:' + acc + '">SURWHFW BRXU GDWD</div><div class="lines" style="margin:14px 0 0;height:62px;flex:none"></div>' + \
+            '<div style="display:flex;gap:26px;align-items:center;background:var(--tint);border-radius:24px;padding:28px 32px;margin-top:34px"><span style="font-size:76px;line-height:1">🔑</span><div><div style="font:700 20px Space Mono;letter-spacing:.12em;color:var(--acc)">RESPECT ONLINE · YOUR PASSWORD, YOUR NAME</div><p style="font:400 30px/1.45 Inter;margin:8px 0 0">Never share your password, not even with your best friend. Someone with your password can post as you and hurt other people <b>with your name</b>. This happens a lot in cases of cyberbullying.</p></div></div>' + \
             '<div class="chal"><div class="lab">Your turn</div><p>Write a secret message for your partner with the Caesar cipher. Then swap and decode!</p><div class="lines" style="margin:14px 0 0;height:120px;flex:none"></div></div>'
     return ""
 
