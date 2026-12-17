@@ -21,6 +21,12 @@ LAWS = [
  "BRASIL. Tribunal Superior Eleitoral. <b>Resolução nº 23.732, de 27 de fevereiro de 2024</b>. Altera a Res.-TSE nº 23.610/2019, que dispõe sobre a propaganda eleitoral. Brasília: TSE, 2024. Disponível em: https://www.tse.jus.br/legislacao/compilada/res/2024/resolucao-no-23-732-de-27-de-fevereiro-de-2024. " + AC,
 ]
 WORKS = [
+ "ABNT. <b>NBR 6023</b>: informação e documentação: referências: elaboração. Rio de Janeiro: ABNT, 2018.",
+ "CALABRE, Lia. <b>A era do rádio</b>. Rio de Janeiro: Jorge Zahar, 2002.",
+ "CAMINHA, Pero Vaz de. <b>Carta a El-Rei D. Manuel</b>. Porto Seguro, 1 maio 1500.",
+ "HUFF, Darrell. <b>How to lie with statistics</b>. New York: W. W. Norton, 1954.",
+ "NIGHTINGALE, Florence. <b>Notes on matters affecting the health, efficiency, and hospital administration of the British Army</b>. London: Harrison and Sons, 1858.",
+ "PLAYFAIR, William. <b>The commercial and political atlas</b>. London: J. Debrett, 1786.",
  "BABBAGE, Charles. <b>Passages from the life of a philosopher</b>. London: Longman, Green, Longman, Roberts &amp; Green, 1864.",
  "BOOLE, George. <b>An investigation of the laws of thought</b>. London: Walton and Maberly, 1854.",
  "DARWIN, Charles. <b>On the origin of species by means of natural selection</b>. London: John Murray, 1859.",
@@ -28,9 +34,6 @@ WORKS = [
  "GILES, Jim. Internet encyclopaedias go head to head. <b>Nature</b>, v. 438, p. 900-901, 2005.",
  "HALL, Evelyn Beatrice [TALLENTYRE, S. G.]. <b>The friends of Voltaire</b>. London: Smith, Elder &amp; Co., 1906.",
  "IBGE. <b>Pesquisa Nacional de Saúde do Escolar (PeNSE) 2019</b>. Rio de Janeiro: IBGE, 2021.",
- "POOLEY, Jefferson; SOCOLOW, Michael J. The myth of the War of the Worlds panic. <b>Slate</b>, 28 out. 2013.",
- "VOSOUGHI, Soroush; ROY, Deb; ARAL, Sinan. The spread of true and false news online. <b>Science</b>, v. 359, n. 6380, p. 1146-1151, 2018.",
- "WARDLE, Claire; DERAKHSHAN, Hossein. <b>Information disorder</b>: toward an interdisciplinary framework for research and policy making. Strasbourg: Council of Europe, 2017.",
  "WINEBURG, Sam; McGREW, Sarah. Lateral reading and the nature of expertise: reading less and learning more when evaluating digital information. <b>Teachers College Record</b>, v. 121, n. 11, 2019.",
  "WINEBURG, Sam <i>et al</i>. Lateral reading on the open Internet: a district-wide field study in high school government classes. <b>Journal of Educational Psychology</b>, v. 114, n. 5, p. 893-909, 2022.",
 ]

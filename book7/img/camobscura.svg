@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520"><rect width="800" height="520" fill="#fdf6e3"/>
+<rect x="0" y="440" width="320" height="80" fill="#cfe3b0"/>
+<circle cx="70" cy="70" r="36" fill="#f5b700"/>
+<g transform="translate(150,300) scale(2.2,2.2)"><rect x="-6" y="0" width="12" height="40" fill="#8a5a2b"/><circle cx="0" cy="-20" r="34" fill="#4c9f9a"/><circle cx="-22" cy="0" r="22" fill="#4c9f9a"/><circle cx="22" cy="0" r="22" fill="#4c9f9a"/></g>
+<rect x="330" y="120" width="440" height="320" fill="#16161a"/>
+<rect x="322" y="120" width="16" height="320" fill="#3a3a3a"/><rect x="322" y="268" width="16" height="16" fill="#fdf6e3"/>
+<line x1="150" y1="190" x2="330" y2="276" stroke="#f5b700" stroke-width="4" stroke-dasharray="10 6"/><line x1="330" y1="276" x2="750" y2="420" stroke="#f5b700" stroke-width="4" stroke-dasharray="10 6"/>
+<line x1="150" y1="390" x2="330" y2="276" stroke="#f5b700" stroke-width="4" stroke-dasharray="10 6"/><line x1="330" y1="276" x2="750" y2="140" stroke="#f5b700" stroke-width="4" stroke-dasharray="10 6"/>
+<rect x="752" y="130" width="10" height="300" fill="#fff" opacity=".9"/>
+<g transform="translate(715,270) scale(1.5,-1.5)"><rect x="-6" y="0" width="12" height="40" fill="#8a5a2b"/><circle cx="0" cy="-20" r="34" fill="#4c9f9a"/><circle cx="-22" cy="0" r="22" fill="#4c9f9a"/><circle cx="22" cy="0" r="22" fill="#4c9f9a"/></g>
+<text x="550" y="165" text-anchor="middle" font-family="Inter,Arial" font-weight="700" font-size="24" fill="#fff">dark room</text>
+<text x="330" y="470" text-anchor="middle" font-family="Inter,Arial" font-weight="700" font-size="24" fill="#16161a">small hole</text>
+<text x="650" y="480" text-anchor="middle" font-family="Inter,Arial" font-weight="700" font-size="24" fill="#16161a">upside-down image</text></svg>

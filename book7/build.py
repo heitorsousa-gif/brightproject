@@ -210,9 +210,21 @@ def mock(kind, acc):
 {dots}<circle cx="194" cy="200" r="110" fill="{acc}" fill-opacity=".12" stroke="{acc}" stroke-width="4" stroke-dasharray="10 8"/>{inner}
 <circle cx="194" cy="200" r="26" fill="#16161a"/><text x="194" y="208" text-anchor="middle" font-family="Inter" font-weight="800" font-size="22" fill="#fff">YOU</text></svg>
 <div class="cap">Inside a filter bubble, you see only similar ideas (coloured). Other ideas stay outside (grey).</div></div>'''
+    if kind == "slips":
+        sl = [("lamb", "\"Mary had a little lamb, its fleece was white as snow.\"", "S. J. Hale, 1830"), ("telegraph", "\"The telegraph is a wonder of our age.\"", "The Times, 1851"), ("bicycle", "\"She rode her bicycle to the village.\"", "Punch, 1869")]
+        cards = "".join(f'<div style="background:#fffdf5;border:2px solid #c9bc9a;border-radius:6px;padding:14px 16px;margin:{0 if k==0 else -10}px 0 0 {k*26}px;box-shadow:0 4px 10px rgba(0,0,0,.12);transform:rotate({(-2,1.5,-1)[k]}deg);font-family:Georgia,serif;position:relative"><div style="font:700 24px Georgia">{w}</div><div style="font:italic 400 18px/1.35 Georgia;margin-top:6px">{q}</div><div style="font:400 15px Georgia;color:#6b6658;margin-top:6px;text-align:right">{s}</div></div>' for k, (w, q, s) in enumerate(sl))
+        return f'<div class="fig" style="padding:24px 18px">{cards}<div class="cap" style="margin-top:22px">Word slips like these came by post from volunteers: a word, an example and the book where they found it. (Our drawing.)</div></div>'
+    if kind == "paper":
+        return f'''<div class="fig" style="padding:18px"><div style="background:#f4ecd8;border:2px solid #b9ad92;padding:18px 16px;font-family:Georgia,serif;color:#1d1a14;text-align:center">
+<div style="font:700 15px Georgia;letter-spacing:.08em;border-bottom:2px solid #1d1a14;padding-bottom:6px">NEW YORK · THURSDAY, FEBRUARY 17, 1898 · ONE CENT</div>
+<div style="font:900 40px/1 Georgia;margin:10px 0 6px">THE JOURNAL</div>
+<div style="font:900 31px/1.05 Georgia;text-transform:uppercase;border-top:3px double #1d1a14;padding-top:10px">Destruction of the warship Maine was the work of an enemy</div>
+<svg viewBox="0 0 340 130" style="width:100%;margin:12px 0;display:block"><rect width="340" height="130" fill="#e9dfc6"/><path d="M0 105 Q85 95 170 105 T340 105 V130 H0Z" fill="#b9ad92"/><path d="M60 100 L280 100 L262 80 L80 80Z" fill="#1d1a14"/><rect x="130" y="55" width="22" height="25" fill="#1d1a14"/><rect x="185" y="60" width="16" height="20" fill="#1d1a14"/><path d="M205 70 l12 -38 l8 26 l20 -30 l-4 32 l30 -14 l-22 26 l28 4 l-34 10z" fill="#e07a5f" stroke="#1d1a14" stroke-width="2"/></svg>
+<div style="font:400 15px/1.4 Georgia;text-align:left">Assistant Secretary Roosevelt convinced the explosion was not an accident. The Journal offers $50,000 reward for the conviction of the criminals...</div></div>
+<div class="cap">Our drawing of a famous front page from 1898. The newspaper blamed Spain with no evidence. Investigators later said the cause was probably an accident inside the ship.</div></div>'''
     return ""
 
-FIT = {"arpanet","nightrose","network","perceptron","kitchener","unclesam","monalisa","handaxe","sputnik","jacquard","enigma","kjohnson","nightport","bug","moonhoax","cipherdisk","caesar","salon"}
+FIT = {"nightingale2","badchart","survey","foley","fairies","radiofamily","camobscura","photo1","photo2","cards","darwintree","philtrans","alvimcorrea","phonautograph","sherlock","encyclopedie","ipod","arpanet","nightrose","network","perceptron","kitchener","unclesam","monalisa","handaxe","sputnik","jacquard","enigma","kjohnson","nightport","bug","moonhoax","cipherdisk","caesar","salon"}
 
 def npages(i):
     return 5 if (i + 1) in (HOWTO | INSIDE) else 4
@@ -377,20 +389,20 @@ def build():
 <div style="margin-top:auto;display:flex;gap:40px"><div style="flex:1"><div class="lab">Student signature</div><div style="border-bottom:2px solid var(--ln);height:90px"></div></div><div style="flex:1"><div class="lab">Date</div><div style="border-bottom:2px solid var(--ln);height:90px"></div></div></div></div>''', 4, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#f5b700"))
 
     # 5 FROM GRADE 6 TO GRADE 7
-    g6 = [("#f5b700", "#16161a", "Digital Basics", "Input and output, the cloud, Gmail, Docs, Sheets and Forms.", "Research Toolkit", "Drive as a team, research questions and pro searches."),
-          ("#4c9f9a", "#ffffff", "How Machines Think", "The Turing Test, algorithms and how AI learns from data.", "Reliable Sources", "Who made it? Why do lies spread? Deepfakes and citing sources."),
-          ("#e07a5f", "#ffffff", "Inside Social Media", "Feeds, viral posts, the STOP check, filter bubbles and a campaign.", "Voices Against Bullying", "Respectful disagreement and our own podcast episode.")]
+    g6 = [("#f5b700", "#16161a", "Media & Machines", "From cave paintings to the internet, algorithms and machine thinking.", "Research Toolkit", "Drive as a team, research questions and pro searches."),
+          ("#4c9f9a", "#ffffff", "Truth & Credit", "Fake news, checking the source and the date, copyright.", "Reliable Sources", "Primary sources, lateral reading, numbers and charts, references."),
+          ("#e07a5f", "#ffffff", "Living Online", "Netiquette, empathy, cyberbullying and conflicts online.", "Voices Against Bullying", "Interviews, surveys, respectful debate and our own podcast.")]
     rows5 = "".join(f'''<div style="display:grid;grid-template-columns:1fr 90px 1fr;align-items:stretch;margin-top:26px">
-<div style="background:#faf6ea;border-radius:22px;padding:26px 28px;border-left:12px solid {c}"><div style="font:700 18px 'Space Mono';letter-spacing:.12em;color:#6b6658">GRADE 6 · UNIT {k+1}</div><div style="font:800 32px Inter;margin-top:6px">{t1}</div><div style="font:400 24px/1.4 Inter;color:#4a463c;margin-top:8px">{d1}</div></div>
+<div style="background:#faf6ea;border-radius:22px;padding:26px 28px;border-left:12px solid {c}"><div style="font:700 18px 'Space Mono';letter-spacing:.12em;color:#6b6658">IN GRADE 6</div><div style="font:800 32px Inter;margin-top:6px">{t1}</div><div style="font:400 24px/1.4 Inter;color:#4a463c;margin-top:8px">{d1}</div></div>
 <div style="display:flex;align-items:center;justify-content:center;font:800 50px Inter;color:#3b82c4">→</div>
 <div style="background:#e3eef9;border-radius:22px;padding:26px 28px;border-left:12px solid {UNITS[k+1]["acc"]}"><div style="font:700 18px 'Space Mono';letter-spacing:.12em;color:#1f5a94">GRADE 7 · UNIT {k+1}</div><div style="font:800 32px Inter;margin-top:6px">{t2}</div><div style="font:400 24px/1.4 Inter;color:#2c4560;margin-top:8px">{d2}</div></div></div>''' for k, (c, f, t1, d1, t2, d2) in enumerate(g6))
-    skills = [("Use", "Chrome, Drive, Docs, Sheets, Forms", "Share with permissions, version history, suggesting mode, audio editing"), ("Find", "STOP check: source, date, evidence, others", "Five questions, lateral reading, search operators"), ("Create", "Survey, poster, digital campaign", "Research brief and podcast episode"), ("Care", "Passwords, LGPD, kindness online", "Giving credit, upstanders, respectful debate")]
+    skills = [("Use", "Chrome, Drive, Docs, Sheets, Forms", "Share with permissions, version history, suggesting mode, audio editing"), ("Find", "Who is saying this? Check the date", "Source types, lateral reading, search operators"), ("Create", "Seminar, group work, campaign", "Research brief and podcast episode"), ("Care", "Passwords, privacy, netiquette", "References, consent in research, respectful debate")]
     sk = '<table class="tbl"><tr><th>SKILL</th><th>IN GRADE 6, I...</th><th>IN GRADE 7, I WILL...</th></tr>' + "".join(f'<tr><td style="font-weight:800">{a}</td><td>{b}</td><td>{c}</td></tr>' for a, b, c in skills) + '</table>'
     pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:#3b82c4">START HERE</div><h2>From explorer to investigator</h2>
 <div class="lead">Last year, you explored the digital world. This year, you will investigate it. Every unit grows from what you already know.</div>
 {rows5}
 <div class="lab" style="margin-top:44px">The four parts of digital literacy, one step further</div>{sk}
-<div class="box" style="margin-top:auto;border-color:#3b82c4"><div class="tag" style="background:#3b82c4">REMEMBER</div><p>Write one thing you still remember from each Grade 6 unit. Then compare with a partner.</p><div class="lines" style="margin:10px 0 0;height:182px;flex:none"></div></div></div>''', 5, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#3b82c4"))
+<div class="box" style="margin-top:auto;border-color:#3b82c4"><div class="tag" style="background:#3b82c4">REMEMBER</div><p>Write one thing you still remember from Grade 6 about each theme. Then compare with a partner.</p><div class="lines" style="margin:10px 0 0;height:182px;flex:none"></div></div></div>''', 5, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#3b82c4"))
 
     # 6 CLASSROOM LANGUAGE
     cl = [("Researching", ["According to ___, ___.", "I found this information on ___.", "How do you know that?", "Is this source reliable?"]),

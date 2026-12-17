@@ -8,7 +8,6 @@
  "piltdown": "Piltdown gang (dark).jpg",
  "curie": "Pierre and Marie Curie.jpg",
  "murrow": "Edward R. Murrow.jpg",
- "alvimcorrea": "War-of-the-worlds-tripod.jpg",
  "ipod": "IPod classic.png",
  "darwintree": "Darwin Tree 1837.png",
  "philtrans": "Philosophical Transactions Volume 1 frontispiece.jpg",
@@ -16,5 +15,19 @@
  "socrates": "Socrates Louvre.jpg",
  "voltaire": "Nicolas de Largillière, François-Marie Arouet dit Voltaire (vers 1724-1725) -001.jpg",
  "phonautograph": "Phonautograph 1859.jpg",
- "landell": "Roberto Landell de Moura.jpg"
+ "landell": "Roberto Landell de Moura.jpg",
+ "babbage": "Charles Babbage - 1860.jpg",
+ "edison": "Edison and phonograph edit1.jpg",
+ "rubybridges": "US Marshals with Young Ruby Bridges on School Steps.jpg",
+ "alhazen": "Hazan.png",
+ "encyclopedie": "Encyclopedie frontispice full.jpg",
+ "mundaneum": "Mundaneum.jpg",
+ "edison2": "Thomas Edison2.jpg",
+ "googleserver": "Google’s First Production Server.jpg",
+ "stanford": "Stanford University Main Quad May 2011 001.jpg",
+ "pnyx": "Pnyx.jpg",
+ "wikiglobe": "Wikipedia-logo-v2.svg",
+ "marconi": "Guglielmo Marconi.jpg",
+ "roquette": "Edgard Roquette-Pinto.jpg",
+ "lobato": "Monteiro Lobato.jpg"
 }

@@ -37,19 +37,28 @@ SHIRT = """<div style="height:100%;background:#fde8ef;display:flex;align-items:c
 <svg viewBox="0 0 300 300" style="width:300px;height:300px"><path d="M95 40 L40 70 L15 130 L60 150 L75 120 L75 270 L225 270 L225 120 L240 150 L285 130 L260 70 L205 40 C195 70 105 70 95 40Z" fill="#f48fb1" stroke="#c2185b" stroke-width="6" stroke-linejoin="round"/><text x="150" y="190" text-anchor="middle" font-family="Inter" font-weight="800" font-size="30" fill="#fff">STOP</text><text x="150" y="226" text-anchor="middle" font-family="Inter" font-weight="800" font-size="30" fill="#fff">BULLYING</text></svg>
 <div style="width:330px;font:400 26px/1.45 Inter;color:#4a2233"><b style="font:700 20px Space Mono;letter-spacing:.12em;color:#c2185b">LAST WEDNESDAY OF FEBRUARY</b><br>Today, Pink Shirt Day happens every year in Canada and in schools in many other countries.</div></div>"""
 
+WIKI = """<div style="height:100%;background:#eef4fb;display:flex;align-items:center;justify-content:center">
+<div style="width:900px;background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.12);overflow:hidden;font-family:Georgia,serif">
+<div style="display:flex;gap:26px;padding:14px 26px;border-bottom:1px solid #a2a9b1;font:400 20px Inter;color:#0645ad"><b style="color:#202122">Article</b><span>Talk</span><span style="margin-left:auto;color:#202122">Read</span><span>Edit</span><span style="background:#fff3c4;padding:0 8px;border-radius:6px">View history</span></div>
+<div style="padding:26px 34px"><div style="font:400 44px Georgia;border-bottom:1px solid #a2a9b1;padding-bottom:8px">Parnaíba River</div>
+<div style="font:400 15px Inter;color:#54595d;margin-top:8px">From Wikipedia, the free encyclopedia</div>
+<p style="font:400 23px/1.6 Georgia;margin-top:16px;color:#202122">The <b>Parnaíba River</b> is a river in northeastern Brazil. It forms the border between the states of Piauí and Maranhão and flows into the Atlantic Ocean through a large delta.<sup style="color:#0645ad">[1]</sup> The river is important for the water supply of Teresina.<sup style="color:#0645ad;background:#fff3c4">[<i>citation needed</i>]</sup></p>
+<div style="font:700 22px Georgia;margin-top:14px;border-bottom:1px solid #a2a9b1">References</div>
+<div style="font:400 18px Inter;color:#202122;margin-top:8px">1. ^ <span style="color:#0645ad">Agência Nacional de Águas. Bacia do Parnaíba.</span></div></div></div></div>"""
+
 NEWS2 = {
  1: dict(quote="Wikipedia is a great place to start a research, not to finish it.",
   tag="15 JANUARY 2026 · THE INTERNET", head="Wikipedia turns 25",
   dek="It started as a small experiment. Today, it is one of the most visited websites in the world, and almost everything in it was written by volunteers.",
-  img1=(("img", "wikiwall"), "Volunteers celebrate Wikipedia's birthday. Every year, editors meet in cities around the world."),
-  img2=(("img", "wales"), "Jimmy Wales, one of the founders of Wikipedia."),
+  img1=(("html", WIKI), "An example of a Wikipedia article. Every fact needs a source, and every change is saved in the history."),
+  img2=(("img", "wikiglobe"), "The Wikipedia logo: a puzzle globe with letters from many writing systems."),
   p=["On 15 January 2001, Jimmy Wales and Larry Sanger started a new website. They already had an online encyclopedia written by experts, called Nupedia, but it was very slow: in its first year, it published only about 20 articles. So they tried something different: a <b>wiki</b>, a website that anyone can edit.",
      "The word <i>wiki</i> comes from Hawaiian and means <i>quick</i>. And it was quick! In a few months, volunteers wrote thousands of articles. In May 2001, the Portuguese Wikipedia started. Today, there are versions in more than 300 languages.",
      "How can a website that anyone can edit be reliable? Wikipedia has rules. Articles must have a <b>neutral point of view</b>: they present different perspectives, not the opinion of the author. And every fact must be <b>verifiable</b>: it needs a source. When a fact has no source, editors add a small warning: <i>citation needed</i>.",
      "Every change is saved in the page <b>history</b>, like the version history in Google Docs. When someone writes something false on purpose, other volunteers and special programs, called <b>bots</b>, can undo it in seconds. Some popular articles are protected, and only experienced editors can change them.",
      "In 2005, the science journal <i>Nature</i> asked experts to compare science articles from Wikipedia and from the famous <i>Encyclopaedia Britannica</i>. The experts found mistakes in both. Wikipedia had a few more, but the difference was smaller than many people expected.",
      "Wikipedia is not perfect. Some topics have more articles than others, and most editors are men from rich countries. That is why the Wikimedia community runs projects to write about women, Africa, Latin America and Indigenous peoples. Anyone, including students, can help.",
-     "So, can you use Wikipedia for school research? Yes, as a <b>starting point</b>. Read the article to understand the topic, then go to the <b>References</b> at the bottom. Open the original sources, check them with the five questions and cite them. That is what real investigators do."],
+     "So, can you use Wikipedia for school research? Yes, as a <b>starting point</b>. Read the article to understand the topic, then go to the <b>References</b> at the bottom. Open the original sources, read them sideways and cite them. That is what real investigators do."],
   facts=[("2001", "Wikipedia starts"), ("300+", "languages"), ("60 million+", "articles"), ("Seconds", "to undo vandalism")],
   think=["Why did Wikipedia grow faster than Nupedia?", "What does \"citation needed\" mean, and why is it important?", "Is there a topic about Piauí or Teresina that is missing on Wikipedia? What would you write?"],
   src="Wikimedia Foundation; Nature, v. 438, p. 900-901 (2005); Wikipedia: History of Wikipedia."),
@@ -71,7 +80,7 @@ NEWS2 = {
  3: dict(quote="Two students, fifty pink shirts and one big message: we stand together.",
   tag="SEPTEMBER 2007 · NOVA SCOTIA, CANADA", head="The day a school turned pink",
   dek="A new student was bullied because of the colour of his shirt. Two older students had an idea, and it became a day celebrated around the world.",
-  img1=(("img", "pinkshirt"), "Students and teachers wear pink on Pink Shirt Day, in Canada."),
+  img1=(("img", "pinkcrowd"), "Illustration: the morning when hundreds of students came to school in pink."),
   img2=(("html", SHIRT), "Pink Shirt Day became a symbol against bullying."),
   p=["It was the first day of school at Central Kings Rural High School, in a small town in Nova Scotia, Canada, in September 2007. A boy in Grade 9 arrived wearing a <b>pink shirt</b>. Some older students called him names, said pink was not for boys and threatened to hit him.",
      "Two students in Grade 12, <b>David Shepherd</b> and <b>Travis Price</b>, heard about it. They were angry. \"I've had enough,\" one of them said later. They did not want to fight. They wanted to send a message that everybody could see.",
