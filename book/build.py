@@ -3,6 +3,7 @@
 import os, html
 from content import L, UNITS, REVIEWS, EXTRA
 from content2 import FEAT, HYP_L1, FQ
+from news2 import news_spread
 from extra import news, howto, inside, curio, HOWTO, INSIDE, CSS as XCSS
 import json
 CRED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'img', 'credits.json')))
@@ -317,7 +318,7 @@ def build():
         for i, d in enumerate(L):
             if d["u"] == u:
                 lesson_pn[i] = p; p += npages(i)
-        p += 2  # review + curiosity
+        p += 3  # review + news spread
     rub_p, glo_p = p, p + 1
 
     # 1 TITLE
@@ -414,7 +415,7 @@ def build():
             pages += lesson_pages(i, L[i], lesson_pn[i])
         rp = lesson_pn[idx[-1]] + npages(idx[-1])
         pages.append(review(u, rp))
-        pages.append(page(news(u, UNITS[u]['acc']).replace('{PN}', str(rp + 1)), None))
+        pages += [page(h, None) for h in news_spread(u, UNITS[u]['acc'], rp + 1)]
 
     # RUBRICS
     rub = [("A", "Inquiring and analysing", "I ask good questions and explain a problem.", "I explain the problem and why it matters.", "I explain the problem, find information and use it to decide.", "I explain the problem in detail and use many sources to decide."),
