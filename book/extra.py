@@ -88,9 +88,9 @@ def _apps_print():
     if not _o.path.exists(_o.path.join(_o.path.dirname(__file__), "img", "print", "apps.png")):
         return ""
     co = _json2.load(open(_o.path.join(_o.path.dirname(__file__), "img", "print", "callouts.json"))).get("apps", [])
-    marks = "".join(f'<span style="position:absolute;left:{x1}%;top:{y1}%;width:{x2-x1}%;height:{y2-y1}%;border:4px solid #e07a5f;border-radius:10px;box-shadow:0 0 0 3px rgba(255,255,255,.85)"></span><span class="co" style="position:absolute;left:max(0px,calc({x1}% - 30px));top:max(0px,calc({y1}% - 16px));width:36px;height:36px;font-size:19px">{n}</span>' for n, x1, y1, x2, y2 in co)
+    marks = "".join(f'<span style="position:absolute;left:{x1}%;top:{y1}%;width:{x2-x1}%;height:{y2-y1}%;border:4px solid #e07a5f;border-radius:10px;box-shadow:0 0 0 3px rgba(255,255,255,.85)"></span>' for n, x1, y1, x2, y2 in co)
     items = [("A", "Click the <b>nine dots</b> at the top right of any Google page."), ("B", "<b>Gmail</b>: send and read emails."), ("C", "<b>Drive</b>: keep all your files."), ("D", "<b>Docs</b>: write texts."), ("E", "<b>Sheets</b>: make tables and charts."), ("F", "<b>Slides</b>: make presentations."), ("G", "<b>Forms</b>: make quizzes and surveys.")]
-    li = "".join(f'<div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px"><span class="co" style="position:static;flex:none;width:40px;height:40px;font-size:20px">{a}</span><span style="font:400 24px/1.4 Inter">{b}</span></div>' for a, b in items)
+    li = "".join(f'<div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px"><span style="flex:none;width:14px;height:14px;border-radius:50%;background:#e07a5f;margin-top:12px"></span><span style="font:400 24px/1.4 Inter">{b}</span></div>' for a, b in items)
     return f'''<div style="margin-top:36px;display:flex;gap:40px;align-items:flex-start">
 <div style="width:440px;flex:none"><div style="position:relative;border:3px solid #d9d4c5;border-radius:18px;overflow:hidden"><img src="img/print/apps.png" style="width:100%;display:block">{marks}</div>
 <div style="font:400 15px Inter;color:#6b6658;margin-top:6px">Screenshot: Google apps menu. Frame from a YouTube tutorial (youtu.be/dR1SMHTYFrs). See References.</div></div>
