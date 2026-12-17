@@ -248,3 +248,77 @@ def curio(u, acc):
 <div style="margin-top:auto;display:flex;gap:26px;align-items:center;background:#f5b700;color:#1f1d4d;border-radius:28px;padding:26px 34px;transform:rotate(-1deg)"><span style="font-size:80px;line-height:1">😂</span><div><div style="font:700 20px Space Mono;letter-spacing:.15em">TECH JOKE</div><div style="font:700 31px/1.35 Inter;margin-top:6px">{C["joke"][0]}</div><div style="font:400 27px/1.35 Inter;margin-top:4px">{C["joke"][1]}</div></div></div>
 <div style="margin-top:40px;border:4px dashed #4fd1c5;border-radius:28px;padding:30px 34px"><div style="font:700 22px Space Mono;letter-spacing:.15em;color:#4fd1c5">PUZZLE · {pt.upper()}</div><p style="font:400 26px/1.45 Inter;margin-top:10px">{pd}</p>{puzzle}</div>
 <div style="display:flex;justify-content:space-between;margin-top:30px;font:400 21px Space Mono;color:#9a98c9"><span>THE EXPLORER</span><span>{{PN}}</span></div></div>'''
+
+# ---------- EXPLORER NEWS (end-of-unit report page) ----------
+import json as _json, os as _os
+_CR = _json.load(open(_os.path.join(_os.path.dirname(__file__), "img", "credits.json")))
+def _src(k):
+    for ext in ("jpg", "svg"):
+        if _os.path.exists(_os.path.join(_os.path.dirname(__file__), "img", f"{k}.{ext}")):
+            return f"img/{k}.{ext}"
+    return ""
+
+NEWS = {
+ 1: dict(
+  lead=("eniac", "1946 · USA", "From a whole room to your pocket",
+        "In 1946, the ENIAC computer was switched on in Philadelphia. It weighed about 27 tonnes and filled a big room. It did around 5,000 additions per second, and people called it a \"giant brain\".",
+        "Today, a normal smartphone does billions of operations per second. It is millions of times faster than ENIAC, and it fits in your hand. Scientists call this fast growth <b>Moore's Law</b>: for many years, the number of parts inside a chip doubled about every two years.",
+        "Source: Computer History Museum; Penn Engineering."),
+  side=[("at", "1971 · USA", "Why email uses @",
+         "Engineer Ray Tomlinson sent the first email between two computers on ARPANET. He chose the <b>@</b> symbol to separate the person's name from the computer's name. We still use his idea today.",
+         "Source: Smithsonian Magazine.", "Every email address in the world still follows this idea."),
+        ("datacenter", "2006 · USA", "Writing together in the cloud",
+         "Google launched Docs in 2006. For the first time, many people could write in the same file, at the same time, from different places. Your files live in big buildings called data centres.",
+         "Source: Google.", "You use this every week in our lessons with Google Workspace.")],
+  nums=[("1946", "ENIAC is switched on"), ("1971", "first email"), ("2006", "Google Docs")]),
+ 2: dict(
+  lead=("deepblue", "1997 · USA", "A computer beats the world chess champion",
+        "In May 1997, the IBM computer Deep Blue won a chess match against the world champion, Garry Kasparov. The computer checked about 200 million positions every second.",
+        "But Deep Blue could not learn. People wrote all its rules. Modern AI is different: it learns patterns from millions of examples. That is why scientists say AI has changed from <b>following rules</b> to <b>learning from data</b>.",
+        "Source: IBM; Computer History Museum."),
+  side=[("turing", "1950 · UK", "The question that started it all",
+         "Alan Turing wrote an article that asked: \"Can machines think?\". He suggested a game to test it, now called the Turing Test. You played it in Lesson 7!",
+         "Source: Turing, A. (1950), Mind journal.", "75 years later, we still ask his question about AI chatbots."),
+        ("neuron", "2024 · Sweden", "A Nobel Prize for AI science",
+         "Demis Hassabis and John Jumper won the Nobel Prize in Chemistry for AlphaFold, an AI that predicts the shape of proteins. This helps scientists study diseases and create new medicines.",
+         "Source: The Nobel Prize (nobelprize.org).", "AI can help science, but scientists still check every result.")],
+  nums=[("1950", "Turing's question"), ("1997", "Deep Blue wins"), ("2024", "Nobel for AlphaFold")]),
+ 3: dict(
+  lead=("tbl", "1991 · Switzerland", "The web was born to share science",
+        "Tim Berners-Lee worked at CERN, a science laboratory. In 1991 he put the first website online, so scientists could share their work. In 1993, CERN made the web free for everyone.",
+        "From those first pages came blogs, videos and social media. Today, more than 5 billion people use the internet. The web was made to share knowledge, and each of us decides how to use it.",
+        "Source: CERN (home.cern)."),
+  side=[("camera", "2018 · Brazil", "A law to protect your data",
+         "Brazil created the <b>LGPD</b> (Law 13.709/2018). It says companies must explain what data they collect and why. You have the right to ask to see and delete your data.",
+         "Source: Planalto, Lei 13.709/2018.", "Your data has value. The law says it belongs to you."),
+        ("worldmap", "2025 · Brazil", "New rules for kids online",
+         "In 2025, Brazil approved the <b>ECA Digital</b> (Law 15.211/2025). Apps must protect children and teenagers: safer settings by default and tools for parents. Phones were also limited in schools (Law 15.100/2025).",
+         "Source: Planalto, Leis 15.211 e 15.100/2025.", "These laws were made for people your age.")],
+  nums=[("1991", "first website"), ("2018", "LGPD"), ("2025", "ECA Digital")]),
+}
+
+def news(u, acc):
+    N = NEWS[u]; G = "#1f5c45"
+    k, tag, h, p1, p2, s = N["lead"]
+    def fig(k, h):
+        return f'<div style="position:relative;height:{h}px;border-radius:22px;overflow:hidden;background:#fff"><img src="{_src(k)}" style="width:100%;height:100%;object-fit:{"contain" if _src(k).endswith("svg") else "cover"}"><span style="position:absolute;right:10px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;font:400 14px Inter;padding:3px 8px;border-radius:6px">{_CR.get(k, "Wikimedia Commons")}</span></div>'
+    sides = "".join(f'''<div style="flex:1;background:#fff;border-radius:26px;padding:26px;display:flex;flex-direction:column">{fig(k2, 380)}
+<div style="font:700 18px Space Mono;letter-spacing:.12em;color:{acc};margin-top:20px">{t2}</div>
+<div style="font:800 38px/1.15 Inter;color:{G};margin-top:8px">{h2}</div>
+<p style="font:400 27px/1.5 Inter;color:#22302a;margin:14px 0 0">{b2}</p>
+<div style="margin-top:18px;background:#eaf6ee;border-left:6px solid {acc};border-radius:10px;padding:14px 18px;font:600 24px/1.4 Inter;color:#1f5c45"><span style="font:700 16px Space Mono;letter-spacing:.12em;display:block;color:#6b7f75">WHY IT MATTERS</span>{w2}</div>
+<div style="margin-top:auto;padding-top:14px;font:400 16px Space Mono;color:#6b7f75">{s2}</div></div>''' for k2, t2, h2, b2, s2, w2 in N["side"])
+    nums = "".join(f'<div style="flex:1;text-align:center"><div style="font:800 54px Inter;color:{G}">{a}</div><div style="font:600 21px Inter;color:#3c5a4c">{b}</div></div>' for a, b in N["nums"])
+    return f'''<div style="position:absolute;inset:0;background:#dcefe2;color:#16161a;padding:80px 82px 60px;display:flex;flex-direction:column">
+<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:4px solid {G};padding-bottom:16px">
+<div><div style="font:700 20px Space Mono;letter-spacing:.2em;color:{G}">REAL STORIES · REAL SCIENCE</div><div style="font:800 84px/1 Inter;letter-spacing:-.03em;color:{G};margin-top:8px">Explorer News</div></div>
+<span style="background:{acc};color:#fff;border-radius:20px;padding:8px 20px;font:700 20px Space Mono;letter-spacing:.1em">UNIT {u}</span></div>
+<div style="display:flex;gap:40px;margin-top:40px">
+<div style="flex:1.05">{fig(k, 560)}</div>
+<div style="flex:1"><div style="font:700 19px Space Mono;letter-spacing:.12em;color:{acc}">{tag}</div>
+<div style="font:800 52px/1.08 Inter;letter-spacing:-.02em;color:{G};margin-top:10px">{h}</div>
+<p style="font:400 27px/1.5 Inter;margin:18px 0 0">{p1}</p><p style="font:400 27px/1.5 Inter;margin:14px 0 0">{p2}</p>
+<div style="font:400 16px Space Mono;color:#6b7f75;margin-top:14px">{s}</div></div></div>
+<div style="display:flex;gap:30px;margin-top:40px;flex:1">{sides}</div>
+<div style="display:flex;align-items:center;gap:20px;background:{G};color:#fff;border-radius:26px;padding:22px 30px;margin-top:30px"><div style="font:700 19px Space Mono;letter-spacing:.12em;width:170px;color:#bfe6cf">TIMELINE</div>{nums.replace(f"color:{G}", "color:#fff").replace("color:#3c5a4c", "color:#bfe6cf")}</div>
+<div style="display:flex;justify-content:space-between;margin-top:24px;font:400 21px Space Mono;color:#3c5a4c"><span>THE EXPLORER</span><span>{{PN}}</span></div></div>'''
