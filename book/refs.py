@@ -31,7 +31,7 @@ WORKS = [
  "TURING, Alan M. Computing machinery and intelligence. <b>Mind</b>, v. 59, n. 236, p. 433-460, 1950.",
 ]
 NEWS = [
- "BUCKLEY, Cara. Google apps launcher. [<i>S. l.</i>]: Cara Buckley, 2024. 1 vídeo. Disponível em: https://www.youtube.com/watch?v=6AzKmOT2PR4. Acesso em: 17 dez. 2026. Quadro usado como captura de tela.",
+ "ACCESSING MISD programs through the Google apps launcher. [<i>S. l.</i>]: Midland ISD Instructional Technology, [2022]. 1 vídeo. Disponível em: https://www.youtube.com/watch?v=dR1SMHTYFrs. Acesso em: 17 dez. 2026. Quadro usado como captura de tela.",
  "HOW TO COMPOSE and send an email in Gmail: step-by-step guide. [<i>S. l.</i>]: Howto Villa, [2025]. 1 vídeo. Disponível em: https://www.youtube.com/watch?v=7V6oUzoLFoA. Acesso em: 17 dez. 2026. Quadro usado como captura de tela.",
  "HOW TO CREATE a folder and subfolder in Google Drive 2026. [<i>S. l.</i>]: Learn with Limon, [2026]. 1 vídeo. Disponível em: https://www.youtube.com/watch?v=T7fGOxle5_8. Acesso em: 17 dez. 2026. Quadro usado como captura de tela.",
  "HOW TO ADD multiple choice and short answer in Google Forms (tutorial 2026). [<i>S. l.</i>]: Just Kristers, [2026]. 1 vídeo. Disponível em: https://www.youtube.com/watch?v=5EeXtGpwWdY. Acesso em: 17 dez. 2026. Quadro usado como captura de tela.",
