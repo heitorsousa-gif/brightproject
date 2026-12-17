@@ -289,11 +289,15 @@ NEWS = {
         "From those first pages came blogs, videos and social media. Today, more than 5 billion people use the internet. The web was made to share knowledge, and each of us decides how to use it.",
         "Source: CERN (home.cern)."),
   side=[("camera", "2018 · Brazil", "A law to protect your data",
-         "Brazil created the <b>LGPD</b> (Law 13.709/2018). It says companies must explain what data they collect and why. You have the right to ask to see and delete your data.",
+         "Brazil created the <b>LGPD</b> (Law 13.709, 14 Aug 2018). It says companies must explain what data they collect and why. You have the right to ask to see and delete your data.",
          "Source: Planalto, Lei 13.709/2018.", "Your data has value. The law says it belongs to you."),
         ("worldmap", "2025 · Brazil", "New rules for kids online",
-         "In 2025, Brazil approved the <b>ECA Digital</b> (Law 15.211/2025). Apps must protect children and teenagers: safer settings by default and tools for parents. Phones were also limited in schools (Law 15.100/2025).",
-         "Source: Planalto, Leis 15.211 e 15.100/2025.", "These laws were made for people your age.")],
+         "Brazil approved the <b>ECA Digital</b> (Law 15.211, 17 Sept 2025). It started on 17 March 2026. Accounts of children and teens must start with the <b>safest privacy settings</b>. For adult content, saying \"I am 18\" is not enough: apps must check age. Apps must also give parents easy tools.",
+         "Source: Planalto, Lei 15.211/2025; Agência Senado.", "These laws were made for people your age.")],
+  band=[("NOV 2022", "ChatGPT is launched. It reaches about <b>100 million users in two months</b>. TikTok took 9 months.", "Reuters, Feb 2023"),
+        ("FEB 2024", "Brazil's election court bans <b>deepfakes</b> in campaigns. Posts made with AI must say so.", "TSE, Res. 23.732/2024"),
+        ("JAN 2025", "Law 15.100 limits <b>phones in schools</b>, also at break time. Teachers can allow them for lessons.", "Planalto, Lei 15.100/2025"),
+        ("MAR 2026", "The <b>ECA Digital</b> starts. Social media must protect users under 18.", "Agência Senado, Mar 2026")],
   nums=[("1991", "first website"), ("2018", "LGPD"), ("2025", "ECA Digital")]),
 }
 
@@ -309,6 +313,11 @@ def news(u, acc):
 <div style="margin-top:18px;background:#eaf6ee;border-left:6px solid {acc};border-radius:10px;padding:14px 18px;font:600 24px/1.4 Inter;color:#1f5c45"><span style="font:700 16px Space Mono;letter-spacing:.12em;display:block;color:#6b7f75">WHY IT MATTERS</span>{w2}</div>
 <div style="margin-top:auto;padding-top:14px;font:400 16px Space Mono;color:#6b7f75">{s2}</div></div>''' for k2, t2, h2, b2, s2, w2 in N["side"])
     nums = "".join(f'<div style="flex:1;text-align:center"><div style="font:800 54px Inter;color:{G}">{a}</div><div style="font:600 21px Inter;color:#3c5a4c">{b}</div></div>' for a, b in N["nums"])
+    if "band" in N:
+        cells = "".join(f'<div style="flex:1;background:rgba(255,255,255,.1);border-radius:18px;padding:18px 20px"><div style="font:800 30px Inter;color:#fff">{d}</div><div style="font:400 22px/1.4 Inter;color:#e6f5ec;margin-top:8px">{t}</div><div style="font:400 14px Space Mono;color:#bfe6cf;margin-top:10px">{sr}</div></div>' for d, t, sr in N["band"])
+        band = f'<div style="background:{G};color:#fff;border-radius:26px;padding:22px 26px;margin-top:30px"><div style="font:700 19px Space Mono;letter-spacing:.12em;color:#bfe6cf">AI MEETS SOCIAL MEDIA · 2020 TO NOW</div><div style="display:flex;gap:16px;margin-top:14px">{cells}</div></div>'
+    else:
+        band = f'<div style="display:flex;align-items:center;gap:20px;background:{G};color:#fff;border-radius:26px;padding:22px 30px;margin-top:30px"><div style="font:700 19px Space Mono;letter-spacing:.12em;width:170px;color:#bfe6cf">TIMELINE</div>{nums.replace(f"color:{G}", "color:#fff").replace("color:#3c5a4c", "color:#bfe6cf")}</div>'
     return f'''<div style="position:absolute;inset:0;background:#dcefe2;color:#16161a;padding:80px 82px 60px;display:flex;flex-direction:column">
 <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:4px solid {G};padding-bottom:16px">
 <div><div style="font:700 20px Space Mono;letter-spacing:.2em;color:{G}">REAL STORIES · REAL SCIENCE</div><div style="font:800 84px/1 Inter;letter-spacing:-.03em;color:{G};margin-top:8px">Explorer News</div></div>
@@ -320,5 +329,5 @@ def news(u, acc):
 <p style="font:400 27px/1.5 Inter;margin:18px 0 0">{p1}</p><p style="font:400 27px/1.5 Inter;margin:14px 0 0">{p2}</p>
 <div style="font:400 16px Space Mono;color:#6b7f75;margin-top:14px">{s}</div></div></div>
 <div style="display:flex;gap:30px;margin-top:40px;flex:1">{sides}</div>
-<div style="display:flex;align-items:center;gap:20px;background:{G};color:#fff;border-radius:26px;padding:22px 30px;margin-top:30px"><div style="font:700 19px Space Mono;letter-spacing:.12em;width:170px;color:#bfe6cf">TIMELINE</div>{nums.replace(f"color:{G}", "color:#fff").replace("color:#3c5a4c", "color:#bfe6cf")}</div>
+{band}
 <div style="display:flex;justify-content:space-between;margin-top:24px;font:400 21px Space Mono;color:#3c5a4c"><span>THE EXPLORER</span><span>{{PN}}</span></div></div>'''
