@@ -29,6 +29,13 @@ PROTEIN = '''<svg viewBox="0 0 640 600" style="width:100%;height:100%;background
 <path transform="translate(0,-20)" d="M150 430 C 170 310, 290 310, 295 380" fill="none" stroke="#e07a5f" stroke-width="30" stroke-linecap="round"/>
 <text x="40" y="550" font-family="Inter" font-size="25" fill="#22302a">2. It folds into a 3D shape.</text><text x="40" y="584" font-family="Inter" font-weight="700" font-size="25" fill="#1f5c45">The shape decides its job!</text></svg>'''
 
+AIPOST = '''<div style="height:100%;background:#f3faf5;display:flex;align-items:center;justify-content:center">
+<div style="width:420px;background:#fff;border-radius:28px;box-shadow:0 10px 30px rgba(0,0,0,.12);overflow:hidden;font-family:Inter">
+<div style="display:flex;gap:12px;align-items:center;padding:18px 20px"><span style="width:46px;height:46px;border-radius:50%;background:#cfe3d6"></span><div><b style="font:700 20px Inter">daily.pics</b><div style="font:400 15px Inter;color:#888">2 h</div></div><span style="margin-left:auto;background:#eef0ff;color:#4b4fc7;border-radius:10px;padding:5px 10px;font:700 15px Inter">✨ AI info</span></div>
+<div style="height:250px;background:linear-gradient(135deg,#c9d6ff,#e2e2e2);display:flex;align-items:center;justify-content:center;font-size:110px">🧥</div>
+<div style="padding:16px 20px;font:400 18px/1.4 Inter;color:#333"><b>❤ 2.1M</b> · 🔁 540K<br>"Look at this amazing jacket!!"</div>
+<div style="background:#fff7d6;padding:14px 20px;font:600 18px/1.4 Inter;color:#6b5600">⚠ Stop: Who posted it first? Where else is this news?</div></div></div>'''
+
 PHONE = '''<div style="height:100%;background:#f3faf5;display:flex;align-items:center;justify-content:center;gap:60px">
 <div style="width:330px;height:560px;border:14px solid #16161a;border-radius:46px;background:#fff;padding:34px 24px;box-sizing:border-box;font-family:Inter">
 <div style="font:800 28px Inter">Settings</div><div style="font:400 18px Inter;color:#777;margin-top:4px">Account · age 12</div>
@@ -66,21 +73,21 @@ NEWS2 = {
   facts=[("50 years", "an open problem"), ("2020", "AlphaFold2"), ("200 million", "proteins predicted"), ("190", "countries use it")],
   think=["What was the training data of AlphaFold?", "Why do scientists still test the predictions of an AI?", "Think of a problem in your city. How could AI help people solve it?"],
   src="The Nobel Prize, press release (9 Oct 2024); Google DeepMind."),
- 3: dict(quote="What you watch, like and share teaches the algorithm.",
-  tag="AUGUST 2025 · BRAZIL", head="One video that changed a law",
-  dek="A YouTuber explained how social media algorithms push harmful videos of children. Millions watched, and one month later Brazil had a new law.",
-  img1=(("img", "congresso"), "The National Congress in Brasília, where deputies and senators vote on new laws."),
-  img2=(("html", PHONE), "Under the ECA Digital, the safest settings must be ON from the start."),
-  p=["On 6 August 2025, a Brazilian YouTuber called <b>Felca</b> posted a long video. It showed how some accounts used children in adult ways to get views, followers and money. He also explained how the <b>algorithms</b> of social media recommend more and more of these videos to people who watch them.",
-     "The video went <b>viral</b>. In about five days, it had more than 30 million views. Families, schools and journalists started talking about it all over Brazil. Many people asked the same question: why do platforms let this happen?",
-     "The pressure reached Congress. The president of the Chamber of Deputies said the topic would be voted quickly. There was already a bill about it, written in 2022 by Senator Alessandro Vieira. At the end of August 2025, Congress approved it.",
-     "On 17 September 2025, President Lula signed the new law: <b>Law 15.211</b>, the <b>ECA Digital</b>. Many people call it the <b>Lei Felca</b>. It started on 17 March 2026, and it protects everyone under 18 on the internet.",
-     "What changes? The account of a child or teenager must start with the <b>safest privacy settings</b>. To see adult content, saying \"I am 18\" is not enough: apps must check the age. Platforms must give parents tools that are easy to use, and they have limits on ads for children.",
-     "This story shows the two sides of social media. Algorithms choose what to show by looking at what gets attention, and attention can reward harmful content. But when many people share something important, one video can change a whole country.",
-     "You are protected by this law, and you also have power. What you watch, like and share teaches the algorithm. If you see something that makes you uncomfortable, do not share it: use the <b>Report</b> button and talk to an adult you trust."],
-  facts=[("6 Aug 2025", "the video"), ("30 million+", "views in 5 days"), ("17 Sep 2025", "Law 15.211 signed"), ("17 Mar 2026", "the law starts")],
-  think=["Why did this video spread so fast? Use the words algorithm and viral.", "Which rule of the ECA Digital protects you the most? Why?", "Write one thing you can do to make your feed safer."],
-  src="Planalto, Lei 15.211/2025; Agência Senado (Mar 2026); Câmara dos Deputados; O Povo (Aug 2025); Congresso em Foco."),
+ 3: dict(quote="Stop, check, then share. A real photo can wait one minute.",
+  tag="MARCH 2023 · THE INTERNET", head="The photo that never happened",
+  dek="A picture of the Pope in a big white jacket went viral. Millions believed it. It was made by AI, and it changed how social media deal with fake images.",
+  img1=(("img", "camera"), "Computers can find faces in photos. Today, AI can also create photos of things that never happened."),
+  img2=(("html", AIPOST), "Since 2024, some apps add a label when a post was made with AI."),
+  p=["On 24 March 2023, a photo appeared on Reddit, a social media website. It showed Pope Francis, the leader of the Catholic Church, walking in a big, white, very modern puffer jacket. In one day, it was everywhere: on Twitter, Instagram and in messages between friends.",
+     "Many people thought it was real, even famous people. But the Pope never wore that jacket. The picture was made with <b>Midjourney</b>, an AI tool that creates images from a short text. The creator, a 31-year-old man from Chicago, said he only wanted to make something funny.",
+     "The American TV channel NBC News called it one of the first cases of <b>misinformation</b> made by AI on a very large scale. Before, making a fake photo needed time and skills. Now, anyone could do it in a few seconds.",
+     "How did people find out? Fact-checkers looked closely. Some details looked strange, like the hand holding a coffee cup. They also checked the <b>source</b>: no news agency had this photo, and the first post was in a group about AI images.",
+     "Platforms and governments started to act. In February 2024, Brazil's election court (TSE) banned <b>deepfakes</b> in election campaigns and said posts made with AI must say so. In 2024, Meta started to add labels like <b>AI info</b> to AI images on Facebook and Instagram.",
+     "But labels do not catch everything, and AI images get better every year. Soon, strange details like these will disappear. That is why the most important tool is not a program. It is your own thinking.",
+     "Before you share, ask three questions. <b>Who</b> posted it first? <b>Where else</b> can I find this news, in a trusted source? <b>Why</b> was it made: to inform, to sell, to make people angry or to make a joke? A joke is not a problem, but a joke that people believe can become fake news."],
+  facts=[("24 Mar 2023", "the photo appears"), ("Seconds", "to make a fake"), ("Feb 2024", "TSE bans deepfakes"), ("2024", "AI labels on Meta")],
+  think=["Why did so many people believe the photo was real?", "Which clues showed it was made by AI? Will these clues always work?", "Write the three questions you will ask before you share a photo."],
+  src="NBC News (Mar 2023); Snopes; Full Fact; TSE, Res. 23.732/2024; Meta Transparency Center; TechCrunch (2024)."),
 }
 
 def _p(t): return f'<p style="font:400 29px/1.55 Inter;color:#1d2a24;margin:0 0 22px;break-inside:avoid-column">{t}</p>'
