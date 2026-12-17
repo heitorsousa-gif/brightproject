@@ -254,7 +254,7 @@ def lesson_pages(i, d, pn):
     c8 = len(d["cards"]) > 4
     cards = "".join(f'<div class="card"><div class="h"><span class="num">{k+1}</span>{h}</div><p>{t}</p></div>' for k, (h, t) in enumerate(d["cards"]))
     side2 = (fig(d["fig"]) if d.get("fig") else "") + f'<div class="fact"><div class="lab">Did you know?</div><p>{d["fact"]}</p></div>'
-    bl, bc, bt = d["bx"]
+    bl, bc, bt = d["bx"] if d.get("bx") else (None, None, None)
     B = f'''<div class="body">
 <div class="kick">RECAP</div><h2 class="lt">{d["lt"]}</h2><div class="intro">{d["intro"]}</div>
 <div class="cards {'c8' if c8 else ''}">{cards}</div>
@@ -263,7 +263,7 @@ def lesson_pages(i, d, pn):
 <div class="talk"><div class="lab">Think &amp; talk · pairs</div><ol>{"".join(f"<li>{x}</li>" for x in d["talk"])}</ol></div>
 <div style="margin-top:30px" class="lab">Classroom language</div>
 <div class="lang">{"".join(f"<div>“{x}”</div>" for x in d["lang"])}</div>
-<div class="box" style="border-color:{bc};margin-top:auto"><div class="tag" style="background:{bc}">{bl}</div><p>{bt}</p></div>
+{f'<div class="box" style="border-color:{bc};margin-top:auto"><div class="tag" style="background:{bc}">{bl}</div><p>{bt}</p></div>' if bl else ''}
 </div>'''
     out.append(page(B, q, (hdL, tag + " · RECAP"), style=st)); q += 1
     tasks = "".join(f'<div class="task"><div class="qq"><span class="num">{k+1}</span><span>{x}</span></div><div class="lines"></div></div>' for k, x in enumerate(d["tr"]))
@@ -353,7 +353,6 @@ def build():
               ("PRACTICE", "#f5b700", "The third page. A short activity to do in class, an exit ticket and a self-check."),
               ("STARTING POINT", "#6b6658", "A question to start thinking before the lesson."),
               ("HYPERTEXT", "#16161a", "A side reading that connects the lesson to history, science, art or society."),
-              ("2027 NOW", "#4c9f9a", "Facts about technology today, like the new Brazilian rules for AI in schools."),
               ("WORKSPACE HOW-TO", "#4285f4", "Step-by-step instructions for Google apps and Chrome."),
               ("SUMMATIVE", "#e07a5f", "An assessed task. It always happens in class, never at home.")]
     lg = "".join(f'<div class="it"><span class="lab" style="background:{c}">{t}</span><p>{x}</p></div>' for t, c, x in legend)
