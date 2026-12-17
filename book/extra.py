@@ -79,7 +79,7 @@ def real_print(name, fallback_html):
         return box + tag
     marks = "".join(_mk(c) for c in co)
     src = _json2.load(open(_os2.path.join(base, "img", "print", "sources.json"))).get(name, "") if _os2.path.exists(_os2.path.join(base, "img", "print", "sources.json")) else ""
-    cr = f'<div style="font:400 16px Inter;color:#6b6658;margin-top:6px">Screenshot: Google {name.capitalize()}. Frame from a YouTube tutorial (youtu.be/{src.rsplit("_",1)[0]}). See References.</div>' if src else ""
+    cr = f'<div style="font:400 16px Inter;color:#6b6658;margin-top:6px">Screenshot: Google {name.capitalize()}. Frame from a YouTube tutorial (youtu.be/{src.rsplit("_",1)[0]}). See Sources.</div>' if src else ""
     return f'<div style="margin-top:40px"><div style="position:relative;border:3px solid #d9d4c5;border-radius:18px;overflow:hidden"><img src="img/print/{name}.png" style="width:100%;display:block">{marks}</div>{cr}</div>'
 
 
@@ -93,7 +93,7 @@ def _apps_print():
     li = "".join(f'<div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px"><span style="flex:none;width:14px;height:14px;border-radius:50%;background:#e07a5f;margin-top:12px"></span><span style="font:400 24px/1.4 Inter">{b}</span></div>' for a, b in items)
     return f'''<div style="margin-top:36px;display:flex;gap:40px;align-items:flex-start">
 <div style="width:440px;flex:none"><div style="position:relative;border:3px solid #d9d4c5;border-radius:18px;overflow:hidden"><img src="img/print/apps.png" style="width:100%;display:block">{marks}</div>
-<div style="font:400 15px Inter;color:#6b6658;margin-top:6px">Screenshot: Google apps menu. Frame from a YouTube tutorial (youtu.be/dR1SMHTYFrs). See References.</div></div>
+<div style="font:400 15px Inter;color:#6b6658;margin-top:6px">Screenshot: Google apps menu. Frame from a YouTube tutorial (youtu.be/dR1SMHTYFrs). See Sources.</div></div>
 <div style="flex:1"><div style="font:800 34px Inter;margin:6px 0 22px">Where are the Google apps?</div>{li}</div></div>'''
 
 def howto(n):
