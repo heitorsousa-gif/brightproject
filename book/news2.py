@@ -15,6 +15,10 @@ def fig(spec, h, cap):
     kind, v = spec
     if kind == "img" and _src(v):
         inner = f'<img src="{_src(v)}" style="width:100%;height:100%;object-fit:cover"><span style="position:absolute;right:12px;bottom:10px;background:rgba(0,0,0,.55);color:#fff;font:400 15px Inter;padding:4px 9px;border-radius:6px">{_cred().get(v, "Wikimedia Commons")}</span>'
+    elif kind == "pair":
+        a, la, b, lb = v
+        cell = lambda k, l, col: f'<div style="flex:1;position:relative"><img src="{_src(k)}" style="width:100%;height:100%;object-fit:cover;object-position:top"><span style="position:absolute;left:16px;top:16px;background:{col};color:#fff;font:700 20px Space Mono;letter-spacing:.1em;padding:8px 14px;border-radius:10px">{l}</span><span style="position:absolute;right:10px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;font:400 14px Inter;padding:3px 8px;border-radius:6px">{_cred().get(k, "Wikimedia Commons")}</span></div>'
+        inner = f'<div style="display:flex;gap:10px;height:100%">{cell(a, la, "#1f5c45")}{cell(b, lb, "#e07a5f")}</div>'
     else:
         inner = v if kind == "html" else '<div style="height:100%;background:#cfe3d6"></div>'
     return f'<figure style="margin:0"><div style="position:relative;height:{h}px;border-radius:24px;overflow:hidden;background:#fff">{inner}</div><figcaption style="font:400 21px/1.4 Inter;color:#3c5a4c;margin-top:12px">{cap}</figcaption></figure>'
@@ -76,7 +80,7 @@ NEWS2 = {
  3: dict(quote="Stop, check, then share. A real photo can wait one minute.",
   tag="MARCH 2023 · THE INTERNET", head="The photo that never happened",
   dek="A picture of the Pope in a big white jacket went viral. Millions believed it. It was made by AI, and it changed how social media deal with fake images.",
-  img1=(("img", "camera"), "Computers can find faces in photos. Today, AI can also create photos of things that never happened."),
+  img1=(("pair", ("popereal", "REAL PHOTO", "popefake", "FAKE · MADE WITH AI")), "Left: a real photo of Pope Francis in Korea, 2014. Right: the fake image made with AI in March 2023."),
   img2=(("html", AIPOST), "Since 2024, some apps add a label when a post was made with AI."),
   p=["On 24 March 2023, a photo appeared on Reddit, a social media website. It showed Pope Francis, the leader of the Catholic Church, walking in a big, white, very modern puffer jacket. In one day, it was everywhere: on Twitter, Instagram and in messages between friends.",
      "Many people thought it was real, even famous people. But the Pope never wore that jacket. The picture was made with <b>Midjourney</b>, an AI tool that creates images from a short text. The creator, a 31-year-old man from Chicago, said he only wanted to make something funny.",
@@ -87,7 +91,7 @@ NEWS2 = {
      "Before you share, ask three questions. <b>Who</b> posted it first? <b>Where else</b> can I find this news, in a trusted source? <b>Why</b> was it made: to inform, to sell, to make people angry or to make a joke? A joke is not a problem, but a joke that people believe can become fake news."],
   facts=[("24 Mar 2023", "the photo appears"), ("Seconds", "to make a fake"), ("Feb 2024", "TSE bans deepfakes"), ("2024", "AI labels on Meta")],
   think=["Why did so many people believe the photo was real?", "Which clues showed it was made by AI? Will these clues always work?", "Write the three questions you will ask before you share a photo."],
-  src="NBC News (Mar 2023); Snopes; Full Fact; TSE, Res. 23.732/2024; Meta Transparency Center; TechCrunch (2024)."),
+  src="NBC News (Mar 2023); Snopes; Full Fact; TSE, Res. 23.732/2024; Meta Transparency Center."),
 }
 
 def _p(t): return f'<p style="font:400 29px/1.55 Inter;color:#1d2a24;margin:0 0 22px;break-inside:avoid-column">{t}</p>'

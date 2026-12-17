@@ -4,6 +4,7 @@ import os, html
 from content import L, UNITS, REVIEWS, EXTRA
 from content2 import FEAT, HYP_L1, FQ
 from news2 import news_spread
+from refs import sections as ref_sections
 from extra import news, howto, inside, curio, HOWTO, INSIDE, CSS as XCSS
 import json
 CRED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'img', 'credits.json')))
@@ -454,6 +455,25 @@ def build():
 <div style="font:400 34px/1.55 Inter;color:#d9d4c5;margin-top:50px;max-width:1000px">In this book, you will discover how computers work, use Google Workspace to create and communicate, find out how machines and AI learn, and look inside social media with critical eyes.</div>
 <div style="display:flex;flex-direction:column;align-items:flex-start;gap:20px;margin-top:60px">''' + "".join(f'<span class="pill" style="background:{UNITS[u]["acc"]};color:{UNITS[u]["fg"]};height:60px;font-size:24px">UNIT {u} · {UNITS[u]["name"].upper()}</span>' for u in (1, 2, 3)) + '''</div>
 <div style="margin-top:auto;border-top:2px solid #444;padding-top:40px;display:flex;justify-content:space-between;font:400 22px 'Space Mono';color:#d9d4c5"><span>BRIGHTBEE SCHOOL · TERESINA-PI</span><span>IB MYP · BNCC · 2027</span></div></div>''', None))
+
+    # REFERENCES (after back cover)
+    import re as _re
+    used = sorted(set(_re.findall(r'src="img/([a-z_]+)\.', "".join(pages))))
+    blocks = []
+    for h, items in ref_sections(used):
+        blocks.append(f'<h3 style="font:800 30px Inter;margin:26px 0 10px;break-after:avoid;color:#16161a">{h}</h3>')
+        blocks += [f'<p style="font:400 19px/1.45 Inter;margin:0 0 12px;break-inside:avoid;overflow-wrap:anywhere;text-align:left">{x}</p>' for x in items]
+    # split into pages by rough character budget
+    chunks, cur, n = [], [], 0
+    for b in blocks:
+        ln = len(_re.sub("<[^>]+>", "", b)) + 160
+        if n + ln > 9800 and cur: chunks.append(cur); cur, n = [], 0
+        cur.append(b); n += ln
+    chunks.append(cur)
+    p0 = len(pages) + 1
+    for j, c in enumerate(chunks):
+        title = '<div class="kick" style="--acc:var(--y)">REFERÊNCIAS</div><h2>Referências</h2><div class="lead">Fontes usadas neste livro, conforme a ABNT NBR 6023:2018.</div>' if j == 0 else ''
+        pages.append(page(f'<div class="body sec">{title}<div style="columns:2;column-gap:56px;margin-top:20px">{"".join(c)}</div></div>', p0 + j, ("DIGITAL LITERACY · GRADE 6", "REFERÊNCIAS"), style="--acc:#f5b700"))
 
     doc = f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Digital Literacy G6 2027 · The Explorer</title><style>{CSS}{XCSS}</style></head><body>{"".join(pages)}</body></html>'
     open(OUT, "w").write(doc)
