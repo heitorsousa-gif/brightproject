@@ -449,13 +449,31 @@ def build():
     # NOTES
     pages.append(page('<div class="body sec"><div class="kick" style="--acc:var(--y)">TOOLKIT C</div><h2>My notes</h2><div class="lines" style="margin:30px 0 0;flex:1"></div></div>', glo_p + 1, ("DIGITAL LITERACY · GRADE 6", "TOOLKIT"), style="--acc:#f5b700"))
 
-    # BACK COVER
-    pages.append(page('''<div style="position:absolute;inset:0;background:#16161a;color:#fff;padding:160px 110px;display:flex;flex-direction:column">
-<div class="mono" style="font:700 26px 'Space Mono';letter-spacing:.2em;color:#f5b700">THE EXPLORER · GRADE 6</div>
-<div style="font:800 96px/1.02 Inter;letter-spacing:-.03em;margin-top:50px">Use technology<br>with skill<br>and care.</div>
-<div style="font:400 34px/1.55 Inter;color:#d9d4c5;margin-top:50px;max-width:1000px">In this book, you will discover how computers work, use Google Workspace to create and communicate, find out how machines and AI learn, and look inside social media with critical eyes.</div>
-<div style="display:flex;flex-direction:column;align-items:flex-start;gap:20px;margin-top:60px">''' + "".join(f'<span class="pill" style="background:{UNITS[u]["acc"]};color:{UNITS[u]["fg"]};height:60px;font-size:24px">UNIT {u} · {UNITS[u]["name"].upper()}</span>' for u in (1, 2, 3)) + '''</div>
-<div style="margin-top:auto;border-top:2px solid #444;padding-top:40px;display:flex;justify-content:space-between;font:400 22px 'Space Mono';color:#d9d4c5"><span>BRIGHTBEE SCHOOL · TERESINA-PI</span><span>IB MYP · BNCC · 2027</span></div></div>''', None))
+    # BACK COVER (light, explorer trail)
+    _st = [(1, 300, 990, "How a computer works, and how to create, share and organise with Google Workspace."),
+           (2, 1110, 1290, "How machines follow steps, learn from data, and why AI always needs people."),
+           (3, 300, 1590, "How apps choose what we see, how to spot fakes, and how to be respectful online.")]
+    _trail = '<svg width="1410" height="2250" viewBox="0 0 1410 2250" style="position:absolute;inset:0"><path d="M300 990 C300 1180 1110 1100 1110 1290 C1110 1480 300 1400 300 1590 C300 1780 1110 1700 1110 1890" fill="none" stroke="#cfc4a6" stroke-width="9" stroke-dasharray="2 24" stroke-linecap="round"/></svg>'
+    _stations = ""
+    for u, x, y, txt in _st:
+        U = UNITS[u]
+        _stations += f'<div style="position:absolute;left:{x-115}px;top:{y-115}px;width:230px;height:230px;border-radius:50%;border:12px solid {U["acc"]};background:#fff url(img/{U["img"]}) center/cover;box-shadow:0 10px 30px rgba(0,0,0,.15)"></div>'
+        _stations += f'<div style="position:absolute;left:{x-135}px;top:{y-135}px;width:66px;height:66px;border-radius:50%;background:{U["acc"]};color:{U["fg"]};font:800 32px Inter;display:flex;align-items:center;justify-content:center;border:5px solid #fbf7ec">{u}</div>'
+        side = f"left:{x+160}px;text-align:left" if x < 700 else f"right:{1410-x+160}px;text-align:right"
+        _stations += f'<div style="position:absolute;{side};top:{y-80}px;width:640px"><div style="font:700 22px \'Space Mono\';letter-spacing:.16em;color:{U["dark"]}">UNIT {u}</div><div style="font:800 50px/1.1 Inter;letter-spacing:-.02em;margin:6px 0 12px">{U["name"]}</div><div style="font:400 27px/1.45 Inter;color:#4a463c">{txt}</div></div>'
+    _flag = '<div style="position:absolute;left:995px;top:1775px;width:230px;height:230px;border-radius:50%;background:#16161a;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(0,0,0,.2)"><svg width="120" height="120" viewBox="0 0 24 24"><path d="M5 21V4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M5 4h12l-3 4 3 4H5" fill="#f5b700"/></svg></div>'
+    _flag += '<div style="position:absolute;right:575px;top:1810px;width:640px;text-align:right"><div style="font:800 58px/1.1 Inter;letter-spacing:-.02em">Well done, Explorer!</div><div style="font:400 28px/1.45 Inter;color:#4a463c;margin-top:12px">Keep asking questions.<br>Keep creating. Keep being kind.</div></div>'
+    pages.append(page(f'''<div style="position:absolute;inset:0;background:#fbf7ec;color:#16161a">
+<div style="position:absolute;left:0;right:0;top:0;height:22px;display:flex"><span style="flex:1;background:#f5b700"></span><span style="flex:1;background:#4c9f9a"></span><span style="flex:1;background:#e07a5f"></span></div>
+<div style="position:absolute;left:110px;right:110px;top:140px">
+<div style="font:700 26px 'Space Mono';letter-spacing:.2em;color:#8a6700">THE EXPLORER · DIGITAL LITERACY · GRADE 6</div>
+<div style="font:800 104px/1.0 Inter;letter-spacing:-.035em;margin-top:40px">Use technology<br>with <span style="background:linear-gradient(transparent 62%,#f5b700 62%)">skill</span> and <span style="background:linear-gradient(transparent 62%,#e07a5f88 62%)">care</span>.</div>
+<div style="font:400 32px/1.5 Inter;color:#4a463c;margin-top:36px;max-width:1080px">A semester of discoveries: three units, fifteen lessons and many questions about the digital world.</div></div>
+<div style="position:absolute;left:110px;top:700px;font:700 24px 'Space Mono';letter-spacing:.2em;color:#6b6658;display:flex;align-items:center;gap:18px"><span style="width:50px;height:8px;border-radius:4px;background:#16161a"></span>YOUR JOURNEY THIS SEMESTER</div>
+{_trail}{_stations}{_flag}
+<div style="position:absolute;left:110px;right:110px;bottom:110px;border-top:2px solid #d9d4c5;padding-top:34px;display:flex;justify-content:space-between;font:400 22px 'Space Mono';color:#6b6658"><span>BRIGHTBEE SCHOOL · TERESINA-PI</span><span>IB MYP · BNCC · 2027</span></div>
+<div style="position:absolute;left:0;right:0;bottom:0;height:22px;display:flex"><span style="flex:1;background:#f5b700"></span><span style="flex:1;background:#4c9f9a"></span><span style="flex:1;background:#e07a5f"></span></div>
+</div>''', None))
 
     # REFERENCES (after back cover)
     import re as _re
