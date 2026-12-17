@@ -461,8 +461,21 @@ def build():
         _stations += f'<div style="position:absolute;left:{x-135}px;top:{y-135}px;width:66px;height:66px;border-radius:50%;background:{U["acc"]};color:{U["fg"]};font:800 32px Inter;display:flex;align-items:center;justify-content:center;border:5px solid #fbf7ec">{u}</div>'
         side = f"left:{x+160}px;text-align:left" if x < 700 else f"right:{1410-x+160}px;text-align:right"
         _stations += f'<div style="position:absolute;{side};top:{y-80}px;width:640px"><div style="font:700 22px \'Space Mono\';letter-spacing:.16em;color:{U["dark"]}">UNIT {u}</div><div style="font:800 50px/1.1 Inter;letter-spacing:-.02em;margin:6px 0 12px">{U["name"]}</div><div style="font:400 27px/1.45 Inter;color:#4a463c">{txt}</div></div>'
-    _flag = '<div style="position:absolute;left:995px;top:1775px;width:230px;height:230px;border-radius:50%;background:#16161a;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(0,0,0,.2)"><svg width="120" height="120" viewBox="0 0 24 24"><path d="M5 21V4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M5 4h12l-3 4 3 4H5" fill="#f5b700"/></svg></div>'
-    _flag += '<div style="position:absolute;right:575px;top:1810px;width:640px;text-align:right"><div style="font:800 58px/1.1 Inter;letter-spacing:-.02em">Well done, Explorer!</div><div style="font:400 28px/1.45 Inter;color:#4a463c;margin-top:12px">Keep asking questions.<br>Keep creating. Keep being kind.</div></div>'
+    import math as _m
+    _dots = []
+    _N, _R, _cx, _cy = 520, 118, 185, 175
+    for i in range(_N):
+        yy = 1 - 2 * (i + .5) / _N; r = (1 - yy * yy) ** .5; th = i * 2.39996
+        x, z = r * _m.cos(th), r * _m.sin(th)
+        X, Y, Z = x, yy * _m.cos(.35) - z * _m.sin(.35), yy * _m.sin(.35) + z * _m.cos(.35)
+        if Z < -0.05: continue
+        col = "#4c9f9a" if (_m.sin(3 * x + 2 * yy) + _m.cos(4 * z - yy)) > .3 else "#16161a"
+        _dots.append(f'<circle cx="{_cx + X * _R:.1f}" cy="{_cy - Y * _R:.1f}" r="{1.6 + 3.2 * max(Z,0):.1f}" fill="{col}" opacity="{.35 + .65 * max(Z,0):.2f}"/>')
+    _ring = lambda sw: f'<path d="M{_cx-170} {_cy} A170 44 0 0 {sw} {_cx+170} {_cy}" transform="rotate(-12 {_cx} {_cy})" fill="none" stroke="#f5b700" stroke-width="7" stroke-dasharray="1 14" stroke-linecap="round"/>'
+    _flagsvg = f'<path d="M{_cx+10} {_cy-_R+4} V{_cy-_R-78}" stroke="#16161a" stroke-width="6" stroke-linecap="round"/><path d="M{_cx+13} {_cy-_R-78} h58 l-14 20 l14 20 h-58z" fill="#e07a5f"/>'
+    _stars = "".join(f'<path d="M{x} {y-9} L{x+2.5} {y-2.5} L{x+9} {y} L{x+2.5} {y+2.5} L{x} {y+9} L{x-2.5} {y+2.5} L{x-9} {y} L{x-2.5} {y-2.5}z" fill="{c}"/>' for x, y, c in [(40, 70, "#f5b700"), (330, 50, "#4c9f9a"), (335, 310, "#e07a5f"), (35, 300, "#16161a")])
+    _flag = f'<svg style="position:absolute;left:925px;top:1715px" width="370" height="340" viewBox="0 0 370 340">{_stars}{_ring(1)}<circle cx="{_cx}" cy="{_cy}" r="{_R+6}" fill="#fbf7ec"/>{"".join(_dots)}{_ring(0)}{_flagsvg}</svg>'
+    _flag += '<div style="position:absolute;right:520px;top:1790px;width:640px;text-align:right"><div style="font:700 22px \'Space Mono\';letter-spacing:.2em;color:#a4472f">JOURNEY COMPLETE</div><div style="font:800 64px/1.05 Inter;letter-spacing:-.025em;margin-top:8px">Well done, <span style="color:#4c9f9a">Explorer!</span></div><div style="font:400 28px/1.45 Inter;color:#4a463c;margin-top:12px">Keep asking questions.<br>Keep creating. Keep being kind.</div></div>'
     pages.append(page(f'''<div style="position:absolute;inset:0;background:#fbf7ec;color:#16161a">
 <div style="position:absolute;left:0;right:0;top:0;height:22px;display:flex"><span style="flex:1;background:#f5b700"></span><span style="flex:1;background:#4c9f9a"></span><span style="flex:1;background:#e07a5f"></span></div>
 <div style="position:absolute;left:110px;right:110px;top:140px">
