@@ -69,7 +69,15 @@ def real_print(name, fallback_html):
         return fallback_html
     cj = _os2.path.join(base, "img", "print", "callouts.json")
     co = _json2.load(open(cj)).get(name, []) if _os2.path.exists(cj) else []
-    marks = "".join(f'<span class="co" style="position:absolute;left:calc({x}% - 22px);top:calc({y}% - 22px)">{n}</span>' for n, x, y in co)
+    def _mk(c):
+        if len(c) == 3:
+            n, x, y = c
+            return f'<span class="co" style="position:absolute;left:calc({x}% - 22px);top:calc({y}% - 22px)">{n}</span>'
+        n, x1, y1, x2, y2 = c
+        box = f'<span style="position:absolute;left:{x1}%;top:{y1}%;width:{x2-x1}%;height:{y2-y1}%;border:4px solid #e07a5f;border-radius:10px;box-shadow:0 0 0 3px rgba(255,255,255,.85)"></span>'
+        tag = f'<span class="co" style="position:absolute;left:max(0px,calc({x1}% - 40px));top:max(0px,calc({y1}% - 20px));width:36px;height:36px;font-size:19px">{n}</span>'
+        return box + tag
+    marks = "".join(_mk(c) for c in co)
     src = _json2.load(open(_os2.path.join(base, "img", "print", "sources.json"))).get(name, "") if _os2.path.exists(_os2.path.join(base, "img", "print", "sources.json")) else ""
     cr = f'<div style="font:400 16px Inter;color:#6b6658;margin-top:6px">Screenshot: Google {name.capitalize()}. Frame from a YouTube tutorial (youtu.be/{src.rsplit("_",1)[0]}). See References.</div>' if src else ""
     return f'<div style="margin-top:40px"><div style="position:relative;border:3px solid #d9d4c5;border-radius:18px;overflow:hidden"><img src="img/print/{name}.png" style="width:100%;display:block">{marks}</div>{cr}</div>'
