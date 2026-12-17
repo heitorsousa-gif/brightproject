@@ -31,6 +31,10 @@ WORKS = [
  "TURING, Alan M. Computing machinery and intelligence. <b>Mind</b>, v. 59, n. 236, p. 433-460, 1950.",
 ]
 NEWS = [
+ "HOW TO COMPOSE and send an email in Gmail: step-by-step guide. [<i>S. l.</i>]: Howto Villa, [2025]. 1 vídeo. Disponível em: https://www.youtube.com/watch?v=7V6oUzoLFoA. Acesso em: 17 dez. 2026. Quadro usado como captura de tela.",
+ "HOW TO CREATE a folder and subfolder in Google Drive 2026. [<i>S. l.</i>]: Learn with Limon, [2026]. 1 vídeo. Disponível em: https://www.youtube.com/watch?v=T7fGOxle5_8. Acesso em: 17 dez. 2026. Quadro usado como captura de tela.",
+ "HOW TO ADD multiple choice and short answer in Google Forms (tutorial 2026). [<i>S. l.</i>]: Just Kristers, [2026]. 1 vídeo. Disponível em: https://www.youtube.com/watch?v=5EeXtGpwWdY. Acesso em: 17 dez. 2026. Quadro usado como captura de tela.",
+ "STRATVERT, Kevin. Google Docs tutorial for beginners: everything you need to know. [<i>S. l.</i>]: Kevin Stratvert, [2025]. 1 vídeo. Disponível em: https://www.youtube.com/watch?v=aoMMDlwEtwM. Acesso em: 17 dez. 2026. Quadro usado como captura de tela.",
  "BOSTON GLOBE. NASA computer programming pioneer Margaret Hamilton dies at 90. <b>The Boston Globe</b>, Boston, 8 out. 2026. Disponível em: https://www.bostonglobe.com/2026/10/08/metro/nasa-computer-programming-pioneer-margaret-hamilton-dies-at-90/. " + AC,
  "FULL FACT. Viral pictures of Pope Francis wearing puffer jacket are AI-generated. <b>Full Fact</b>, London, mar. 2023. Disponível em: https://fullfact.org/news/puffer-coat-pope-ai-generated/. " + AC,
  "META. Labeling AI content. <b>Meta Transparency Center</b>, 2024. Disponível em: https://transparency.meta.com/governance/tracking-impact/labeling-ai-content. " + AC,

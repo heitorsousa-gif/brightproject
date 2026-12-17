@@ -70,7 +70,9 @@ def real_print(name, fallback_html):
     cj = _os2.path.join(base, "img", "print", "callouts.json")
     co = _json2.load(open(cj)).get(name, []) if _os2.path.exists(cj) else []
     marks = "".join(f'<span class="co" style="position:absolute;left:calc({x}% - 22px);top:calc({y}% - 22px)">{n}</span>' for n, x, y in co)
-    return f'<div style="margin-top:40px;position:relative;border:3px solid #d9d4c5;border-radius:18px;overflow:hidden"><img src="img/print/{name}.png" style="width:100%;display:block">{marks}</div>'
+    src = _json2.load(open(_os2.path.join(base, "img", "print", "sources.json"))).get(name, "") if _os2.path.exists(_os2.path.join(base, "img", "print", "sources.json")) else ""
+    cr = f'<div style="font:400 16px Inter;color:#6b6658;margin-top:6px">Screenshot: Google {name.capitalize()}. Frame from a YouTube tutorial (youtu.be/{src.rsplit("_",1)[0]}). See References.</div>' if src else ""
+    return f'<div style="margin-top:40px"><div style="position:relative;border:3px solid #d9d4c5;border-radius:18px;overflow:hidden"><img src="img/print/{name}.png" style="width:100%;display:block">{marks}</div>{cr}</div>'
 
 def howto(n):
     if n == 3:
@@ -122,8 +124,8 @@ def howto(n):
              '</table><div style="flex:1">' + m(6,-10,-10) + '<svg viewBox="0 0 520 260" style="width:100%;height:260px"><text x="10" y="26" font-family="Inter" font-weight="700" font-size="22">Favourite sports · 6A</text>' + \
              "".join(f'<rect x="{40+k*160}" y="{240-v*15}" width="110" height="{v*15}" fill="{c}" rx="6"/><text x="{95+k*160}" y="{232-v*15}" text-anchor="middle" font-family="Inter" font-size="20" font-weight="700">{v}</text>' for k, (v, c) in enumerate([(12, "#0f9d58"), (7, "#f5b700"), (5, "#e07a5f")])) + '</svg></div></div>'
         return head("WORKSPACE HOW-TO", "Forms and Sheets, step by step", "Create a form, collect answers, and turn them into a chart.") + \
-               f'<div style="margin-top:40px;zoom:1.15">{chrome("docs.google.com/forms", f_)}</div><div style="margin-top:24px;zoom:1.15">{chrome("docs.google.com/spreadsheets", sh)}</div>' + \
-               steps(["Choose the question type: <b>Multiple choice</b>.", "Write the question and the options.", "Click <b>⊕</b> to add a new question.", "<b>Responses</b> → Link to Sheets: answers go to a spreadsheet.", "Click <b>Send</b> and copy the link for your classmates.", "In Sheets, select the data → <b>Insert → Chart</b>."])
+               real_print("forms", f'<div style="margin-top:40px;zoom:1.15">{chrome("docs.google.com/forms", f_)}</div>') + f'<div style="margin-top:24px;zoom:1.15">{chrome("docs.google.com/spreadsheets", sh)}</div>' + \
+               steps(["Choose the question type: <b>Multiple choice</b>.", "Write the question and the options.", "Click <b>⊕</b> to add a new question.", "<b>Responses</b> → Link to Sheets: answers go to a spreadsheet.", "Click <b>Publish</b>, then send or copy the link for your classmates.", "In Sheets, select the data → <b>Insert → Chart</b>."])
     return ""
 
 def inside(n, acc):
