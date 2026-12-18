@@ -164,7 +164,7 @@ def header(left, right):
     return f'<div class="hd"><span>{left}</span><span>{right}</span></div>'
 
 def footer(n):
-    return f'<div class="ft"><span>THE PILOT</span><span class="n">{n}</span></div>'
+    return f'<div class="ft"><span>THE INVESTIGATOR</span><span class="n">{n}</span></div>'
 
 def page(inner, n=None, hd=None, cls="", style=""):
     h = header(*hd) if hd else ""
@@ -362,7 +362,7 @@ def build():
     pages.append(page(f'''<div style="position:absolute;inset:0;padding:160px 110px;display:flex;flex-direction:column">
 <div class="mono" style="font:700 26px 'Space Mono';letter-spacing:.2em;color:var(--g)">BRIGHTBEE SCHOOL · IB MYP</div>
 <div style="font:800 150px/0.95 Inter;letter-spacing:-.04em;margin-top:60px">Digital<br>Literacy</div>
-<div style="display:flex;align-items:center;gap:30px;margin-top:50px"><span class="pill" style="background:var(--y);font-size:30px;height:66px;border-radius:33px">GRADE 7</span><span style="font:700 40px Inter">The Pilot · 2027</span></div>
+<div style="display:flex;align-items:center;gap:30px;margin-top:50px"><span class="pill" style="background:var(--y);font-size:30px;height:66px;border-radius:33px">GRADE 7</span><span style="font:700 40px Inter">The Investigator · 2027</span></div>
 <div style="font:400 34px/1.5 Inter;color:var(--g);margin-top:50px;max-width:900px">Semester 1 · Finding Information · Data and Safety · Tech and Me</div>
 <div style="margin-top:auto;border-top:3px solid var(--ink);padding-top:50px">
 <div class="lab">This book belongs to</div><div style="border-bottom:2px solid var(--ln);height:90px"></div>
@@ -378,7 +378,7 @@ def build():
             if d["u"] == u:
                 s = f'<span class="s">SUMMATIVE {d["sum"]}</span>' if d.get("sum") else ""
                 toc += f'<div class="l"><span class="k">L{i+1:02d}</span><span>{d["title"]}</span>{s}<span class="p">{lesson_pn[i]}</span></div>'
-        toc += f'<div class="l"><span class="k">REV</span><span>Unit {u} Review</span><span class="p">{(lambda k: lesson_pn[k]+npages(k))(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div><div class="l"><span class="k">NEWS</span><span>Pilot News</span><span class="p">{(lambda k: lesson_pn[k]+npages(k)+1)(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div>'
+        toc += f'<div class="l"><span class="k">REV</span><span>Unit {u} Review</span><span class="p">{(lambda k: lesson_pn[k]+npages(k))(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div><div class="l"><span class="k">NEWS</span><span>Investigator News</span><span class="p">{(lambda k: lesson_pn[k]+npages(k)+1)(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div>'
     toc += f'<div class="u" style="--acc:#16161a"><b>Toolkit</b><span></span></div><div class="l"><span class="k">A</span><span>MYP Rubrics</span><span class="p">{rub_p}</span></div><div class="l"><span class="k">B</span><span>Glossary</span><span class="p">{glo_p}</span></div><div class="l"><span class="k">C</span><span>My Notes</span><span class="p">{glo_p+1}</span></div>'
     pages.append(page(f'<div class="body toc"><div class="kick" style="--acc:var(--y)">CONTENTS</div><h2 class="lt">Semester 1</h2>{toc}<div class="l" style="margin-top:20px;border:none"><span class="k">START</span><span>How to use this book · Our agreements · Grade 6 quiz · Classroom language · Semester map</span><span class="p">3</span></div></div>', 2, ("DIGITAL LITERACY · GRADE 7", "CONTENTS"), style="--acc:#f5b700"))
 
@@ -389,7 +389,7 @@ def build():
               ("PRACTICE", "#e07a5f", "A short activity in class, an exit ticket and a self-check."),
               ("HOW TO", "#4285f4", "Step-by-step instructions for Google Drive, Google Search and your Google account."),
               ("HOW IT WORKS", "#16161a", "How a technology works, with examples and an exercise."),
-              ("PILOT NEWS", "#1d3557", "A real news story at the end of each unit."),
+              ("INVESTIGATOR NEWS", "#1d3557", "A real news story at the end of each unit."),
               ("SUMMATIVE", "#e07a5f", "An assessed task. It always happens in class, never at home.")]
     lg = "".join(f'<div class="it"><span class="lab" style="background:{c}">{t}</span><p>{x}</p></div>' for t, c, x in legend)
     pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:var(--y)">START HERE</div><h2>How to use this book</h2>
@@ -523,7 +523,7 @@ def build():
     pages.append(page(f'''<div style="position:absolute;inset:0;background:#fbf7ec;color:#16161a">
 <div style="position:absolute;left:0;right:0;top:0;height:22px;display:flex"><span style="flex:1;background:#3b82c4"></span><span style="flex:1;background:#f5b700"></span><span style="flex:1;background:#e07a5f"></span></div>
 <div style="position:absolute;left:110px;right:110px;top:140px">
-<div style="font:700 26px 'Space Mono';letter-spacing:.2em;color:#8a6700">THE PILOT · DIGITAL LITERACY · GRADE 7</div>
+<div style="font:700 26px 'Space Mono';letter-spacing:.2em;color:#8a6700">THE INVESTIGATOR · DIGITAL LITERACY · GRADE 7</div>
 <div style="font:800 88px/1.02 Inter;letter-spacing:-.035em;margin-top:34px">Grade 7<br><span style="background:linear-gradient(transparent 62%,#f5b700 62%)">Semester 1</span></div>
 <div style="font:400 32px/1.5 Inter;color:#4a463c;margin-top:36px;max-width:1080px">Three units and fifteen lessons about information, data and the way technology changes our lives.</div></div>
 <div style="position:absolute;left:110px;top:700px;font:700 24px 'Space Mono';letter-spacing:.2em;color:#6b6658;display:flex;align-items:center;gap:18px"><span style="width:50px;height:8px;border-radius:4px;background:#16161a"></span>THIS SEMESTER</div>
@@ -551,7 +551,7 @@ def build():
         title = '<div class="kick" style="--acc:var(--y)">REFERÊNCIAS</div><h2>Referências</h2><div class="lead">Fontes usadas neste livro, conforme a ABNT NBR 6023:2018.</div>' if j == 0 else ''
         pages.append(page(f'<div class="body sec">{title}<div style="columns:2;column-gap:56px;margin-top:20px">{"".join(c)}</div></div>', p0 + j, ("DIGITAL LITERACY · GRADE 7", "REFERÊNCIAS"), style="--acc:#f5b700"))
 
-    doc = f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Digital Literacy G7 2027 · The Pilot</title><style>{CSS}{XCSS}</style></head><body>{"".join(pages)}</body></html>'
+    doc = f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Digital Literacy G7 2027 · The Investigator</title><style>{CSS}{XCSS}</style></head><body>{"".join(pages)}</body></html>'
     open(OUT, "w").write(doc)
     print(len(pages), "pages ->", OUT)
 

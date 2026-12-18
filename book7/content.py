@@ -1,4 +1,4 @@
-# Conteúdo do livro G7 2027 · Digital Literacy · The Pilot
+# Conteúdo do livro G7 2027 · Digital Literacy · The Investigator
 # Base: aulas do G7 2026 (Common Sense Education) e G6 2026. Inglês simples, uma ideia por aula.
 
 UNITS = {
@@ -32,12 +32,13 @@ L.append(dict(u=1, title="Grade 7 Begins", q="What do we already know, and what 
  launch="Think about Grade 6. Which lesson do you still remember? What can you do now that you could not do before?",
  read=[("h","From Grade 6 to Grade 7"),
   ("p","In Grade 6, you learned to ask <i>Who is saying this?</i> and to check the date of a post. You also learned about passwords, privacy, screen time and respect online. Page 5 has a quiz about these lessons."),
+  ("p","In Grade 6, you were explorers. In Grade 7, you are <b>investigators</b>. An investigator asks questions, looks for evidence and checks it before sharing."),
   ("p","This year, we go one step further. In Unit 1, you search and check information. In Unit 2, you learn what happens to your data. In Unit 3, you look at how apps change the way we feel and connect."),
   ("h","Evidence"),
   ("p","<b>Evidence</b> is information that shows that something is true: a document, a photo with a known date or data from a reliable source. In every lesson this year, we will ask: <i>How do I know this is true?</i>")],
- img=("checklist.svg","A pilot checks each item of the list before take-off.","Illustration made for this book"),
- gloss=[("evidence","information that shows something is true"),("research","a careful search for information to answer a question"),("source","where information comes from"),("checklist","a list of steps you check one by one")],
- hyp=("The pilot's checklist","In 1935, a new Boeing plane crashed on a test flight in the USA. The pilot, very experienced, forgot to unlock one of the controls. After the accident, pilots started to use a written checklist before every flight. Today, hospitals also use checklists before surgeries."),
+ img=("checklist.svg","A checklist helps you do each step in order.","Illustration made for this book"),
+ gloss=[("evidence","information that shows something is true"),("investigator","a person who looks for evidence to answer a question"),("source","where information comes from"),("checklist","a list of steps you check one by one")],
+ hyp=("The first checklist","In 1935, a new Boeing plane crashed on a test flight in the USA. The pilot, very experienced, forgot to unlock one of the controls. After the accident, pilots started to use a written checklist before every flight. Today, hospitals also use checklists before surgeries."),
  lt="Four steps for every research", intro="We will use these four steps all year.",
  cards=[("ASK","Write a clear question about what you want to know."),("SEARCH","Look for information in more than one place."),("CHECK","Find out who made the information and when."),("SHARE","Explain what you found and say where it came from.")],
  read2=[("h","Tools this year"),("p","You already use Chrome, Gmail, Drive, Docs and Forms. This year, you will also look at the settings of your Google account and make a poster in Google Slides.")],
