@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760"><rect width="1000" height="760" fill="#fdf3cc"/>
+<rect x="70" y="120" width="480" height="520" rx="22" fill="#fff" stroke="#e3ded2" stroke-width="4"/>
+<text x="110" y="190" font-family="Inter" font-weight="800" font-size="34" fill="#16161a">Sign in</text>
+<text x="110" y="250" font-family="Inter" font-size="22" fill="#666">Email</text>
+<rect x="110" y="265" width="400" height="56" rx="10" fill="#f4f4f4" stroke="#ccc" stroke-width="2"/><text x="130" y="302" font-family="Inter" font-size="22" fill="#333">ana@school.com</text>
+<text x="110" y="365" font-family="Inter" font-size="22" fill="#666">Password</text>
+<rect x="110" y="380" width="400" height="56" rx="10" fill="#f4f4f4" stroke="#ccc" stroke-width="2"/><text x="130" y="418" font-family="Space Mono, monospace" font-size="26" fill="#333">••••••••••••</text>
+<text x="110" y="485" font-family="Inter" font-size="22" fill="#666">Code from your phone</text>
+<rect x="110" y="500" width="400" height="56" rx="10" fill="#fff" stroke="#f5b700" stroke-width="4"/><text x="130" y="538" font-family="Space Mono, monospace" font-weight="700" font-size="28" fill="#16161a">4 8 2 _ _ _</text>
+<rect x="640" y="150" width="270" height="480" rx="40" fill="#16161a"/><rect x="658" y="190" width="234" height="400" rx="14" fill="#fff"/>
+<text x="775" y="260" text-anchor="middle" font-family="Inter" font-weight="700" font-size="22" fill="#16161a">Your code</text>
+<text x="775" y="340" text-anchor="middle" font-family="Space Mono, monospace" font-weight="700" font-size="40" fill="#16161a">482 917</text>
+<text x="775" y="400" text-anchor="middle" font-family="Inter" font-size="18" fill="#777">Do not share</text><text x="775" y="425" text-anchor="middle" font-family="Inter" font-size="18" fill="#777">this code</text>
+<path d="M570 430 h50" stroke="#f5b700" stroke-width="8" stroke-linecap="round"/><path d="M570 430 l18 -14 M570 430 l18 14" stroke="#f5b700" stroke-width="8" stroke-linecap="round"/>
+<text x="500" y="705" text-anchor="middle" font-family="Inter" font-weight="700" font-size="26" fill="#7a5c00">Step 1: your password · Step 2: a code on your phone</text>
+</svg>

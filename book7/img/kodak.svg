@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760"><rect width="1000" height="760" fill="#f4ecd8"/>
+<rect x="300" y="200" width="420" height="340" rx="16" fill="#3a2a1e"/><rect x="300" y="200" width="420" height="40" rx="16" fill="#4a3628"/>
+<g stroke="#2a1d14" stroke-width="3" opacity=".6"><line x1="300" y1="260" x2="720" y2="260"/><line x1="300" y1="282" x2="720" y2="282"/><line x1="300" y1="304" x2="720" y2="304"/><line x1="300" y1="326" x2="720" y2="326"/><line x1="300" y1="348" x2="720" y2="348"/><line x1="300" y1="370" x2="720" y2="370"/><line x1="300" y1="392" x2="720" y2="392"/><line x1="300" y1="414" x2="720" y2="414"/><line x1="300" y1="436" x2="720" y2="436"/><line x1="300" y1="458" x2="720" y2="458"/><line x1="300" y1="480" x2="720" y2="480"/><line x1="300" y1="502" x2="720" y2="502"/><line x1="300" y1="524" x2="720" y2="524"/></g>
+<circle cx="510" cy="380" r="80" fill="#1a120c" stroke="#b08d57" stroke-width="12"/><circle cx="510" cy="380" r="40" fill="#2f4a5e"/><circle cx="495" cy="365" r="12" fill="#cfe3f0" opacity=".7"/>
+<rect x="640" y="170" width="40" height="30" rx="6" fill="#b08d57"/><path d="M700 260 q60 0 60 60" stroke="#b08d57" stroke-width="10" fill="none"/>
+<rect x="330" y="220" width="70" height="40" rx="6" fill="#b08d57"/>
+<text x="510" y="620" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="34" fill="#3a2a1e">"You press the button, we do the rest."</text>
+<text x="510" y="670" text-anchor="middle" font-family="Space Mono, monospace" font-weight="700" font-size="24" fill="#8a6a3a">KODAK · 1888</text>
+</svg>

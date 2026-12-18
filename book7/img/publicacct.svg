@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620"><rect width="1000" height="620" fill="#fdf3cc"/>
+<rect x="360" y="40" width="280" height="540" rx="40" fill="#16161a"/><rect x="378" y="80" width="244" height="460" rx="14" fill="#fff"/>
+<circle cx="500" cy="150" r="42" fill="#e07a5f"/><text x="500" y="225" text-anchor="middle" font-family="Inter" font-weight="700" font-size="22" fill="#16161a">@lia.dance</text>
+<rect x="430" y="240" width="140" height="34" rx="17" fill="#f5b700"/><text x="500" y="264" text-anchor="middle" font-family="Inter" font-weight="800" font-size="18" fill="#16161a">PUBLIC</text>
+<g fill="#cfd8e3"><rect x="392" y="290" width="70" height="110"/><rect x="465" y="290" width="70" height="110"/><rect x="538" y="290" width="70" height="110"/><rect x="392" y="405" width="70" height="110"/><rect x="465" y="405" width="70" height="110"/><rect x="538" y="405" width="70" height="110"/></g>
+<g fill="#3b82c4"><g id="p"><circle cx="0" cy="0" r="22"/><path d="M-36 58 a36 36 0 0 1 72 0z"/></g></g>
+<g fill="#3b82c4"><circle cx="150" cy="140" r="22"/><path d="M114 198 a36 36 0 0 1 72 0z"/><circle cx="240" cy="300" r="22"/><path d="M204 358 a36 36 0 0 1 72 0z"/><circle cx="130" cy="450" r="22"/><path d="M94 508 a36 36 0 0 1 72 0z"/>
+<circle cx="850" cy="140" r="22"/><path d="M814 198 a36 36 0 0 1 72 0z"/><circle cx="760" cy="300" r="22"/><path d="M724 358 a36 36 0 0 1 72 0z"/><circle cx="870" cy="450" r="22"/><path d="M834 508 a36 36 0 0 1 72 0z"/></g>
+<g stroke="#3b82c4" stroke-width="4" stroke-dasharray="6 10" fill="none"><path d="M200 170 L360 220"/><path d="M290 320 L360 320"/><path d="M180 470 L360 440"/><path d="M800 170 L640 220"/><path d="M710 320 L640 320"/><path d="M820 470 L640 440"/></g>
+</svg>

@@ -46,6 +46,20 @@ WIKI = """<div style="height:100%;background:#eef4fb;display:flex;align-items:ce
 <div style="font:700 22px Georgia;margin-top:14px;border-bottom:1px solid #a2a9b1">References</div>
 <div style="font:400 18px Inter;color:#202122;margin-top:8px">1. ^ <span style="color:#0645ad">Agência Nacional de Águas. Bacia do Parnaíba.</span></div></div></div></div>"""
 
+PRIVATE = """<div style="height:100%;background:#fff4cc;display:flex;align-items:center;justify-content:center">
+<div style="width:520px;background:#fff;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:26px 30px;font-family:Inter">
+<div style="font:800 28px Inter">Privacy</div>
+<div style="display:flex;align-items:center;justify-content:space-between;margin-top:22px;padding:16px 0;border-bottom:1px solid #eee"><div><div style="font:600 24px Inter">Private account</div><div style="font:400 18px Inter;color:#777;margin-top:4px">Only people you approve can see your videos</div></div><span style="width:70px;height:38px;border-radius:19px;background:#ccc;position:relative;display:block"><span style="position:absolute;left:4px;top:4px;width:30px;height:30px;border-radius:50%;background:#fff"></span></span></div>
+<div style="display:flex;justify-content:space-between;padding:16px 0;font:400 22px Inter"><span>Who can comment</span><b>Everyone</b></div>
+<div style="background:#fff7d6;border-radius:12px;padding:14px 18px;font:600 19px/1.4 Inter;color:#6b5600;margin-top:10px">In 2020, this setting was OFF by default for teenagers.</div></div></div>"""
+
+LOOTBOX = """<div style="height:100%;background:#fbe9e3;display:flex;align-items:center;justify-content:center">
+<div style="width:460px;background:#2c3e64;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:28px;font-family:Inter;color:#fff;text-align:center;position:relative">
+<div style="font:800 26px Inter">MYSTERY BOX</div><div style="font-size:120px;margin:10px 0">🎁</div>
+<div style="font:400 20px Inter;opacity:.85">What's inside? Open to find out!</div>
+<div style="display:inline-block;margin-top:16px;background:#f5b700;color:#16161a;border-radius:14px;padding:10px 26px;font:800 22px Inter">BUY · R$ 9,90</div>
+<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><div style="width:380px;height:380px;border-radius:50%;border:18px solid #e07a5f;position:relative"><div style="position:absolute;left:50%;top:-10px;width:18px;height:400px;background:#e07a5f;transform:translateX(-50%) rotate(45deg)"></div></div></div></div></div>"""
+
 NEWS2 = {
  1: dict(quote="Use Wikipedia to start your research, then read the sources in the References.",
   tag="15 JANUARY 2026 · THE INTERNET", head="Wikipedia turns 25",
@@ -62,36 +76,36 @@ NEWS2 = {
   facts=[("2001", "Wikipedia starts"), ("300+", "languages"), ("60 million+", "articles"), ("Seconds", "to undo vandalism")],
   think=["Why did Wikipedia grow faster than Nupedia?", "What does \"citation needed\" mean, and why is it important?", "Is there a topic about Piauí or Teresina that is missing on Wikipedia? What would you write?"],
   src="Wikimedia Foundation; Nature, v. 438, p. 900-901 (2005); Wikipedia: History of Wikipedia."),
- 2: dict(quote="Fact-checkers leave a website after a few seconds and search for what others say about it.",
-  tag="2016-2022 · STANFORD, USA", head="Most students could not spot the ad",
-  dek="Researchers tested thousands of students. Most could not tell news from ads. Then they discovered what the best fact-checkers do differently.",
-  img1=(("img", "stanford"), "Stanford University, in California, where the researchers work."),
-  img2=(("html", SPONSORED), "An example like the one in the test: an ad that looks like news."),
-  p=["In 2016, a group of researchers at Stanford University, in the USA, wanted to know if young people can judge information online. They created short tasks and tested <b>7,804 students</b>, from middle school to university, in 12 states.",
-     "In one task, middle school students looked at the home page of a news website. There was a real news story and an advertisement with the words <b>Sponsored content</b>. More than 80% of the students believed the ad was a real news story. Many did not know what <i>sponsored</i> means.",
-     "The researchers wrote that the results were \"bleak\": very bad. Many young people use apps quickly, and they do not stop to check the information. They called the skill they were testing <b>civic online reasoning</b>: the ability to judge information about society online.",
-     "In 2019, they did a bigger test with 3,446 high school students. One task showed a video with people putting papers in voting boxes. The video said it was election cheating in the USA. In fact, it was filmed in Russia. More than half of the students believed it was strong evidence. Only <b>three students</b> found the real source of the video.",
-     "Then the researchers compared three groups: university students, history professors and professional <b>fact-checkers</b>. They gave them websites to evaluate. The professors and the students read the websites carefully from top to bottom, and many of them were fooled.",
-     "The fact-checkers did something different. After a few seconds, they left the website and opened new tabs to search about the organisation. The researchers called this <b>lateral reading</b>. The fact-checkers were faster and much more accurate than the professors.",
-     "These skills can be learned. In 2022, the same team taught six short lessons about lateral reading to high school students. After the lessons, the students were much better at checking websites. You are learning these skills in this unit, too."],
-  facts=[("7,804", "students tested"), ("80%+", "missed the ad"), ("3 of 3,446", "found the source"), ("6 lessons", "make a difference")],
-  think=["Why do you think so many students believed the ad was news?", "What do fact-checkers do that professors did not?", "Find the word <i>Sponsored</i> on a website or app you use. How easy was it to see?"],
-  src="Stanford History Education Group (2016, 2019); Wineburg; McGrew (2019); Wineburg et al., Journal of Educational Psychology (2022)."),
- 3: dict(quote="In 2007, two students bought 50 pink shirts to support a classmate.",
-  tag="SEPTEMBER 2007 · NOVA SCOTIA, CANADA", head="The day a school turned pink",
-  dek="A new student was bullied because of the colour of his shirt. Two older students had an idea, and it became a day celebrated around the world.",
-  img1=(("img", "pinkcrowd"), "Illustration: the morning when hundreds of students came to school in pink."),
-  img2=(("html", SHIRT), "Pink Shirt Day became a symbol against bullying."),
-  p=["It was the first day of school at Central Kings Rural High School, in a small town in Nova Scotia, Canada, in September 2007. A boy in Grade 9 arrived wearing a <b>pink shirt</b>. Some older students called him names, said pink was not for boys and threatened to hit him.",
-     "Two students in Grade 12, <b>David Shepherd</b> and <b>Travis Price</b>, heard about it. They were angry. \"I've had enough,\" one of them said later. They wanted to send a message that everybody could see.",
-     "That evening, they went to a discount store and bought <b>50 pink shirts</b>. Then they sent messages to their classmates and asked them to wear pink the next day. They planned to give the shirts to anyone who wanted to join.",
-     "The next morning, they stood at the school entrance with the shirts. They did not need many: <b>hundreds of students</b> arrived wearing pink. Some wore pink from head to toe. The boy who was bullied walked into a pink school. People said he looked like a big weight had been taken off his shoulders.",
-     "The bullies saw that the whole school was against them. The story appeared in the Canadian news, and the province of Nova Scotia created an anti-bullying day. Today, <b>Pink Shirt Day</b> happens every year on the last Wednesday of February, in Canada and in schools in many countries.",
-     "Shepherd and Price were not teachers or famous people. They were <b>upstanders</b>: bystanders who decided to act. They used creativity, communication and the help of their community.",
-     "In Brazil, we have our own day: <b>7 April</b>, the National Day to Fight Bullying and Violence at School. What can our school do on that day? The episodes you record in this unit can be part of it."],
-  facts=[("2007", "the first pink day"), ("50", "shirts bought"), ("Hundreds", "students in pink"), ("7 April", "Brazil's day")],
-  think=["Why was the idea of the pink shirts so powerful?", "What makes Shepherd and Price upstanders?", "Plan a simple action for 7 April at our school. What would you do?"],
-  src="CBC News (Sept 2007); Pink Shirt Day (pinkshirtday.ca); Brasil, Lei 13.277/2016 and Lei 14.811/2024."),
+ 2: dict(quote="In 2023, a European regulator decided that TikTok did not protect the data of teenagers well enough.",
+  tag="SEPTEMBER 2023 · DUBLIN, IRELAND", head="TikTok fined for teenagers' privacy",
+  dek="A European regulator fined TikTok 345 million euros. The problem was in the settings of the accounts of teenagers.",
+  img1=(("img", "publicacct"), "In a public account, anyone on the app can see the videos and the comments."),
+  img2=(("html", PRIVATE), "Our drawing of the setting at the centre of the case."),
+  p=["In September 2023, the Data Protection Commission of Ireland, a European regulator, fined TikTok <b>345 million euros</b>. TikTok's European office is in Dublin, so this regulator checks the company for all of Europe.",
+     "The regulator studied the app in the second half of 2020. It found that the accounts of users aged 13 to 17 were <b>public by default</b>. This means that anyone on the app could see their videos and comment on them, unless the teenager changed the setting.",
+     "The regulator also found <b>design tricks</b>. When teenagers created an account or posted a video, the app showed the public option in a way that pushed them to choose it.",
+     "Another problem was a tool called <i>Family Pairing</i>. It connected the account of a teenager with the account of an adult, but the app did not check if the adult was really a parent.",
+     "TikTok said it did not agree with the decision. It also said it had already changed the settings: since January 2021, the accounts of users aged 13 to 15 are private by default.",
+     "In Europe, data protection laws say that companies must protect children's data with special care. In Brazil, the LGPD says the same: the data of children and teenagers must be used in their <b>best interest</b>.",
+     "Default settings matter, because most people never change them. Check the settings of the apps you use: is your account public or private? Who can comment, send messages and see your videos?"],
+  facts=[("345 million", "euros"), ("13 to 17", "years old"), ("Public", "by default in 2020"), ("2021", "private by default for 13-15")],
+  think=["Why do default settings matter so much?", "What design trick did the regulator find?", "Is your account public or private? Who can send you messages?"],
+  src="Data Protection Commission (Ireland), decision of 15 September 2023; Brasil, Lei 13.709/2018 (LGPD), art. 14."),
+ 3: dict(quote="In 2025, Brazil approved the ECA Digital, a law to protect children and teenagers in apps and games.",
+  tag="SEPTEMBER 2025 · BRASÍLIA, BRAZIL", head="A new law for children online",
+  dek="The ECA Digital changes the rules for apps, social networks and games used by children and teenagers in Brazil.",
+  img1=(("img", "congresso"), "The National Congress, in Brasília, voted the law in August 2025."),
+  img2=(("html", LOOTBOX), "Our drawing: loot boxes in games are not allowed for children and teenagers."),
+  p=["On 17 September 2025, the president of Brazil signed the <b>Lei 15.211</b>. People call it the <b>ECA Digital</b>, because it adds rules about the internet to the ECA, the Statute of the Child and the Adolescent, from 1990.",
+     "In August 2025, a video by a Brazilian creator about the exposure of children on social media was watched by millions of people. Many families and schools discussed it. A few weeks later, Congress voted the law.",
+     "The law says that apps and games used by children and teenagers must have the <b>highest level of privacy</b> in their default settings. They must also offer tools for parents to follow and limit the use.",
+     "On social networks, the accounts of users under 16 must be linked to the account of a parent or guardian. Apps must also check the age of users with better methods, not only by asking <i>Are you over 18?</i>",
+     "The law forbids <b>loot boxes</b> in games for children and teenagers. A loot box is a surprise box that you buy with money, without knowing what is inside. It works like the reward loop you studied in Lesson 11.",
+     "Companies also can't use the data of children and teenagers to make profiles for targeted ads. Companies that don't follow the law can receive fines.",
+     "The law starts to apply in 2026. Many people say that it is an important step. Others say that it will be difficult to check every app. Laws help, and our own choices and conversations at home help too."],
+  facts=[("15.211", "the number of the law"), ("Under 16", "accounts linked to a parent"), ("0", "loot boxes for minors"), ("2026", "the law starts to apply")],
+  think=["Which rule of the ECA Digital do you think is the most important? Why?", "Why are loot boxes a problem for children?", "Which design trick from this unit would you add to the law?"],
+  src="Brasil, Lei 15.211/2025 (ECA Digital); Brasil, Lei 8.069/1990 (ECA); Agência Senado (2025)."),
 }
 
 def _p(t): return f'<p style="font:400 29px/1.55 Inter;color:#1a2230;margin:0 0 22px;break-inside:avoid-column">{t}</p>'

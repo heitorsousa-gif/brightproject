@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760"><rect width="1000" height="760" fill="#efe8da"/>
+<g opacity=".9"><rect x="40" y="520" width="200" height="120" rx="10" fill="#c9b99a"/><rect x="60" y="480" width="160" height="40" rx="8" fill="#d9cbb0"/>
+<path d="M760 600 l60 -40 l70 30 l-40 50z" fill="#b9a988"/><circle cx="880" cy="200" r="40" fill="#d9cbb0"/><rect x="820" y="420" width="140" height="18" rx="9" fill="#c9b99a" transform="rotate(-12 890 430)"/>
+<path d="M90 150 l80 20 l-20 60 l-70 -10z" fill="#d9cbb0"/><path d="M700 690 q40 -40 90 0" stroke="#b9a988" stroke-width="16" fill="none"/></g>
+<rect x="320" y="120" width="360" height="520" rx="36" fill="#16161a"/><rect x="336" y="140" width="328" height="480" rx="24" fill="#fff"/>
+<rect x="350" y="200" width="300" height="300" rx="10" fill="#8fd3f4"/><circle cx="590" cy="260" r="34" fill="#ffd166"/>
+<path d="M350 500 L460 380 L540 460 L600 410 L650 470 V500Z" fill="#4c9f9a"/>
+<circle cx="440" cy="400" r="26" fill="#e9b48a"/><path d="M405 500 q35 -80 70 0z" fill="#e07a5f"/>
+<circle cx="370" cy="170" r="14" fill="#e07a5f"/><rect x="392" y="162" width="110" height="14" rx="7" fill="#c9c4b6"/>
+<text x="360" y="540" font-family="Inter" font-size="30" fill="#e0245e">♥</text><text x="400" y="538" font-family="Inter" font-weight="700" font-size="22" fill="#16161a">Perfect day</text>
+<text x="360" y="580" font-family="Inter" font-size="18" fill="#777">#nofilter #bestlife</text>
+<g fill="none" stroke="#a4472f" stroke-width="5" stroke-dasharray="10 10"><rect x="300" y="100" width="400" height="560" rx="44"/></g>
+<text x="500" y="720" text-anchor="middle" font-family="Space Mono, monospace" font-weight="700" font-size="24" fill="#a4472f">WHAT WE SEE  ·  WHAT WE DON'T SEE</text>
+</svg>

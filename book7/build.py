@@ -222,9 +222,30 @@ def mock(kind, acc):
 <svg viewBox="0 0 340 130" style="width:100%;margin:12px 0;display:block"><rect width="340" height="130" fill="#e9dfc6"/><path d="M0 105 Q85 95 170 105 T340 105 V130 H0Z" fill="#b9ad92"/><path d="M60 100 L280 100 L262 80 L80 80Z" fill="#1d1a14"/><rect x="130" y="55" width="22" height="25" fill="#1d1a14"/><rect x="185" y="60" width="16" height="20" fill="#1d1a14"/><path d="M205 70 l12 -38 l8 26 l20 -30 l-4 32 l30 -14 l-22 26 l28 4 l-34 10z" fill="#e07a5f" stroke="#1d1a14" stroke-width="2"/></svg>
 <div style="font:400 15px/1.4 Georgia;text-align:left">Assistant Secretary Roosevelt convinced the explosion was not an accident. The Journal offers $50,000 reward for the conviction of the criminals...</div></div>
 <div class="cap">Our drawing of a famous front page from 1898. The newspaper blamed Spain with no evidence. Later studies said the cause was probably an accident inside the ship.</div></div>'''
+    if kind == "report":
+        rows = [("CLAIM", "\"A new law bans phones in all Brazilian schools from tomorrow.\""), ("SOURCE", "A forwarded message. No author, no date."), ("ACROSS", "gov.br and two news websites: the law exists, but it started in 2025 and has exceptions."), ("LABEL", "<b style=\"color:#e07a5f\">EXAGGERATED</b>")]
+        r = "".join(f'<div style="display:flex;gap:12px;padding:10px 0;border-bottom:2px solid #e3ded2"><span style="flex:none;width:96px;font:700 15px Space Mono;letter-spacing:.06em;color:#6b6658;padding-top:3px">{a}</span><span style="font:400 19px/1.35 Inter">{b}</span></div>' for a, b in rows)
+        return f'<div class="fig" style="padding:22px 20px"><div style="background:#fff;border-radius:12px;border:2px solid #d9d4c5;padding:16px 20px"><div style="font:800 22px Inter;margin-bottom:6px">Fact-check report · Pair 4</div>{r}</div><div class="cap">An example of a fact-check report, with the four steps.</div></div>'
+    if kind == "chat":
+        msgs = [("l", "Did you see my message??", "21:02"), ("l", "Hello???", "21:40"), ("r", "Sorry, I was having dinner with my family 🙂", "22:15"), ("r", "Can we talk tomorrow at school?", "22:15")]
+        b = "".join(f'<div style="display:flex;justify-content:{"flex-end" if s=="r" else "flex-start"};margin-top:10px"><div style="max-width:78%;background:{"#d9fdd3" if s=="r" else "#fff"};border-radius:12px;padding:10px 14px;font:400 19px/1.35 Inter;box-shadow:0 1px 2px rgba(0,0,0,.12)">{t}<div style="text-align:right;font:400 13px Inter;color:#667781;margin-top:2px">{h}{" <span style=\"color:#53bdeb\">✓✓</span>" if s=="r" else ""}</div></div></div>' for s, t, h in msgs)
+        return f'<div class="fig" style="padding:18px"><div style="background:#efe7de;border-radius:12px;overflow:hidden"><div style="background:#075e54;color:#fff;padding:12px 16px;font:600 20px Inter">Lucas · <span style="font-weight:400;font-size:16px">online</span></div><div style="padding:6px 14px 16px">{b}</div></div><div class="cap">Everyone has a different rhythm in chats. (Our drawing.)</div></div>'
+    if kind == "sketch":
+        return f'''<div class="fig" style="padding:18px"><svg viewBox="0 0 388 470" style="width:100%;display:block;background:#fffdf5;border-radius:8px">
+<g fill="none" stroke="#16161a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<rect x="104" y="20" width="180" height="340" rx="22"/><path d="M124 70 h140 M124 150 h140 M124 230 h140"/>
+<rect x="124" y="80" width="140" height="60" rx="6"/><rect x="124" y="160" width="140" height="60" rx="6"/></g>
+<rect x="124" y="245" width="140" height="70" rx="10" fill="{acc}" fill-opacity=".2" stroke="{acc}" stroke-width="3"/>
+<text x="194" y="273" text-anchor="middle" font-family="Inter" font-weight="700" font-size="15" fill="#16161a">You're all caught up.</text>
+<text x="194" y="296" text-anchor="middle" font-family="Inter" font-size="14" fill="#16161a">Take a break?</text>
+<path d="M284 280 q50 0 60 -60" fill="none" stroke="{acc}" stroke-width="3"/><text x="300" y="205" font-family="Inter" font-weight="700" font-size="15" fill="{acc}">ADDED</text>
+<path d="M60 110 l30 30 M90 110 l-30 30" stroke="#16161a" stroke-width="3"/><text x="20" y="170" font-family="Inter" font-size="14" fill="#16161a">autoplay</text><text x="20" y="188" font-family="Inter" font-size="14" fill="#16161a">REMOVED</text>
+<text x="194" y="410" text-anchor="middle" font-family="Inter" font-size="16" fill="#555">"We added a break message because</text>
+<text x="194" y="432" text-anchor="middle" font-family="Inter" font-size="16" fill="#555">the feed had no end."</text></svg>
+<div class="cap">An example of a paper sketch for a kinder app.</div></div>'''
     return ""
 
-FIT = {"nightingale2","badchart","survey","foley","fairies","radiofamily","camobscura","photo1","photo2","cards","darwintree","philtrans","alvimcorrea","phonautograph","sherlock","encyclopedie","ipod","arpanet","nightrose","network","perceptron","kitchener","unclesam","monalisa","handaxe","sputnik","jacquard","enigma","kjohnson","nightport","bug","moonhoax","cipherdisk","caesar","salon"}
+FIT = {"twostep","dataposter","refresh","minard","bayard","hollerith","corbato","scroll","highlight","creator","likes","kodak","punch","lock","social","nightingale2","badchart","survey","foley","fairies","radiofamily","camobscura","photo1","photo2","cards","darwintree","philtrans","alvimcorrea","phonautograph","sherlock","encyclopedie","ipod","arpanet","nightrose","network","perceptron","kitchener","unclesam","monalisa","handaxe","sputnik","jacquard","enigma","kjohnson","nightport","bug","moonhoax","cipherdisk","caesar","salon"}
 
 def npages(i):
     return 5 if (i + 1) in (HOWTO | INSIDE) else 4
@@ -265,7 +286,7 @@ def lesson_pages(i, d, pn):
     q = pn + 2
     if n in HOWTO or n in INSIDE:
         inner = howto(n) if n in HOWTO else inside(n, U["acc"])
-        out.append(page(f'<div class="body{" ins" if n in INSIDE else ""}">{inner}</div>', q, (hdL, tag + (" · HOW-TO" if n in HOWTO else " · INSIDE THE MACHINE")), style=st)); q += 1
+        out.append(page(f'<div class="body{" ins" if n in INSIDE else ""}">{inner}</div>', q, (hdL, tag + (" · HOW TO" if n in HOWTO else " · HOW IT WORKS")), style=st)); q += 1
     c8 = len(d["cards"]) > 4
     cards = "".join(f'<div class="card"><div class="h"><span class="num">{k+1}</span>{h}</div><p>{t}</p></div>' for k, (h, t) in enumerate(d["cards"]))
     side2 = (fig(d["fig"]) if d.get("fig") else "") + f'<div class="fact"><div class="lab">Fact</div><p>{d["fact"]}</p></div>'
@@ -342,7 +363,7 @@ def build():
 <div class="mono" style="font:700 26px 'Space Mono';letter-spacing:.2em;color:var(--g)">BRIGHTBEE SCHOOL · IB MYP</div>
 <div style="font:800 150px/0.95 Inter;letter-spacing:-.04em;margin-top:60px">Digital<br>Literacy</div>
 <div style="display:flex;align-items:center;gap:30px;margin-top:50px"><span class="pill" style="background:var(--y);font-size:30px;height:66px;border-radius:33px">GRADE 7</span><span style="font:700 40px Inter">The Pilot · 2027</span></div>
-<div style="font:400 34px/1.5 Inter;color:var(--g);margin-top:50px;max-width:900px">Semester 1 · Research Toolkit · Reliable Sources · Podcasts and Community</div>
+<div style="font:400 34px/1.5 Inter;color:var(--g);margin-top:50px;max-width:900px">Semester 1 · Finding Information · Data and Safety · Tech and Me</div>
 <div style="margin-top:auto;border-top:3px solid var(--ink);padding-top:50px">
 <div class="lab">This book belongs to</div><div style="border-bottom:2px solid var(--ln);height:90px"></div>
 <div style="display:flex;gap:40px;margin-top:40px"><div style="flex:1"><div class="lab">Class</div><div style="border-bottom:2px solid var(--ln);height:80px"></div></div><div style="flex:1"><div class="lab">Teacher</div><div style="font:600 30px Inter;padding-top:30px;border-bottom:2px solid var(--ln);height:80px">Prof. Heitor Henrique</div></div></div>
@@ -366,7 +387,7 @@ def build():
               ("DISCOVER", "#3b82c4", "A page of history, science or society that connects the lesson to the real world."),
               ("RECAP", "#f5b700", "The key ideas in steps, a true or false check and questions to discuss with a partner."),
               ("PRACTICE", "#e07a5f", "A short activity in class, an exit ticket and a self-check."),
-              ("HOW TO", "#4285f4", "Step-by-step instructions for Google Drive, Search and Docs."),
+              ("HOW TO", "#4285f4", "Step-by-step instructions for Google Drive, Google Search and your Google account."),
               ("HOW IT WORKS", "#16161a", "How a technology works, with examples and an exercise."),
               ("PILOT NEWS", "#1d3557", "A real news story at the end of each unit."),
               ("SUMMATIVE", "#e07a5f", "An assessed task. It always happens in class, never at home.")]
@@ -422,7 +443,7 @@ def build():
         items = "".join(f'<div style="display:flex;gap:18px;align-items:center;padding:12px 0;border-bottom:2px solid var(--ln);font:400 25px Inter"><span style="width:44px;height:44px;border-radius:50%;background:{U["acc"]};color:{U["fg"]};font:700 19px Inter;display:flex;align-items:center;justify-content:center;flex:0 0 44px">{i+1}</span>{d["title"]}{"<span class=lab style=margin-left:auto;color:#e07a5f>SUMMATIVE</span>" if d.get("sum") else ""}</div>' for i, d in enumerate(L) if d["u"] == u)
         sm += f'<div style="margin-top:34px"><div style="display:flex;align-items:center;gap:20px"><span class="pill" style="background:{U["acc"]};color:{U["fg"]};height:46px">UNIT {u}</span><b style="font:800 34px Inter">{U["name"]}</b></div>{items}</div>'
     pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:var(--y)">START HERE</div><h2>Semester map</h2>
-<div class="lead">15 lessons, one per week. Three units and two summative tasks, all in class.</div>{sm}</div>''', 7, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#f5b700"))
+<div class="lead">15 lessons, one per week. Three units and three summative tasks, all in class.</div>{sm}</div>''', 7, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#f5b700"))
 
     # UNITS
     for u in (1, 2, 3):
@@ -444,7 +465,7 @@ def build():
 <div class="lead">Our summative tasks use the MYP Design criteria. Read what each level means in simple words.</div>
 <table class="rub"><tr><th></th><th>CRITERION</th><th>1-2</th><th>3-4</th><th>5-6</th><th>7-8</th></tr>{rr}</table>
 <div class="lab" style="margin-top:44px">Our summatives</div>
-<table class="tbl"><tr><th>TASK</th><th>LESSON</th><th>CRITERION</th></tr><tr><td><b>Research Brief</b> · question, findings, sources, conclusion</td><td>8</td><td>A · Inquiring · B · Developing ideas</td></tr><tr><td><b>Audio episode</b> · plan, write, record, evaluate</td><td>14-15</td><td>C · Creating · D · Evaluating</td></tr></table>
+<table class="tbl"><tr><th>TASK</th><th>LESSON</th><th>CRITERION</th></tr><tr><td><b>Fact-check report</b> · claim, source, other sources, label</td><td>6</td><td>A · Inquiring and analysing</td></tr><tr><td><b>Data poster</b> · three tips for Grade 6 in Google Slides</td><td>10</td><td>B · Developing ideas · C · Creating</td></tr><tr><td><b>A kinder app</b> · sketch, test and improve one screen</td><td>15</td><td>C · Creating · D · Evaluating</td></tr></table>
 {CYCLE}</div>''', rub_p, ("DIGITAL LITERACY · GRADE 7", "TOOLKIT"), style="--acc:#f5b700"))
 
     # GLOSSARY
@@ -465,9 +486,9 @@ def build():
     pages.append(page('<div class="body sec"><div class="kick" style="--acc:var(--y)">TOOLKIT C</div><h2>My notes</h2><div class="lines" style="margin:30px 0 0;flex:1"></div></div>', glo_p + 1, ("DIGITAL LITERACY · GRADE 7", "TOOLKIT"), style="--acc:#f5b700"))
 
     # BACK COVER (light, explorer trail)
-    _st = [(1, 300, 990, "Team work in Google Drive, research questions and search operators."),
-           (2, 1110, 1290, "Types of sources, numbers and charts, citations and a research brief."),
-           (3, 300, 1590, "Interviews, respectful debate, audio programmes and a short episode.")]
+    _st = [(1, 300, 990, "Team work in Google Drive, better searches, choosing sources and lateral reading."),
+           (2, 1110, 1290, "Personal data, privacy settings, safe accounts and a poster for Grade 6."),
+           (3, 300, 1590, "Design tricks, thinking traps, creators and fans, friendships and a kinder app.")]
     _trail = '<svg width="1410" height="2250" viewBox="0 0 1410 2250" style="position:absolute;inset:0"><path d="M300 990 C300 1180 1110 1100 1110 1290 C1110 1480 300 1400 300 1590 C300 1780 1110 1700 1110 1890" fill="none" stroke="#cfc4a6" stroke-width="9" stroke-dasharray="2 24" stroke-linecap="round"/></svg>'
     _stations = ""
     for u, x, y, txt in _st:
@@ -504,7 +525,7 @@ def build():
 <div style="position:absolute;left:110px;right:110px;top:140px">
 <div style="font:700 26px 'Space Mono';letter-spacing:.2em;color:#8a6700">THE PILOT · DIGITAL LITERACY · GRADE 7</div>
 <div style="font:800 88px/1.02 Inter;letter-spacing:-.035em;margin-top:34px">Grade 7<br><span style="background:linear-gradient(transparent 62%,#f5b700 62%)">Semester 1</span></div>
-<div style="font:400 32px/1.5 Inter;color:#4a463c;margin-top:36px;max-width:1080px">Three units and fifteen lessons about research, reliable sources and audio programmes.</div></div>
+<div style="font:400 32px/1.5 Inter;color:#4a463c;margin-top:36px;max-width:1080px">Three units and fifteen lessons about information, data and the way technology changes our lives.</div></div>
 <div style="position:absolute;left:110px;top:700px;font:700 24px 'Space Mono';letter-spacing:.2em;color:#6b6658;display:flex;align-items:center;gap:18px"><span style="width:50px;height:8px;border-radius:4px;background:#16161a"></span>THIS SEMESTER</div>
 {_trail}{_stations}{_flag}
 <div style="position:absolute;left:110px;right:110px;bottom:110px;border-top:2px solid #d9d4c5;padding-top:34px;display:flex;justify-content:space-between;font:400 22px 'Space Mono';color:#6b6658"><span>BRIGHTBEE SCHOOL · TERESINA-PI</span><span>IB MYP · BNCC · 2027</span></div>
@@ -513,7 +534,7 @@ def build():
 
     # REFERENCES (after back cover)
     import re as _re
-    used = sorted(set(_re.findall(r'src="img/([a-z_]+)\.', "".join(pages))))
+    used = sorted(set(_re.findall(r'(?:src="|url\()img/([a-z0-9_]+)\.', "".join(pages))))
     blocks = []
     for h, items in ref_sections(used):
         blocks.append(f'<h3 style="font:800 30px Inter;margin:26px 0 10px;break-after:avoid;color:#16161a">{h}</h3>')

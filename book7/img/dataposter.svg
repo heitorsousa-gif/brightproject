@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760"><rect width="1000" height="760" fill="#fdf3cc"/>
+<rect x="250" y="30" width="500" height="700" fill="#fff" stroke="#e3ded2" stroke-width="4"/>
+<rect x="250" y="30" width="500" height="130" fill="#1d3557"/>
+<text x="500" y="90" text-anchor="middle" font-family="Inter" font-weight="800" font-size="40" fill="#fff">WHAT DO</text><text x="500" y="138" text-anchor="middle" font-family="Inter" font-weight="800" font-size="40" fill="#f5b700">APPS KNOW?</text>
+<g font-family="Inter" font-size="22" fill="#16161a">
+<circle cx="300" cy="215" r="22" fill="#f5b700"/><text x="335" y="223">Your location</text>
+<circle cx="300" cy="275" r="22" fill="#e07a5f"/><text x="335" y="283">Your contacts</text>
+<circle cx="300" cy="335" r="22" fill="#3b82c4"/><text x="335" y="343">What you watch</text></g>
+<text x="290" y="410" font-family="Inter" font-weight="700" font-size="22" fill="#16161a">Apps that ask for location</text>
+<rect x="290" y="430" width="300" height="38" fill="#f5b700"/><text x="600" y="458" font-family="Inter" font-weight="700" font-size="22">7</text>
+<rect x="290" y="480" width="170" height="38" fill="#e07a5f"/><text x="470" y="508" font-family="Inter" font-weight="700" font-size="22">4</text>
+<rect x="290" y="530" width="90" height="38" fill="#3b82c4"/><text x="390" y="558" font-family="Inter" font-weight="700" font-size="22">2</text>
+<rect x="280" y="600" width="440" height="100" rx="12" fill="#fdf3cc"/>
+<text x="500" y="642" text-anchor="middle" font-family="Inter" font-weight="800" font-size="24" fill="#7a5c00">TIP: Check your settings.</text><text x="500" y="676" text-anchor="middle" font-family="Inter" font-size="22" fill="#7a5c00">Turn off what you don't use.</text>
+</svg>

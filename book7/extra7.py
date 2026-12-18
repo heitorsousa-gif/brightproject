@@ -1,9 +1,9 @@
-# G7 · páginas extras: WORKSPACE HOW-TO (2, 4, 13) e INSIDE THE MACHINE (3, 5, 6, 14)
+# G7 · páginas extras: HOW TO (2, 3, 8) e HOW IT WORKS (5, 7, 11)
 from extra import m, chrome, steps, head, real_print
 import math
 
-HOWTO = {2, 4, 13}
-INSIDE = {3, 5, 6, 14}
+HOWTO = {2, 3, 8}
+INSIDE = {5, 7, 11}
 
 BLUE = "#4285f4"
 
@@ -33,7 +33,7 @@ def howto(n):
             steps(["Open your file and click <b>Share</b>. Type your classmates' school emails.", "Choose the permission: <b>Viewer</b>, <b>Commenter</b> or <b>Editor</b>.", "Keep <b>General access: Restricted</b>. Only the people you add can open it.", "Open <b>File → Version history → See version history</b> to see every change and who made it.", "Click an old version and <b>Restore this version</b> if something was deleted by mistake.", "To comment: select a text, click <b>＋💬</b> (or Ctrl + Alt + M) and write your note."]) + \
             '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:34px">' + "".join(f'<div style="background:#faf6ea;border-radius:18px;padding:20px 22px"><div style="font:800 26px Inter;color:#1f5a94">{a}</div><div style="font:400 22px/1.4 Inter;margin-top:6px">{b}</div></div>' for a, b in [("Viewer", "reads only"), ("Commenter", "reads + comments"), ("Editor", "changes everything")]) + '</div>' + \
             tip("Never share a school file with <b>Anyone with the link</b>. Anybody who gets the link can open it, even people you don't know.")
-    if n == 4:
+    if n == 3:
         res = [("Sponsored", "watertours.com", "Parnaíba River Tours · Book now!", "Boat trips with 30% discount. Visit the Delta...", True),
                ("", "www.gov.br › ana", "Bacia do Parnaíba · Agência Nacional de Águas", "Information about the Parnaíba river basin, water levels and reports...", False),
                ("", "www.pi.gov.br › meio-ambiente", "Rio Parnaíba: monitoramento da qualidade da água", "The state government publishes data about the water of the Parnaíba...", False)]
@@ -45,11 +45,11 @@ def howto(n):
 <div style="margin-left:140px;width:640px">{rs}</div>
 <div class="menu" style="top:150px;right:40px;width:270px">{m(4,-24,230)}<div>Any time</div><div>Past hour</div><div>Past 24 hours</div><div>Past week</div><div class="hl">Past year</div><div>Custom range...</div></div>
 </div>'''
-        ops = [("\" \"", "\"tree octopus\"", "finds the exact phrase"), ("−", "jaguar −car", "removes a word"), ("site:", "bullying site:gov.br", "searches inside one website or domain"), ("OR", "podcast OR radio", "finds one word or the other"), ("filetype:", "bullying filetype:pdf", "finds only one type of file")]
+        ops = [("\" \"", "\"tree octopus\"", "finds the exact words in the same order"), ("−", "jaguar −car", "removes a word"), ("site:", "Teresina site:gov.br", "searches only on one kind of website")]
         tb = '<table class="calc"><tr><th>OPERATOR</th><th>EXAMPLE</th><th>WHAT IT DOES</th></tr>' + "".join(f'<tr><td style="font:700 26px Space Mono;text-align:center">{a}</td><td style="font-family:Space Mono">{b}</td><td>{c}</td></tr>' for a, b, c in ops) + '</table>'
-        return head("HOW TO", "Google Search operators and tools", "Operators and tools make a search more precise.") + \
+        return head("HOW TO", "Search tools in Google", "Keywords, two symbols and the Tools button make a search more precise.") + \
             real_print("search", f'<div style="margin-top:36px;zoom:1.22">{chrome("google.com/search", g)}</div>') + \
-            steps(["Use <b>operators</b> in the search bar: quotation marks, minus and site:.", "Click the <b>camera</b> (Google Lens) to search with a picture.", "Click <b>Tools</b> to show more options under the search bar.", "Choose a date: <b>Past year</b> shows only recent results.", "Look for the word <b>Sponsored</b>: it is an ad, not the best answer.", "Open two or three results and <b>compare</b> them before you decide."]) + tb + \
+            steps(["Type three or four <b>keywords</b>. Add quotation marks or a minus sign if you need.", "Click the <b>camera</b> (Google Lens) to search with a picture.", "Click <b>Tools</b> to show more options under the search bar.", "Choose a date: <b>Past year</b> shows only recent results.", "Look for the word <b>Sponsored</b>. These results are ads.", "Open two or three results and <b>compare</b> them before you decide."]) + tb + \
             tip("If the results are not useful, change the keywords. Use a synonym, add a place or a date, or remove a word.")
     if n == 13:
         doc = f'''<div style="padding:10px 24px;display:flex;align-items:center;gap:16px;border-bottom:1px solid #eee"><span style="width:40px;height:52px;background:#4285f4;border-radius:5px"></span><div><div style="font:400 24px Inter">Podcast Script · Team 3</div><div style="font:400 17px Inter;color:#444;margin-top:6px;word-spacing:14px">File Edit View Insert Format Tools Extensions Help</div></div>
@@ -69,10 +69,47 @@ def howto(n):
             real_print("suggest", f'<div style="margin-top:36px;zoom:1.2">{chrome("docs.google.com", doc)}</div>') + menu + \
             steps(["Click the pencil at the top right and choose <b>Suggesting</b>.", "Type or delete: your changes appear in colour, as suggestions.", "The author clicks <b>✔ Accept</b> or <b>✘ Reject</b> on each suggestion.", "Type <b>@</b> and a name in a comment to give a task to a classmate.", "When the task is done, click <b>Resolve</b>. The comment is saved in the history.", "Use a table: <b>WHO · WHAT · SOUND</b>. It makes recording much easier."]) + \
             tip("Before you record, change to <b>Viewing</b> mode and read the whole script aloud. If a sentence is hard to say, make it shorter.")
+
+    if n == 8:
+        side = [("Home", False), ("Personal info", False), ("Data & privacy", True), ("Security", False), ("People & sharing", False), ("Payments", False)]
+        sb = "".join(f'<div style="padding:14px 22px;border-radius:0 26px 26px 0;margin-right:20px;{"background:#e8f0fe;color:#1a73e8;font-weight:600;position:relative" if on else ""}">{t}{m(1,-6,250) if on else ""}</div>' for t, on in side)
+        cards = [("History settings", "Web & App Activity · <b>On</b><br>YouTube History · <b>On</b>", 2), ("Your activity", "<span style='color:#1a73e8'>My Activity</span> · see and delete what you did", 3), ("Auto-delete", "Delete activity older than <b>18 months</b>", 4)]
+        cb = "".join(f'<div style="border:2px solid #dadce0;border-radius:14px;padding:18px 22px;margin-bottom:16px;position:relative">{m(k,-18,-18)}<div style="font:600 22px Inter">{t}</div><div style="font:400 19px/1.5 Inter;color:#3c4043;margin-top:6px">{d}</div></div>' for t, d, k in cards)
+        g = f'<div style="display:flex;height:560px"><div style="width:300px;padding-top:20px;font:400 20px Inter;color:#3c4043;border-right:1px solid #eee">{sb}</div><div style="flex:1;padding:26px 34px"><div style="font:400 32px Inter;margin-bottom:22px">Data &amp; privacy</div>{cb}</div></div>'
+        return head("HOW TO", "Check your Google privacy settings", "Your Google account shows what it saves about you. Follow the numbers.") + \
+            f'<div style="margin-top:36px;zoom:1.1">{chrome("myaccount.google.com/data-and-privacy", g)}</div>' + \
+            steps(["Click your photo at the top right and choose <b>Manage your Google Account</b>. Then click <b>Data &amp; privacy</b>.", "In <b>History settings</b>, see if Web &amp; App Activity and YouTube History are on or off.", "Open <b>My Activity</b> to see your searches and videos. Click ⋮ to delete an item.", "Choose <b>Auto-delete</b> to delete old activity after 3, 18 or 36 months."]) + \
+            tip("Your school account is managed by the school, so some options may be different or blocked. At home, do the same check in a personal account with your family.")
     return ""
 
 
 def inside(n, acc):
+
+    if n == 7:
+        flow = [("👆", "YOU", "watch 5 football videos and search <i>new boots</i>"), ("💾", "THE APP", "saves: age 12, Teresina, likes football, wants boots"), ("🏷️", "YOUR PROFILE", "<i>young football fan in Piauí</i>"), ("📣", "THE ADVERTISER", "pays to show a boots ad to this profile"), ("📱", "YOU AGAIN", "see the ad between two videos")]
+        fl = "".join(f'<div style="display:flex;gap:22px;align-items:center;margin-top:14px"><span style="flex:none;width:90px;height:90px;border-radius:50%;background:{acc};display:flex;align-items:center;justify-content:center;font-size:44px">{e}</span><div style="flex:1;background:#fff;border:3px solid #d9d4c5;border-radius:16px;padding:16px 22px"><div style="font:700 18px Space Mono;letter-spacing:.08em;color:#6b6658">{k+1} · {t}</div><div style="font:400 26px/1.4 Inter;margin-top:4px">{d}</div></div></div>' + ('<div style="margin-left:43px;height:18px;border-left:5px dotted #b9b29c"></div>' if k < 4 else '') for k, (e, t, d) in enumerate(flow))
+        rows = [("Name and email", "Contact"), ("Age and city", "Profile"), ("Videos you watch", "Interests"), ("Time in the app", "Habits")]
+        tb = '<table class="calc"><tr><th>DATA</th><th>WHAT IT TELLS</th></tr>' + "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in rows) + "</table>"
+        return head("HOW IT WORKS", "How a targeted ad reaches you", "Each click is a small piece of data. Together, the pieces tell an app what you like.") + \
+            f'<div style="margin-top:20px">{fl}</div>' + tb + \
+            '<div class="chal"><div class="lab">Your turn</div><p>Think of the last ad you saw in an app. Which of your data do you think the app used to choose it?</p><div class="lines" style="margin:14px 0 0;height:110px;flex:none"></div></div>'
+    if n == 11:
+        loop = [("TRIGGER", "A notification: <i>Ana posted a new photo</i>", 640, 90), ("ACTION", "You open the app and scroll", 1080, 330), ("REWARD", "Sometimes something great, sometimes nothing", 640, 570), ("AGAIN", "You don't know what comes next, so you keep scrolling", 200, 330)]
+        svg = f'<svg viewBox="0 0 1280 660" style="width:100%;margin-top:20px"><ellipse cx="640" cy="330" rx="440" ry="240" fill="none" stroke="{acc}" stroke-width="10" stroke-dasharray="4 22" stroke-linecap="round"/>'
+        for t, d, x, y in loop:
+            svg += f'<rect x="{x-190}" y="{y-70}" width="380" height="140" rx="26" fill="#fff" stroke="{acc}" stroke-width="5"/><text x="{x}" y="{y-22}" text-anchor="middle" font-family="Space Mono" font-weight="700" font-size="24" fill="{acc}">{t}</text>'
+            words = d.replace("<i>", "").replace("</i>", "").split(); line = ""; ly = y + 14
+            for w in words:
+                if len(line + w) > 26:
+                    svg += f'<text x="{x}" y="{ly}" text-anchor="middle" font-family="Inter" font-size="23" fill="#16161a">{line.strip()}</text>'; ly += 28; line = ""
+                line += w + " "
+            svg += f'<text x="{x}" y="{ly}" text-anchor="middle" font-family="Inter" font-size="23" fill="#16161a">{line.strip()}</text>'
+        svg += '</svg>'
+        rows = [("Turn off notifications", "Fewer triggers"), ("Turn off autoplay", "A moment to decide"), ("Set an app timer", "A clear end"), ("Phone out of the bedroom", "Better sleep")]
+        tb = '<table class="calc"><tr><th>CHANGE</th><th>WHAT IT DOES</th></tr>' + "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in rows) + "</table>"
+        return head("HOW IT WORKS", "The scrolling loop", "Many apps work like a loop. A surprise reward makes us want to check again, like a game with prizes we can't predict.") + svg + \
+            '<div class="intro" style="margin-top:6px">In the 1950s, the scientist B. F. Skinner saw that pigeons pressed a button more when the food came at random times. Apps use the same idea.</div>' + tb + \
+            '<div class="chal"><div class="lab">Your turn</div><p>Choose one app. Write its trigger, action and reward. Which change from the table would break the loop?</p><div class="lines" style="margin:14px 0 0;height:100px;flex:none"></div></div>'
     if n == 3:
         pages = [(80, 40, "1"), (330, 10, "2"), (330, 160, "3"), (80, 200, "4")]
         svg = '<svg viewBox="0 0 1246 380" style="width:100%;margin-top:26px">'
@@ -101,11 +138,9 @@ def inside(n, acc):
 <div style="margin-top:18px;background:#e6dcc2;border-radius:10px;padding:14px 18px;font:400 17px Georgia;color:#5a4a2e">© Kelvinic University branch of the Wild Haggis Conservation Society · last updated: 2018</div></div>'''
         tabs = [("NEW TAB 1", "Search: <b>Zapatopi</b> (the website's name)", "It is the website of Lyle Zapato, an author who creates funny invented stories."), ("NEW TAB 2", "Search: <b>tree octopus</b>", "Wikipedia: \"an Internet hoax created in 1998\". Teachers use it to test students."), ("NEW TAB 3", "Search: <b>octopus habitat</b>", "Science websites: all octopuses live in the sea. They can't live in trees.")]
         tb = "".join(f'<div style="display:flex;gap:20px;align-items:stretch;margin-top:16px"><span style="flex:none;width:170px;background:#f5b700;border-radius:14px;font:700 18px Space Mono;display:flex;align-items:center;justify-content:center;text-align:center">{a}</span><div style="flex:1;background:#fff;border:3px solid #d9d4c5;border-radius:14px;padding:14px 20px;font:400 24px/1.4 Inter">{b}<br><span style="color:#6b6658">→ {c}</span></div></div>' for a, b, c in tabs)
-        fq = [("PRIMARY", "The original 1998 web page by Lyle Zapato. It is the original page, and it is a joke."), ("SECONDARY", "News articles and studies about the hoax, like the University of Connecticut test (2006)."), ("TERTIARY", "The Wikipedia article: a summary, with references to the other sources.")]
-        g5 = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px">' + "".join(f'<div style="background:#fff4cc;border-radius:16px;padding:18px 18px"><div style="font:800 23px Inter">{a}</div><div style="font:400 20px/1.4 Inter;margin-top:6px">{b}</div></div>' for a, b in fq) + '</div>'
         return head("HOW IT WORKS", "Lateral reading", "This website looks serious. To check it, open new tabs and search for information about it.") + \
             f'<div style="margin-top:30px;zoom:1.12">{chrome("zapatopi.net/treeoctopus", site)}</div>' + tb + \
-            '<div class="lab" style="margin-top:30px">The same hoax, three kinds of sources</div>' + g5 + \
+            '<div class="intro" style="margin-top:26px">Three searches, less than two minutes. The website is a joke made by a writer in 1998.</div>' + \
             '<div class="chal"><div class="lab">Your turn</div><p>Your teacher shows a new website. Open three new tabs and search for the author, the organisation and the main fact. Is it reliable?</p><div class="lines" style="margin:14px 0 0;height:110px;flex:none"></div></div>'
     if n == 6:
         data = [("Month", "Books read"), ("March", "52"), ("April", "55"), ("May", "58")]

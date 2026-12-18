@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760"><rect width="1000" height="760" fill="#fbe9e3"/>
+<rect x="250" y="40" width="500" height="680" rx="24" fill="#fff" stroke="#e3ded2" stroke-width="4"/>
+<circle cx="300" cy="95" r="26" fill="#e07a5f"/><text x="340" y="104" font-family="Inter" font-weight="700" font-size="24" fill="#16161a">ana.teresina</text>
+<rect x="250" y="140" width="500" height="400" fill="#8fd3f4"/><circle cx="640" cy="230" r="44" fill="#ffd166"/><path d="M250 540 L400 360 L500 460 L600 400 L750 520 V540Z" fill="#4c9f9a"/>
+<g fill="none" stroke="#16161a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M290 585 c-12 -18 -36 -4 -24 16 l24 24 l24 -24 c12 -20 -12 -34 -24 -16z"/><path d="M350 570 h36 a10 10 0 0 1 10 10 v24 a10 10 0 0 1 -10 10 h-20 l-16 14 v-14 a10 10 0 0 1 -10 -10 v-24 a10 10 0 0 1 10 -10z"/><path d="M420 600 l40 -30 l-12 46 l-8 -16z"/></g>
+<text x="270" y="665" font-family="Inter" font-size="24" fill="#16161a">Liked by <tspan font-weight="700">pedro</tspan> and <tspan font-weight="700">others</tspan></text>
+<text x="270" y="700" font-family="Inter" font-size="20" fill="#777">Sunset at the Parnaíba river</text>
+<rect x="560" y="580" width="170" height="40" rx="20" fill="#fbe9e3"/><text x="645" y="607" text-anchor="middle" font-family="Space Mono, monospace" font-weight="700" font-size="17" fill="#a4472f">??? likes</text>
+</svg>

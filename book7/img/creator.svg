@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760"><rect width="1000" height="760" fill="#fbe9e3"/><circle cx="110" cy="560" r="18" fill="#c9c4b6"/><path d="M84 606 q26 -40 52 0z" fill="#c9c4b6"/><circle cx="180" cy="600" r="18" fill="#c9c4b6"/><path d="M154 646 q26 -40 52 0z" fill="#c9c4b6"/><circle cx="250" cy="560" r="18" fill="#c9c4b6"/><path d="M224 606 q26 -40 52 0z" fill="#c9c4b6"/><circle cx="820" cy="560" r="18" fill="#c9c4b6"/><path d="M794 606 q26 -40 52 0z" fill="#c9c4b6"/><circle cx="890" cy="600" r="18" fill="#c9c4b6"/><path d="M864 646 q26 -40 52 0z" fill="#c9c4b6"/><circle cx="750" cy="600" r="18" fill="#c9c4b6"/><path d="M724 646 q26 -40 52 0z" fill="#c9c4b6"/><circle cx="140" cy="660" r="18" fill="#c9c4b6"/><path d="M114 706 q26 -40 52 0z" fill="#c9c4b6"/><circle cx="860" cy="670" r="18" fill="#c9c4b6"/><path d="M834 716 q26 -40 52 0z" fill="#c9c4b6"/>
+<rect x="330" y="60" width="340" height="620" rx="44" fill="#16161a"/><rect x="346" y="80" width="308" height="580" rx="30" fill="#2c3e64"/>
+<circle cx="500" cy="300" r="70" fill="#e9b48a"/><path d="M430 270 q70 -110 140 0 q-10 -60 -70 -60 q-60 0 -70 60z" fill="#3b2a20"/>
+<circle cx="475" cy="300" r="7" fill="#16161a"/><circle cx="525" cy="300" r="7" fill="#16161a"/><path d="M475 330 q25 20 50 0" stroke="#16161a" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M400 520 q100 -170 200 0 v140 h-200z" fill="#e07a5f"/>
+<rect x="366" y="100" width="70" height="30" rx="8" fill="#e0245e"/><text x="401" y="122" text-anchor="middle" font-family="Inter" font-weight="800" font-size="18" fill="#fff">LIVE</text>
+<text x="630" y="122" text-anchor="end" font-family="Inter" font-weight="700" font-size="18" fill="#fff">👁 48.2K</text>
+<rect x="366" y="580" width="268" height="56" rx="28" fill="#fff" fill-opacity=".9"/><text x="500" y="616" text-anchor="middle" font-family="Inter" font-weight="600" font-size="20" fill="#16161a">"Hi, friends! I missed you!"</text>
+<rect x="690" y="150" width="240" height="70" rx="18" fill="#fff"/><text x="810" y="194" text-anchor="middle" font-family="Inter" font-size="20" fill="#16161a">She is my best friend ❤</text>
+<rect x="70" y="250" width="240" height="70" rx="18" fill="#fff"/><text x="190" y="294" text-anchor="middle" font-family="Inter" font-size="20" fill="#16161a">I know everything about her</text>
+</svg>
