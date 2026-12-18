@@ -359,7 +359,7 @@ def build():
                 toc += f'<div class="l"><span class="k">L{i+1:02d}</span><span>{d["title"]}</span>{s}<span class="p">{lesson_pn[i]}</span></div>'
         toc += f'<div class="l"><span class="k">REV</span><span>Unit {u} Review</span><span class="p">{(lambda k: lesson_pn[k]+npages(k))(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div><div class="l"><span class="k">NEWS</span><span>Pilot News</span><span class="p">{(lambda k: lesson_pn[k]+npages(k)+1)(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div>'
     toc += f'<div class="u" style="--acc:#16161a"><b>Toolkit</b><span></span></div><div class="l"><span class="k">A</span><span>MYP Rubrics</span><span class="p">{rub_p}</span></div><div class="l"><span class="k">B</span><span>Glossary</span><span class="p">{glo_p}</span></div><div class="l"><span class="k">C</span><span>My Notes</span><span class="p">{glo_p+1}</span></div>'
-    pages.append(page(f'<div class="body toc"><div class="kick" style="--acc:var(--y)">CONTENTS</div><h2 class="lt">Semester 1</h2>{toc}<div class="l" style="margin-top:20px;border:none"><span class="k">START</span><span>How to use this book · Our agreements · From Grade 6 to Grade 7 · Classroom language · Semester map</span><span class="p">3</span></div></div>', 2, ("DIGITAL LITERACY · GRADE 7", "CONTENTS"), style="--acc:#f5b700"))
+    pages.append(page(f'<div class="body toc"><div class="kick" style="--acc:var(--y)">CONTENTS</div><h2 class="lt">Semester 1</h2>{toc}<div class="l" style="margin-top:20px;border:none"><span class="k">START</span><span>How to use this book · Our agreements · Grade 6 quiz · Classroom language · Semester map</span><span class="p">3</span></div></div>', 2, ("DIGITAL LITERACY · GRADE 7", "CONTENTS"), style="--acc:#f5b700"))
 
     # 3 HOW TO USE
     legend = [("READ", "#16161a", "The first page of each lesson: a text with pictures, a glossary and an extra text."),
@@ -388,21 +388,22 @@ def build():
 <div class="lead">These are the rules of our class. We read them together on the first day and we sign them.</div><div class="agr">{agh}</div>
 <div style="margin-top:auto;display:flex;gap:40px"><div style="flex:1"><div class="lab">Student signature</div><div style="border-bottom:2px solid var(--ln);height:90px"></div></div><div style="flex:1"><div class="lab">Date</div><div style="border-bottom:2px solid var(--ln);height:90px"></div></div></div></div>''', 4, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#f5b700"))
 
-    # 5 FROM GRADE 6 TO GRADE 7
-    g6 = [("#f5b700", "#16161a", "Media & Machines", "From cave paintings to the internet, algorithms and machine thinking.", "Research Toolkit", "Team work in Drive, research questions and search operators."),
-          ("#4c9f9a", "#ffffff", "Truth & Credit", "Fake news, checking the source and the date, copyright.", "Reliable Sources", "Primary sources, lateral reading, numbers and charts, references."),
-          ("#e07a5f", "#ffffff", "Living Online", "Netiquette, empathy, cyberbullying and conflicts online.", "Podcasts and Community", "Interviews, respectful debate, audio programmes and a short episode.")]
-    rows5 = "".join(f'''<div style="display:grid;grid-template-columns:1fr 90px 1fr;align-items:stretch;margin-top:26px">
-<div style="background:#faf6ea;border-radius:22px;padding:26px 28px;border-left:12px solid {c}"><div style="font:700 18px 'Space Mono';letter-spacing:.12em;color:#6b6658">IN GRADE 6</div><div style="font:800 32px Inter;margin-top:6px">{t1}</div><div style="font:400 24px/1.4 Inter;color:#4a463c;margin-top:8px">{d1}</div></div>
-<div style="display:flex;align-items:center;justify-content:center;font:800 50px Inter;color:#3b82c4">→</div>
-<div style="background:#e3eef9;border-radius:22px;padding:26px 28px;border-left:12px solid {UNITS[k+1]["acc"]}"><div style="font:700 18px 'Space Mono';letter-spacing:.12em;color:#1f5a94">GRADE 7 · UNIT {k+1}</div><div style="font:800 32px Inter;margin-top:6px">{t2}</div><div style="font:400 24px/1.4 Inter;color:#2c4560;margin-top:8px">{d2}</div></div></div>''' for k, (c, f, t1, d1, t2, d2) in enumerate(g6))
-    skills = [("Use", "Chrome, Drive, Docs, Sheets, Forms", "Share with permissions, version history, suggesting mode, audio editing"), ("Find", "Who is saying this? Check the date", "Source types, lateral reading, search operators"), ("Create", "Seminar, group work, campaign", "Research brief and podcast episode"), ("Care", "Passwords, privacy, netiquette", "References, consent in research, respectful debate")]
-    sk = '<table class="tbl"><tr><th>SKILL</th><th>IN GRADE 6, I...</th><th>IN GRADE 7, I WILL...</th></tr>' + "".join(f'<tr><td style="font-weight:800">{a}</td><td>{b}</td><td>{c}</td></tr>' for a, b, c in skills) + '</table>'
-    pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:#3b82c4">START HERE</div><h2>From Grade 6 to Grade 7</h2>
-<div class="lead">Each unit of Grade 7 continues a theme from Grade 6.</div>
-{rows5}
-<div class="lab" style="margin-top:44px">Skills in Grade 6 and Grade 7</div>{sk}
-<div class="box" style="margin-top:auto;border-color:#3b82c4"><div class="tag" style="background:#3b82c4">REMEMBER</div><p>Write one thing you still remember from Grade 6 about each theme. Then compare with a partner.</p><div class="lines" style="margin:10px 0 0;height:182px;flex:none"></div></div></div>''', 5, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#3b82c4"))
+    # 5 GRADE 6 QUIZ
+    qz = [("ALGORITHMS", "Why do two friends see different videos in their feeds?"),
+          ("COOKIES", "What does a website save when you click <i>Accept cookies</i>?"),
+          ("PHISHING", "A message says you won a prize and asks for your password. What do you do?"),
+          ("PASSWORDS", "Write two rules for a strong password."),
+          ("FAKE NEWS", "Name one Brazilian fact-checking agency."),
+          ("FAKE NEWS", "In the MIT study (2018), which news spread faster on Twitter: true or false?"),
+          ("COPYRIGHT", "What does a <b>CC BY</b> licence ask you to do?"),
+          ("CYBERBULLYING", "You see a classmate being mocked in a group chat. Write two things you can do."),
+          ("E-WASTE", "Where should an old phone or battery go?"),
+          ("AI", "How does a computer learn to recognise a cat in a photo?")]
+    qzh = "".join(f'''<div style="background:#faf6ea;border-radius:20px;padding:20px 24px;display:flex;flex-direction:column"><div style="display:flex;gap:14px;align-items:center"><span style="flex:none;width:40px;height:40px;border-radius:50%;background:#3b82c4;color:#fff;font:800 21px Inter;display:flex;align-items:center;justify-content:center">{k+1}</span><span style="font:700 16px 'Space Mono';letter-spacing:.12em;color:#6b6658">{t}</span></div><div style="font:500 23px/1.35 Inter;margin-top:10px">{q}</div><div style="border-bottom:2px solid var(--ln);margin-top:auto;height:50px"></div><div style="border-bottom:2px solid var(--ln);height:50px"></div></div>''' for k, (t, q) in enumerate(qz))
+    pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:#3b82c4">START HERE</div><h2>Grade 6 quiz</h2>
+<div class="lead">Ten questions about the lessons of Grade 6. Answer with a partner in Lesson 1. Then your teacher corrects the answers with the class.</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:20px;margin-top:30px;flex:1">{qzh}</div>
+<div style="display:flex;justify-content:flex-end;align-items:center;gap:16px;margin-top:24px;font:700 22px 'Space Mono';letter-spacing:.1em">CORRECT ANSWERS <span style="border:3px solid #3b82c4;border-radius:14px;padding:8px 26px;font:800 28px Inter">___ / 10</span></div></div>''', 5, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#3b82c4"))
 
     # 6 CLASSROOM LANGUAGE
     cl = [("Researching", ["According to ___, ___.", "I found this information on ___.", "How do you know that?", "Is this source reliable?"]),

@@ -30,9 +30,9 @@ L = []
 # ---------------- UNIT 1 · RESEARCH TOOLKIT ----------------
 L.append(dict(u=1, title="Grade 7 Begins", q="What do we already know, and what will we learn this year?",
  launch="Think about Grade 6. Which lesson do you still remember? What can you do now that you could not do before?",
- read=[("h","Grade 6 in review"),
-  ("p","In Grade 6, you studied the history of media, from cave paintings to the internet. You learned how algorithms choose what appears in a feed, how computers find patterns and why websites use cookies. You also studied passwords, fake news, cyberbullying and copyright."),
-  ("p","In Grade 7, you will use these ideas to do research. In Unit 1, you will plan questions and search. In Unit 2, you will check sources and numbers and write a research brief. In Unit 3, you will interview people, debate and record audio with your team."),
+ read=[("h","From Grade 6 to Grade 7"),
+  ("p","In Grade 6, you learned to ask <i>Who is saying this?</i> and to check the date of a post. You used Lupa and Aos Fatos to check news, and you gave credit with Creative Commons licences. Page 5 has a quiz about these lessons."),
+  ("p","This year, you will use these habits in real research. In Unit 1, you plan questions and search. In Unit 2, you check sources and numbers and write a research brief. In Unit 3, you interview people, debate and record audio with your team."),
   ("h","Evidence"),
   ("p","<b>Evidence</b> is information that shows that something is true: a document, a photo with a known date or data from a reliable source. In every lesson this year, we will ask: <i>How do I know this is true?</i>")],
  img=("checklist.svg","A pilot checks each item of the list before take-off.","Illustration made for this book"),
@@ -48,7 +48,7 @@ L.append(dict(u=1, title="Grade 7 Begins", q="What do we already know, and what 
  tt="A first research", tm="PAIRS · 20 MIN",
  tr=["Your teacher gives you a question about Teresina or Piauí. Write it here:","Search for the answer. Write the answer and the website where you found it:","Who made the website, and when was the information published?","Find the same answer on a second website. Write its name. Do the two websites agree?"],
  ex=["What is evidence?","Write the four steps for every research."],
- can=["remember the main topics of Grade 6.","explain what evidence is.","use the four research steps."]))
+ can=["answer questions about Grade 6.","explain what evidence is.","use the four research steps."]))
 
 L.append(dict(u=1, title="Working Together in Google Drive", q="How can a team work on the same file?",
  launch="Have you ever done a group project where one person did everything? Or where two people changed the same part? What happened?",
