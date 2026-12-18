@@ -105,7 +105,7 @@ L.append(dict(u=1, title="Choosing Sources", q="Which source is the best for wha
  hyp=("Websites that end in .gov.br","In Brazil, government websites end in <b>.gov.br</b>. For example, <i>ibge.gov.br</i> has data about the population of every city. For official numbers and rules, these websites are a good place to start."),
  lt="Match the need to the source", intro="Each type of source is good for a different job.",
  cards=[("ENCYCLOPEDIA","To understand a topic for the first time."),("NEWS","To know what happened recently."),("OFFICIAL SITE","To find rules, numbers and official information."),("OPINION","To know what a person thinks. Check the facts in other sources.")],
- read2=[("h","Fact or opinion?"),("p","<i>Teresina is the capital of Piauí</i> is a fact: you can check it. <i>Teresina is the best city in Brazil</i> is an opinion. Opinions are useful when you want to know what people think. For facts, look for sources that show evidence.")],
+ read2=[("h","Facts and opinions"),("p","<i>Teresina is the capital of Piauí</i> is a fact: you can check it. <i>Teresina is the best city in Brazil</i> is an opinion. Opinions are useful when you want to know what people think. For facts, look for sources that show evidence.")],
  fact="The Library of Alexandria may have had more than 400,000 scrolls. Historians are still not sure of the real number.",
  talk=["Where do you usually look for information? Is it the best place?","Give an example of a fact and an opinion about our school.","When is a video a good source? When is it not?"],
  lang=["I need ___, so I will look in ___.","This is a fact because ___.","This is an opinion because ___."],
