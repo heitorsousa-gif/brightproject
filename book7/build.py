@@ -164,7 +164,7 @@ def header(left, right):
     return f'<div class="hd"><span>{left}</span><span>{right}</span></div>'
 
 def footer(n):
-    return f'<div class="ft"><span>THE INVESTIGATOR</span><span class="n">{n}</span></div>'
+    return f'<div class="ft"><span>THE PILOT</span><span class="n">{n}</span></div>'
 
 def page(inner, n=None, hd=None, cls="", style=""):
     h = header(*hd) if hd else ""
@@ -221,7 +221,7 @@ def mock(kind, acc):
 <div style="font:900 31px/1.05 Georgia;text-transform:uppercase;border-top:3px double #1d1a14;padding-top:10px">Destruction of the warship Maine was the work of an enemy</div>
 <svg viewBox="0 0 340 130" style="width:100%;margin:12px 0;display:block"><rect width="340" height="130" fill="#e9dfc6"/><path d="M0 105 Q85 95 170 105 T340 105 V130 H0Z" fill="#b9ad92"/><path d="M60 100 L280 100 L262 80 L80 80Z" fill="#1d1a14"/><rect x="130" y="55" width="22" height="25" fill="#1d1a14"/><rect x="185" y="60" width="16" height="20" fill="#1d1a14"/><path d="M205 70 l12 -38 l8 26 l20 -30 l-4 32 l30 -14 l-22 26 l28 4 l-34 10z" fill="#e07a5f" stroke="#1d1a14" stroke-width="2"/></svg>
 <div style="font:400 15px/1.4 Georgia;text-align:left">Assistant Secretary Roosevelt convinced the explosion was not an accident. The Journal offers $50,000 reward for the conviction of the criminals...</div></div>
-<div class="cap">Our drawing of a famous front page from 1898. The newspaper blamed Spain with no evidence. Investigators later said the cause was probably an accident inside the ship.</div></div>'''
+<div class="cap">Our drawing of a famous front page from 1898. The newspaper blamed Spain with no evidence. Later studies said the cause was probably an accident inside the ship.</div></div>'''
     return ""
 
 FIT = {"nightingale2","badchart","survey","foley","fairies","radiofamily","camobscura","photo1","photo2","cards","darwintree","philtrans","alvimcorrea","phonautograph","sherlock","encyclopedie","ipod","arpanet","nightrose","network","perceptron","kitchener","unclesam","monalisa","handaxe","sputnik","jacquard","enigma","kjohnson","nightport","bug","moonhoax","cipherdisk","caesar","salon"}
@@ -243,7 +243,7 @@ def discover(i, d, pn, st, hdL, tag):
     body = f'''<div class="body"><div class="kick">DISCOVER · {F["k"]}</div><h2 class="lt" style="font-size:58px">{F["t"]}</h2><div class="q" style="margin-top:8px">{F["dek"]}</div>
 <div style="display:flex;gap:28px;margin-top:34px">{ims}</div>
 <div class="rd cols2" style="margin-top:34px">{"".join(f"<p>{x}</p>" for x in F["p"])}</div>
-<div class="box" style="margin-top:auto;border-color:var(--acc)"><div class="tag" style="background:var(--acc);color:var(--fg)">THINK ABOUT IT</div><p style="font-weight:600">{FQ[i]}</p></div>
+<div class="box" style="margin-top:auto;border-color:var(--acc)"><div class="tag" style="background:var(--acc);color:var(--fg)">DISCUSSION</div><p style="font-weight:600">{FQ[i]}</p></div>
 <div style="margin-top:40px"><div class="lab">Timeline</div>{tl}</div></div>'''
     return page(body, pn, (hdL, tag + " · DISCOVER"), style=st)
 
@@ -251,15 +251,15 @@ def lesson_pages(i, d, pn):
     u = d["u"]; U = UNITS[u]; n = i + 1; st = uvars(u)
     hdL = "DIGITAL LITERACY · GRADE 7"; tag = f"UNIT {u} · LESSON {n}"
     sumpill = f'<span class="pill" style="border:3px solid #e07a5f;color:#e07a5f;height:52px">SUMMATIVE {d["sum"]}</span>' if d.get("sum") else ""
-    hyp = HYP_L1 if n == 1 else d["hyp"]
+    hyp = d["hyp"]
     side = (fig(d["img"]) if d.get("img") else mock(d.get("mock"), U["acc"]))
     side += '<dl class="gl"><div class="lab">Glossary</div>' + "".join(f"<dt>{w}</dt><dd>{x}</dd>" for w, x in d["gloss"]) + "</dl>"
     A = f'''<div class="body">
 <div class="meta"><span class="pill" style="background:var(--acc);color:var(--fg)">LESSON {n}</span><span>40 MIN</span>{sumpill}</div>
 <h1 class="t">{d["title"]}</h1><div class="q">{d["q"]}</div>
-<div class="start" style="background:var(--tint)"><div class="lab">Starting point</div><p>{d["launch"]}</p></div>
+<div class="start" style="background:var(--tint)"><div class="lab">Warm-up</div><p>{d["launch"]}</p></div>
 <div class="cols" style="margin-top:40px"><div class="main"><div class="kick">READ</div><div style="height:22px"></div>{readflow(d["read"] + d["read2"])}</div><div class="side">{side}</div></div>
-<div class="box" style="margin-top:auto"><div class="tag" style="background:var(--ink)">HYPERTEXT</div><h4>{hyp[0]}</h4><p>{hyp[1]}</p></div>
+<div class="box" style="margin-top:auto"><div class="tag" style="background:var(--ink)">EXTRA</div><h4>{hyp[0]}</h4><p>{hyp[1]}</p></div>
 </div>'''
     out = [page(A, pn, (hdL, tag + " · READ"), style=st), discover(i, d, pn + 1, st, hdL, tag)]
     q = pn + 2
@@ -268,14 +268,14 @@ def lesson_pages(i, d, pn):
         out.append(page(f'<div class="body{" ins" if n in INSIDE else ""}">{inner}</div>', q, (hdL, tag + (" · HOW-TO" if n in HOWTO else " · INSIDE THE MACHINE")), style=st)); q += 1
     c8 = len(d["cards"]) > 4
     cards = "".join(f'<div class="card"><div class="h"><span class="num">{k+1}</span>{h}</div><p>{t}</p></div>' for k, (h, t) in enumerate(d["cards"]))
-    side2 = (fig(d["fig"]) if d.get("fig") else "") + f'<div class="fact"><div class="lab">Did you know?</div><p>{d["fact"]}</p></div>'
+    side2 = (fig(d["fig"]) if d.get("fig") else "") + f'<div class="fact"><div class="lab">Fact</div><p>{d["fact"]}</p></div>'
     bl, bc, bt = d["bx"] if d.get("bx") else (None, None, None)
     B = f'''<div class="body">
 <div class="kick">RECAP</div><h2 class="lt">{d["lt"]}</h2><div class="intro">{d["intro"]}</div>
 <div class="cards {'c8' if c8 else ''}">{cards}</div>
-<div class="cols ex" style="margin-top:36px"><div class="main"><div class="key" style="margin-top:0"><div class="ic">!</div><div><div class="lab">Key idea</div><p>{EXTRA[i][0]}</p></div></div>
-<div class="tf"><div class="lab">Read &amp; check · true or false?</div>{"".join(f'<div class="row"><span>{k+1}. {x}</span><span class="bx">T</span><span class="bx">F</span></div>' for k,x in enumerate(EXTRA[i][1]))}</div></div><div class="side">{side2}</div></div>
-<div class="talk"><div class="lab">Think &amp; talk · pairs</div><ol>{"".join(f"<li>{x}</li>" for x in d["talk"])}</ol></div>
+<div class="cols ex" style="margin-top:36px"><div class="main"><div class="key" style="margin-top:0"><div class="ic">!</div><div><div class="lab">Summary</div><p>{EXTRA[i][0]}</p></div></div>
+<div class="tf"><div class="lab">True or false</div>{"".join(f'<div class="row"><span>{k+1}. {x}</span><span class="bx">T</span><span class="bx">F</span></div>' for k,x in enumerate(EXTRA[i][1]))}</div></div><div class="side">{side2}</div></div>
+<div class="talk"><div class="lab">Discussion · pairs</div><ol>{"".join(f"<li>{x}</li>" for x in d["talk"])}</ol></div>
 <div style="margin-top:30px" class="lab">Classroom language</div>
 <div class="lang">{"".join(f"<div>“{x}”</div>" for x in d["lang"])}</div>
 {f'<div class="box" style="border-color:{bc};margin-top:auto"><div class="tag" style="background:{bc}">{bl}</div><p>{bt}</p></div>' if bl else ''}
@@ -341,8 +341,8 @@ def build():
     pages.append(page(f'''<div style="position:absolute;inset:0;padding:160px 110px;display:flex;flex-direction:column">
 <div class="mono" style="font:700 26px 'Space Mono';letter-spacing:.2em;color:var(--g)">BRIGHTBEE SCHOOL · IB MYP</div>
 <div style="font:800 150px/0.95 Inter;letter-spacing:-.04em;margin-top:60px">Digital<br>Literacy</div>
-<div style="display:flex;align-items:center;gap:30px;margin-top:50px"><span class="pill" style="background:var(--y);font-size:30px;height:66px;border-radius:33px">GRADE 7</span><span style="font:700 40px Inter">The Investigator · 2027</span></div>
-<div style="font:400 34px/1.5 Inter;color:var(--g);margin-top:50px;max-width:900px">Semester 1 · Research Toolkit · Reliable Sources · Voices Against Bullying</div>
+<div style="display:flex;align-items:center;gap:30px;margin-top:50px"><span class="pill" style="background:var(--y);font-size:30px;height:66px;border-radius:33px">GRADE 7</span><span style="font:700 40px Inter">The Pilot · 2027</span></div>
+<div style="font:400 34px/1.5 Inter;color:var(--g);margin-top:50px;max-width:900px">Semester 1 · Research Toolkit · Reliable Sources · Podcasts and Community</div>
 <div style="margin-top:auto;border-top:3px solid var(--ink);padding-top:50px">
 <div class="lab">This book belongs to</div><div style="border-bottom:2px solid var(--ln);height:90px"></div>
 <div style="display:flex;gap:40px;margin-top:40px"><div style="flex:1"><div class="lab">Class</div><div style="border-bottom:2px solid var(--ln);height:80px"></div></div><div style="flex:1"><div class="lab">Teacher</div><div style="font:600 30px Inter;padding-top:30px;border-bottom:2px solid var(--ln);height:80px">Prof. Heitor Henrique</div></div></div>
@@ -357,18 +357,18 @@ def build():
             if d["u"] == u:
                 s = f'<span class="s">SUMMATIVE {d["sum"]}</span>' if d.get("sum") else ""
                 toc += f'<div class="l"><span class="k">L{i+1:02d}</span><span>{d["title"]}</span>{s}<span class="p">{lesson_pn[i]}</span></div>'
-        toc += f'<div class="l"><span class="k">REV</span><span>Unit {u} Review</span><span class="p">{(lambda k: lesson_pn[k]+npages(k))(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div><div class="l"><span class="k">NEWS</span><span>Investigator News</span><span class="p">{(lambda k: lesson_pn[k]+npages(k)+1)(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div>'
+        toc += f'<div class="l"><span class="k">REV</span><span>Unit {u} Review</span><span class="p">{(lambda k: lesson_pn[k]+npages(k))(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div><div class="l"><span class="k">NEWS</span><span>Pilot News</span><span class="p">{(lambda k: lesson_pn[k]+npages(k)+1)(max(k for k,d in enumerate(L) if d["u"]==u))}</span></div>'
     toc += f'<div class="u" style="--acc:#16161a"><b>Toolkit</b><span></span></div><div class="l"><span class="k">A</span><span>MYP Rubrics</span><span class="p">{rub_p}</span></div><div class="l"><span class="k">B</span><span>Glossary</span><span class="p">{glo_p}</span></div><div class="l"><span class="k">C</span><span>My Notes</span><span class="p">{glo_p+1}</span></div>'
-    pages.append(page(f'<div class="body toc"><div class="kick" style="--acc:var(--y)">CONTENTS</div><h2 class="lt">What is inside</h2>{toc}<div class="l" style="margin-top:20px;border:none"><span class="k">START</span><span>How to use this book · Our agreements · From Grade 6 to Grade 7 · Classroom language · Semester map</span><span class="p">3</span></div></div>', 2, ("DIGITAL LITERACY · GRADE 7", "CONTENTS"), style="--acc:#f5b700"))
+    pages.append(page(f'<div class="body toc"><div class="kick" style="--acc:var(--y)">CONTENTS</div><h2 class="lt">Semester 1</h2>{toc}<div class="l" style="margin-top:20px;border:none"><span class="k">START</span><span>How to use this book · Our agreements · From Grade 6 to Grade 7 · Classroom language · Semester map</span><span class="p">3</span></div></div>', 2, ("DIGITAL LITERACY · GRADE 7", "CONTENTS"), style="--acc:#f5b700"))
 
     # 3 HOW TO USE
-    legend = [("READ", "#16161a", "The first page of each lesson: a text with pictures, a glossary and a hypertext."),
+    legend = [("READ", "#16161a", "The first page of each lesson: a text with pictures, a glossary and an extra text."),
               ("DISCOVER", "#3b82c4", "A page of history, science or society that connects the lesson to the real world."),
               ("RECAP", "#f5b700", "The key ideas in steps, a true or false check and questions to discuss with a partner."),
               ("PRACTICE", "#e07a5f", "A short activity in class, an exit ticket and a self-check."),
-              ("WORKSPACE HOW-TO", "#4285f4", "Step-by-step instructions for Google Drive, Search and Docs."),
-              ("INSIDE THE MACHINE", "#16161a", "How the technology works inside, with examples and a challenge."),
-              ("INVESTIGATOR NEWS", "#1d3557", "A real news story at the end of each unit."),
+              ("HOW TO", "#4285f4", "Step-by-step instructions for Google Drive, Search and Docs."),
+              ("HOW IT WORKS", "#16161a", "How a technology works, with examples and an exercise."),
+              ("PILOT NEWS", "#1d3557", "A real news story at the end of each unit."),
               ("SUMMATIVE", "#e07a5f", "An assessed task. It always happens in class, never at home.")]
     lg = "".join(f'<div class="it"><span class="lab" style="background:{c}">{t}</span><p>{x}</p></div>' for t, c, x in legend)
     pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:var(--y)">START HERE</div><h2>How to use this book</h2>
@@ -377,31 +377,31 @@ def build():
 <div class="box" style="margin-top:auto;border-color:var(--y)"><div class="tag" style="background:var(--y);color:var(--ink)">SELF-CHECK</div><p>At the end of each lesson, colour one circle for each sentence: <b style="color:#5aa469">green</b> = I can do it alone, <b style="color:#c99600">yellow</b> = I can do it with help, <b style="color:#e07a5f">red</b> = not yet. Your teacher uses it to help you.</p></div></div>''', 3, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#f5b700"))
 
     # 4 AGREEMENTS
-    ag = [("Respect people", "Every screen has a real person behind it. We disagree with ideas, never attack people."),
+    ag = [("Respect people", "We criticise ideas and respect people, in class and online."),
           ("Respect the equipment", "No food or drinks near the computers. We report any problem to the teacher."),
           ("My account is mine", "I never share my password. I log out at the end of every class."),
           ("Check before I share", "I ask who made it, when, why, and where the evidence is. Then I decide."),
-          ("My own work", "In Grade 7, we do not use generative AI to do our work. We investigate, write and create with our own minds. We always give credit."),
-          ("Speak up", "If I see bullying or something strange online, I stop and tell the teacher. Upstanders make school safer.")]
+          ("My own work", "We don't use generative AI to do our work. We research, write and create ourselves, and we always give credit."),
+          ("Speak up", "If I see bullying or something strange online, I tell the teacher.")]
     agh = "".join(f'<div><span class="n">0{k+1}</span><b>{t}</b><p>{x}</p></div>' for k, (t, x) in enumerate(ag))
     pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:var(--y)">START HERE</div><h2>Our agreements</h2>
 <div class="lead">These are the rules of our class. We read them together on the first day and we sign them.</div><div class="agr">{agh}</div>
 <div style="margin-top:auto;display:flex;gap:40px"><div style="flex:1"><div class="lab">Student signature</div><div style="border-bottom:2px solid var(--ln);height:90px"></div></div><div style="flex:1"><div class="lab">Date</div><div style="border-bottom:2px solid var(--ln);height:90px"></div></div></div></div>''', 4, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#f5b700"))
 
     # 5 FROM GRADE 6 TO GRADE 7
-    g6 = [("#f5b700", "#16161a", "Media & Machines", "From cave paintings to the internet, algorithms and machine thinking.", "Research Toolkit", "Drive as a team, research questions and pro searches."),
+    g6 = [("#f5b700", "#16161a", "Media & Machines", "From cave paintings to the internet, algorithms and machine thinking.", "Research Toolkit", "Team work in Drive, research questions and search operators."),
           ("#4c9f9a", "#ffffff", "Truth & Credit", "Fake news, checking the source and the date, copyright.", "Reliable Sources", "Primary sources, lateral reading, numbers and charts, references."),
-          ("#e07a5f", "#ffffff", "Living Online", "Netiquette, empathy, cyberbullying and conflicts online.", "Voices Against Bullying", "Interviews, surveys, respectful debate and our own podcast.")]
+          ("#e07a5f", "#ffffff", "Living Online", "Netiquette, empathy, cyberbullying and conflicts online.", "Podcasts and Community", "Interviews, respectful debate, audio programmes and a short episode.")]
     rows5 = "".join(f'''<div style="display:grid;grid-template-columns:1fr 90px 1fr;align-items:stretch;margin-top:26px">
 <div style="background:#faf6ea;border-radius:22px;padding:26px 28px;border-left:12px solid {c}"><div style="font:700 18px 'Space Mono';letter-spacing:.12em;color:#6b6658">IN GRADE 6</div><div style="font:800 32px Inter;margin-top:6px">{t1}</div><div style="font:400 24px/1.4 Inter;color:#4a463c;margin-top:8px">{d1}</div></div>
 <div style="display:flex;align-items:center;justify-content:center;font:800 50px Inter;color:#3b82c4">→</div>
 <div style="background:#e3eef9;border-radius:22px;padding:26px 28px;border-left:12px solid {UNITS[k+1]["acc"]}"><div style="font:700 18px 'Space Mono';letter-spacing:.12em;color:#1f5a94">GRADE 7 · UNIT {k+1}</div><div style="font:800 32px Inter;margin-top:6px">{t2}</div><div style="font:400 24px/1.4 Inter;color:#2c4560;margin-top:8px">{d2}</div></div></div>''' for k, (c, f, t1, d1, t2, d2) in enumerate(g6))
     skills = [("Use", "Chrome, Drive, Docs, Sheets, Forms", "Share with permissions, version history, suggesting mode, audio editing"), ("Find", "Who is saying this? Check the date", "Source types, lateral reading, search operators"), ("Create", "Seminar, group work, campaign", "Research brief and podcast episode"), ("Care", "Passwords, privacy, netiquette", "References, consent in research, respectful debate")]
     sk = '<table class="tbl"><tr><th>SKILL</th><th>IN GRADE 6, I...</th><th>IN GRADE 7, I WILL...</th></tr>' + "".join(f'<tr><td style="font-weight:800">{a}</td><td>{b}</td><td>{c}</td></tr>' for a, b, c in skills) + '</table>'
-    pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:#3b82c4">START HERE</div><h2>From explorer to investigator</h2>
-<div class="lead">Last year, you explored the digital world. This year, you will investigate it. Every unit grows from what you already know.</div>
+    pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:#3b82c4">START HERE</div><h2>From Grade 6 to Grade 7</h2>
+<div class="lead">Each unit of Grade 7 continues a theme from Grade 6.</div>
 {rows5}
-<div class="lab" style="margin-top:44px">The four parts of digital literacy, one step further</div>{sk}
+<div class="lab" style="margin-top:44px">Skills in Grade 6 and Grade 7</div>{sk}
 <div class="box" style="margin-top:auto;border-color:#3b82c4"><div class="tag" style="background:#3b82c4">REMEMBER</div><p>Write one thing you still remember from Grade 6 about each theme. Then compare with a partner.</p><div class="lines" style="margin:10px 0 0;height:182px;flex:none"></div></div></div>''', 5, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#3b82c4"))
 
     # 6 CLASSROOM LANGUAGE
@@ -411,7 +411,7 @@ def build():
           ("Giving feedback", ["One thing that worked well is ___.", "I wish you had ___.", "I have a question about ___.", "Next time, you could ___."])]
     clh = "".join(f'<div style="background:var(--cr);border-radius:22px;padding:30px 32px"><div class="lab">{t}</div>' + "".join(f'<div style="font:400 27px/1.35 Inter;padding:14px 0;border-bottom:2px solid var(--ln)">“{x}”</div>' for x in xs) + "</div>" for t, xs in cl)
     pages.append(page(f'''<div class="body sec"><div class="kick" style="--acc:var(--y)">START HERE</div><h2>Classroom language</h2>
-<div class="lead">In our class, we speak English. Use these phrases every day. Don't worry about mistakes: we learn by trying!</div>
+<div class="lead">In our class, we speak English. Use these phrases every day. Mistakes are part of learning a language.</div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:36px">{clh}</div></div>''', 6, ("DIGITAL LITERACY · GRADE 7", "START HERE"), style="--acc:#f5b700"))
 
     # 7 SEMESTER MAP
@@ -443,7 +443,7 @@ def build():
 <div class="lead">Our summative tasks use the MYP Design criteria. Read what each level means in simple words.</div>
 <table class="rub"><tr><th></th><th>CRITERION</th><th>1-2</th><th>3-4</th><th>5-6</th><th>7-8</th></tr>{rr}</table>
 <div class="lab" style="margin-top:44px">Our summatives</div>
-<table class="tbl"><tr><th>TASK</th><th>LESSON</th><th>CRITERION</th></tr><tr><td><b>Research Brief</b> · question, findings, sources, conclusion</td><td>8</td><td>A · Inquiring · B · Developing ideas</td></tr><tr><td><b>Podcast episode</b> · plan, script, record, listen</td><td>14-15</td><td>C · Creating · D · Evaluating</td></tr></table>
+<table class="tbl"><tr><th>TASK</th><th>LESSON</th><th>CRITERION</th></tr><tr><td><b>Research Brief</b> · question, findings, sources, conclusion</td><td>8</td><td>A · Inquiring · B · Developing ideas</td></tr><tr><td><b>Audio episode</b> · plan, write, record, evaluate</td><td>14-15</td><td>C · Creating · D · Evaluating</td></tr></table>
 {CYCLE}</div>''', rub_p, ("DIGITAL LITERACY · GRADE 7", "TOOLKIT"), style="--acc:#f5b700"))
 
     # GLOSSARY
@@ -464,9 +464,9 @@ def build():
     pages.append(page('<div class="body sec"><div class="kick" style="--acc:var(--y)">TOOLKIT C</div><h2>My notes</h2><div class="lines" style="margin:30px 0 0;flex:1"></div></div>', glo_p + 1, ("DIGITAL LITERACY · GRADE 7", "TOOLKIT"), style="--acc:#f5b700"))
 
     # BACK COVER (light, explorer trail)
-    _st = [(1, 300, 990, "How to work as a team in Drive, ask good research questions and search like a professional."),
-           (2, 1110, 1290, "How to check who made information, why false stories spread and how to give credit."),
-           (3, 300, 1590, "How to stand up against bullying, disagree with respect and make our voices heard in a podcast.")]
+    _st = [(1, 300, 990, "Team work in Google Drive, research questions and search operators."),
+           (2, 1110, 1290, "Types of sources, numbers and charts, citations and a research brief."),
+           (3, 300, 1590, "Interviews, respectful debate, audio programmes and a short episode.")]
     _trail = '<svg width="1410" height="2250" viewBox="0 0 1410 2250" style="position:absolute;inset:0"><path d="M300 990 C300 1180 1110 1100 1110 1290 C1110 1480 300 1400 300 1590 C300 1780 1110 1700 1110 1890" fill="none" stroke="#cfc4a6" stroke-width="9" stroke-dasharray="2 24" stroke-linecap="round"/></svg>'
     _stations = ""
     for u, x, y, txt in _st:
@@ -493,18 +493,18 @@ def build():
                 _lines.append(f'<line x1="{_cx+p[0]*_R:.1f}" y1="{_cy-p[1]*_R:.1f}" x2="{_cx+q[0]*_R:.1f}" y2="{_cy-q[1]*_R:.1f}" stroke="{"#f5b700" if hot else "#16161a"}" stroke-width="{3 if hot else 2}" opacity="{1 if hot else op:.2f}"/>')
         if p[2] > -.2:
             _nodes.append(f'<circle cx="{_cx+p[0]*_R:.1f}" cy="{_cy-p[1]*_R:.1f}" r="{2.5+5*max(p[2],0):.1f}" fill="#16161a" opacity="{.3+.7*max(p[2],0):.2f}"/>')
-    _hx, _hy = _cx + .707 * 124, _cy + .707 * 124
-    _glass = f'<circle cx="{_cx}" cy="{_cy}" r="118" fill="#fbf7ec"/>' + "".join(_lines) + "".join(_nodes) + f'<circle cx="{_cx}" cy="{_cy}" r="118" fill="none" stroke="#16161a" stroke-width="14"/><circle cx="{_cx}" cy="{_cy}" r="132" fill="none" stroke="#f5b700" stroke-width="5" stroke-dasharray="14 10"/>' + f'<line x1="{_hx:.0f}" y1="{_hy:.0f}" x2="{_hx+105:.0f}" y2="{_hy+105:.0f}" stroke="#16161a" stroke-width="28" stroke-linecap="round"/><line x1="{_hx+50:.0f}" y1="{_hy+50:.0f}" x2="{_hx+105:.0f}" y2="{_hy+105:.0f}" stroke="#e07a5f" stroke-width="28" stroke-linecap="round"/>'
+    _ship = f'<ellipse cx="{_cx}" cy="{_cy}" rx="165" ry="48" fill="none" stroke="#e07a5f" stroke-width="5" stroke-dasharray="14 10" transform="rotate(-18 {_cx} {_cy})"/><g transform="translate({_cx+150} {_cy-60}) rotate(-30)"><path d="M0 -26 L14 14 L0 6 L-14 14 Z" fill="#16161a"/><circle cx="0" cy="-4" r="4" fill="#f5b700"/><path d="M-6 14 L0 30 L6 14 Z" fill="#e07a5f"/></g>'
+    _glass = f'<circle cx="{_cx}" cy="{_cy}" r="118" fill="#fbf7ec"/>' + "".join(_lines) + "".join(_nodes) + f'<circle cx="{_cx}" cy="{_cy}" r="118" fill="none" stroke="#16161a" stroke-width="6"/>' + _ship
     _stars = "".join(f'<path d="M{x} {y-9} L{x+2.5} {y-2.5} L{x+9} {y} L{x+2.5} {y+2.5} L{x} {y+9} L{x-2.5} {y+2.5} L{x-9} {y} L{x-2.5} {y-2.5}z" fill="{c}"/>' for x, y, c in [(330, 40, "#3b82c4"), (345, 170, "#16161a"), (20, 320, "#f5b700"), (25, 20, "#16161a")])
     _flag = f'<svg style="position:absolute;left:925px;top:1700px" width="370" height="370" viewBox="0 0 370 370">{_stars}{_glass}</svg>'
-    _flag += '<div style="position:absolute;right:520px;top:1790px;width:640px;text-align:right"><div style="font:700 22px \'Space Mono\';letter-spacing:.2em;color:#a4472f">CASE CLOSED</div><div style="font:800 64px/1.05 Inter;letter-spacing:-.025em;margin-top:8px">Well done, <span style="color:#3b82c4">Investigator!</span></div><div style="font:400 28px/1.45 Inter;color:#4a463c;margin-top:12px">Keep asking questions.<br>Keep checking. Keep being kind.</div></div>'
+    _flag += '<div style="position:absolute;right:520px;top:1790px;width:640px;text-align:right"><div style="font:700 22px \'Space Mono\';letter-spacing:.2em;color:#a4472f">END OF SEMESTER 1</div><div style="font:800 64px/1.05 Inter;letter-spacing:-.025em;margin-top:8px">Next: <span style="color:#3b82c4">Semester 2</span></div><div style="font:400 28px/1.45 Inter;color:#4a463c;margin-top:12px">In Semester 2, the lessons<br>become more practical.</div></div>'
     pages.append(page(f'''<div style="position:absolute;inset:0;background:#fbf7ec;color:#16161a">
 <div style="position:absolute;left:0;right:0;top:0;height:22px;display:flex"><span style="flex:1;background:#3b82c4"></span><span style="flex:1;background:#f5b700"></span><span style="flex:1;background:#e07a5f"></span></div>
 <div style="position:absolute;left:110px;right:110px;top:140px">
-<div style="font:700 26px 'Space Mono';letter-spacing:.2em;color:#8a6700">THE INVESTIGATOR · DIGITAL LITERACY · GRADE 7</div>
-<div style="font:800 88px/1.02 Inter;letter-spacing:-.035em;margin-top:34px">Ask good questions.<br>Look for <span style="background:linear-gradient(transparent 62%,#f5b700 62%)">evidence</span>.<br>Speak with <span style="background:linear-gradient(transparent 62%,#e07a5f88 62%)">care</span>.</div>
-<div style="font:400 32px/1.5 Inter;color:#4a463c;margin-top:36px;max-width:1080px">A semester of investigations: three units, fifteen lessons and many cases to solve in the digital world.</div></div>
-<div style="position:absolute;left:110px;top:700px;font:700 24px 'Space Mono';letter-spacing:.2em;color:#6b6658;display:flex;align-items:center;gap:18px"><span style="width:50px;height:8px;border-radius:4px;background:#16161a"></span>YOUR INVESTIGATION THIS SEMESTER</div>
+<div style="font:700 26px 'Space Mono';letter-spacing:.2em;color:#8a6700">THE PILOT · DIGITAL LITERACY · GRADE 7</div>
+<div style="font:800 88px/1.02 Inter;letter-spacing:-.035em;margin-top:34px">Grade 7<br><span style="background:linear-gradient(transparent 62%,#f5b700 62%)">Semester 1</span></div>
+<div style="font:400 32px/1.5 Inter;color:#4a463c;margin-top:36px;max-width:1080px">Three units and fifteen lessons about research, reliable sources and audio programmes.</div></div>
+<div style="position:absolute;left:110px;top:700px;font:700 24px 'Space Mono';letter-spacing:.2em;color:#6b6658;display:flex;align-items:center;gap:18px"><span style="width:50px;height:8px;border-radius:4px;background:#16161a"></span>THIS SEMESTER</div>
 {_trail}{_stations}{_flag}
 <div style="position:absolute;left:110px;right:110px;bottom:110px;border-top:2px solid #d9d4c5;padding-top:34px;display:flex;justify-content:space-between;font:400 22px 'Space Mono';color:#6b6658"><span>BRIGHTBEE SCHOOL · TERESINA-PI</span><span>IB MYP · BNCC · 2027</span></div>
 <div style="position:absolute;left:0;right:0;bottom:0;height:22px;display:flex"><span style="flex:1;background:#3b82c4"></span><span style="flex:1;background:#f5b700"></span><span style="flex:1;background:#e07a5f"></span></div>
@@ -529,7 +529,7 @@ def build():
         title = '<div class="kick" style="--acc:var(--y)">REFERÊNCIAS</div><h2>Referências</h2><div class="lead">Fontes usadas neste livro, conforme a ABNT NBR 6023:2018.</div>' if j == 0 else ''
         pages.append(page(f'<div class="body sec">{title}<div style="columns:2;column-gap:56px;margin-top:20px">{"".join(c)}</div></div>', p0 + j, ("DIGITAL LITERACY · GRADE 7", "REFERÊNCIAS"), style="--acc:#f5b700"))
 
-    doc = f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Digital Literacy G7 2027 · The Investigator</title><style>{CSS}{XCSS}</style></head><body>{"".join(pages)}</body></html>'
+    doc = f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Digital Literacy G7 2027 · The Pilot</title><style>{CSS}{XCSS}</style></head><body>{"".join(pages)}</body></html>'
     open(OUT, "w").write(doc)
     print(len(pages), "pages ->", OUT)
 

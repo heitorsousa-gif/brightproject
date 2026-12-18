@@ -47,48 +47,48 @@ WIKI = """<div style="height:100%;background:#eef4fb;display:flex;align-items:ce
 <div style="font:400 18px Inter;color:#202122;margin-top:8px">1. ^ <span style="color:#0645ad">Agência Nacional de Águas. Bacia do Parnaíba.</span></div></div></div></div>"""
 
 NEWS2 = {
- 1: dict(quote="Wikipedia is a great place to start a research, not to finish it.",
+ 1: dict(quote="Use Wikipedia to start your research, then read the sources in the References.",
   tag="15 JANUARY 2026 · THE INTERNET", head="Wikipedia turns 25",
   dek="It started as a small experiment. Today, it is one of the most visited websites in the world, and almost everything in it was written by volunteers.",
   img1=(("html", WIKI), "An example of a Wikipedia article. Every fact needs a source, and every change is saved in the history."),
   img2=(("img", "wikiglobe"), "The Wikipedia logo: a puzzle globe with letters from many writing systems."),
   p=["On 15 January 2001, Jimmy Wales and Larry Sanger started a new website. They already had an online encyclopedia written by experts, called Nupedia, but it was very slow: in its first year, it published only about 20 articles. So they tried something different: a <b>wiki</b>, a website that anyone can edit.",
-     "The word <i>wiki</i> comes from Hawaiian and means <i>quick</i>. And it was quick! In a few months, volunteers wrote thousands of articles. In May 2001, the Portuguese Wikipedia started. Today, there are versions in more than 300 languages.",
+     "The word <i>wiki</i> comes from Hawaiian and means <i>quick</i>. In a few months, volunteers wrote thousands of articles. In May 2001, the Portuguese Wikipedia started. Today, there are versions in more than 300 languages.",
      "How can a website that anyone can edit be reliable? Wikipedia has rules. Articles must have a <b>neutral point of view</b>: they present different perspectives, not the opinion of the author. And every fact must be <b>verifiable</b>: it needs a source. When a fact has no source, editors add a small warning: <i>citation needed</i>.",
      "Every change is saved in the page <b>history</b>, like the version history in Google Docs. When someone writes something false on purpose, other volunteers and special programs, called <b>bots</b>, can undo it in seconds. Some popular articles are protected, and only experienced editors can change them.",
      "In 2005, the science journal <i>Nature</i> asked experts to compare science articles from Wikipedia and from the famous <i>Encyclopaedia Britannica</i>. The experts found mistakes in both. Wikipedia had a few more, but the difference was smaller than many people expected.",
      "Wikipedia is not perfect. Some topics have more articles than others, and most editors are men from rich countries. That is why the Wikimedia community runs projects to write about women, Africa, Latin America and Indigenous peoples. Anyone, including students, can help.",
-     "So, can you use Wikipedia for school research? Yes, as a <b>starting point</b>. Read the article to understand the topic, then go to the <b>References</b> at the bottom. Open the original sources, read them sideways and cite them. That is what real investigators do."],
+     "For school research, Wikipedia is a good <b>starting point</b>. Read the article to understand the topic, then go to the <b>References</b> at the bottom. Open the original sources, check them on other websites and cite them."],
   facts=[("2001", "Wikipedia starts"), ("300+", "languages"), ("60 million+", "articles"), ("Seconds", "to undo vandalism")],
   think=["Why did Wikipedia grow faster than Nupedia?", "What does \"citation needed\" mean, and why is it important?", "Is there a topic about Piauí or Teresina that is missing on Wikipedia? What would you write?"],
   src="Wikimedia Foundation; Nature, v. 438, p. 900-901 (2005); Wikipedia: History of Wikipedia."),
- 2: dict(quote="Don't read a website from top to bottom. Leave it, and see what others say about it.",
+ 2: dict(quote="Fact-checkers leave a website after a few seconds and search for what others say about it.",
   tag="2016-2022 · STANFORD, USA", head="Most students could not spot the ad",
   dek="Researchers tested thousands of students. Most could not tell news from ads. Then they discovered what the best fact-checkers do differently.",
   img1=(("img", "stanford"), "Stanford University, in California, where the researchers work."),
   img2=(("html", SPONSORED), "An example like the one in the test: an ad that looks like news."),
   p=["In 2016, a group of researchers at Stanford University, in the USA, wanted to know if young people can judge information online. They created short tasks and tested <b>7,804 students</b>, from middle school to university, in 12 states.",
      "In one task, middle school students looked at the home page of a news website. There was a real news story and an advertisement with the words <b>Sponsored content</b>. More than 80% of the students believed the ad was a real news story. Many did not know what <i>sponsored</i> means.",
-     "The researchers wrote that the results were \"bleak\": very bad. Young people are fast with apps, but being fast is not the same as being careful. They called the skill they were testing <b>civic online reasoning</b>: the ability to judge information about society online.",
+     "The researchers wrote that the results were \"bleak\": very bad. Many young people use apps quickly, and they do not stop to check the information. They called the skill they were testing <b>civic online reasoning</b>: the ability to judge information about society online.",
      "In 2019, they did a bigger test with 3,446 high school students. One task showed a video with people putting papers in voting boxes. The video said it was election cheating in the USA. In fact, it was filmed in Russia. More than half of the students believed it was strong evidence. Only <b>three students</b> found the real source of the video.",
      "Then the researchers compared three groups: university students, history professors and professional <b>fact-checkers</b>. They gave them websites to evaluate. The professors and the students read the websites carefully from top to bottom, and many of them were fooled.",
      "The fact-checkers did something different. After a few seconds, they left the website and opened new tabs to search about the organisation. The researchers called this <b>lateral reading</b>. The fact-checkers were faster and much more accurate than the professors.",
-     "Here is the good news: these skills can be learned. In 2022, the same team taught six short lessons about lateral reading to high school students. After the lessons, the students were much better at checking websites. You are learning these skills in this unit, too."],
+     "These skills can be learned. In 2022, the same team taught six short lessons about lateral reading to high school students. After the lessons, the students were much better at checking websites. You are learning these skills in this unit, too."],
   facts=[("7,804", "students tested"), ("80%+", "missed the ad"), ("3 of 3,446", "found the source"), ("6 lessons", "make a difference")],
   think=["Why do you think so many students believed the ad was news?", "What do fact-checkers do that professors did not?", "Find the word <i>Sponsored</i> on a website or app you use. How easy was it to see?"],
   src="Stanford History Education Group (2016, 2019); Wineburg; McGrew (2019); Wineburg et al., Journal of Educational Psychology (2022)."),
- 3: dict(quote="Two students, fifty pink shirts and one big message: we stand together.",
+ 3: dict(quote="In 2007, two students bought 50 pink shirts to support a classmate.",
   tag="SEPTEMBER 2007 · NOVA SCOTIA, CANADA", head="The day a school turned pink",
   dek="A new student was bullied because of the colour of his shirt. Two older students had an idea, and it became a day celebrated around the world.",
   img1=(("img", "pinkcrowd"), "Illustration: the morning when hundreds of students came to school in pink."),
   img2=(("html", SHIRT), "Pink Shirt Day became a symbol against bullying."),
   p=["It was the first day of school at Central Kings Rural High School, in a small town in Nova Scotia, Canada, in September 2007. A boy in Grade 9 arrived wearing a <b>pink shirt</b>. Some older students called him names, said pink was not for boys and threatened to hit him.",
-     "Two students in Grade 12, <b>David Shepherd</b> and <b>Travis Price</b>, heard about it. They were angry. \"I've had enough,\" one of them said later. They did not want to fight. They wanted to send a message that everybody could see.",
+     "Two students in Grade 12, <b>David Shepherd</b> and <b>Travis Price</b>, heard about it. They were angry. \"I've had enough,\" one of them said later. They wanted to send a message that everybody could see.",
      "That evening, they went to a discount store and bought <b>50 pink shirts</b>. Then they sent messages to their classmates and asked them to wear pink the next day. They planned to give the shirts to anyone who wanted to join.",
      "The next morning, they stood at the school entrance with the shirts. They did not need many: <b>hundreds of students</b> arrived wearing pink. Some wore pink from head to toe. The boy who was bullied walked into a pink school. People said he looked like a big weight had been taken off his shoulders.",
      "The bullies saw that the whole school was against them. The story appeared in the Canadian news, and the province of Nova Scotia created an anti-bullying day. Today, <b>Pink Shirt Day</b> happens every year on the last Wednesday of February, in Canada and in schools in many countries.",
-     "Shepherd and Price were not teachers or famous people. They were <b>upstanders</b>: bystanders who decided to act. They did not use violence or insults. They used creativity, communication and their community. Their message was simple: you are not alone.",
-     "In Brazil, we have our own day: <b>7 April</b>, the National Day to Fight Bullying and Violence at School. What can our school do on that day? Your podcast is one answer. Like two pink shirts, one good idea can change a whole school."],
+     "Shepherd and Price were not teachers or famous people. They were <b>upstanders</b>: bystanders who decided to act. They used creativity, communication and the help of their community.",
+     "In Brazil, we have our own day: <b>7 April</b>, the National Day to Fight Bullying and Violence at School. What can our school do on that day? The episodes you record in this unit can be part of it."],
   facts=[("2007", "the first pink day"), ("50", "shirts bought"), ("Hundreds", "students in pink"), ("7 April", "Brazil's day")],
   think=["Why was the idea of the pink shirts so powerful?", "What makes Shepherd and Price upstanders?", "Plan a simple action for 7 April at our school. What would you do?"],
   src="CBC News (Sept 2007); Pink Shirt Day (pinkshirtday.ca); Brasil, Lei 13.277/2016 and Lei 14.811/2024."),
@@ -98,8 +98,8 @@ def _p(t): return f'<p style="font:400 29px/1.55 Inter;color:#1a2230;margin:0 0 
 
 def news_spread(u, acc, pn):
     N = NEWS2[u]
-    head = f'''<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:4px solid {G};padding-bottom:14px"><div style="font:800 46px/1 Inter;letter-spacing:-.02em;color:{G}">Investigator News <span style="font:700 20px Space Mono;letter-spacing:.15em;vertical-align:middle;margin-left:14px">SPECIAL REPORT</span></div><span style="background:{acc};color:#fff;border-radius:20px;padding:8px 20px;font:700 20px Space Mono;letter-spacing:.1em">UNIT {u}</span></div>'''
-    foot = lambda n, side: f'<div style="position:absolute;left:82px;right:82px;bottom:50px;display:flex;justify-content:space-between;font:400 21px Space Mono;color:#3c5570"><span>THE INVESTIGATOR</span><span>{n}</span></div>'
+    head = f'''<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:4px solid {G};padding-bottom:14px"><div style="font:800 46px/1 Inter;letter-spacing:-.02em;color:{G}">Pilot News <span style="font:700 20px Space Mono;letter-spacing:.15em;vertical-align:middle;margin-left:14px">SPECIAL REPORT</span></div><span style="background:{acc};color:#fff;border-radius:20px;padding:8px 20px;font:700 20px Space Mono;letter-spacing:.1em">UNIT {u}</span></div>'''
+    foot = lambda n, side: f'<div style="position:absolute;left:82px;right:82px;bottom:50px;display:flex;justify-content:space-between;font:400 21px Space Mono;color:#3c5570"><span>THE PILOT</span><span>{n}</span></div>'
     wrap = lambda inner, n: f'<div style="position:absolute;inset:0;background:#e3edf8;padding:76px 82px 120px;display:flex;flex-direction:column">{inner}</div>{foot(n, 0)}'
     a = f'''{head}
 <div style="font:700 22px Space Mono;letter-spacing:.14em;color:{acc};margin-top:40px">{N["tag"]}</div>
